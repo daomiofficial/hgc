@@ -712,6 +712,7 @@
         "sleep": "Sleep tracker",
         "note": "Note",
         "inventory": "Inventory",
+        "today-opener": "Quick start",
         "today-quote": "Quote",
         "today-random": "Surprise me",
         "today-quick": "Quick access",
@@ -731,6 +732,7 @@
         "sleepSingleton": "The sleep tracker exists only once.",
         "note": "Add note",
         "inventory": "Add inventory",
+        "today-opener": "Add quick start",
         "today-quote": "Add quote / wake-up video",
         "today-random": "Add surprise me",
         "today-quick": "Add quick access",
@@ -808,6 +810,43 @@
       "next": "Next suggestion",
       "open": "Open",
       "queueLabel": "Surprise me"
+    },
+    "todayOpener": {
+      "title": "Quick start",
+      "settingsTitle": "Set up button",
+      "fields": {
+        "kind": "Target type",
+        "title": "Card title (optional)",
+        "label": "Button text (optional)"
+      },
+      "kinds": {
+        "rlg-module": "Dialog / module",
+        "route": "Open page",
+        "daily-module": "Dailies module"
+      },
+      "targetLabels": {
+        "rlg-module": "Module",
+        "route": "Page",
+        "daily-module": "Dailies module"
+      },
+      "rlgModules": {
+        "sleep": "Sleep module",
+        "quests": "Quests",
+        "dailies": "Dailies",
+        "timer": "Timer",
+        "note": "Note",
+        "bar": "Status bar",
+        "vitals": "Status bars",
+        "ticker": "Ticker"
+      },
+      "openModuleNamed": "Open: {name}",
+      "openPageNamed": "Open page: {name}",
+      "openDailyModule": "Go to Dailies module",
+      "sleepAction": "Log wake-up time",
+      "openDefault": "Open",
+      "invalidTarget": "No valid target selected – set one up in the gear menu.",
+      "noDailyModules": "No Dailies modules on this page yet.",
+      "noTargets": "No selection available."
     },
     "todayQuick": {
       "title": "Quick access"
@@ -2930,10 +2969,15 @@
     "batchNothingMissing": "No missing ratings – notices only.",
     "batchConfirmOk": "Write",
     "batchProgressTitle": "Writing ratings…",
+    "batchDoneTitle": "Done",
     "batchProgress": "{done} / {total} processed",
     "batchNothingToDo": "Nothing to do: all rated local files already contain their rating.",
     "batchResult": "Ratings written: {written} · skipped: {skipped} · errors: {failed}",
-    "batchResultDiffering": "{count} differing file rating(s) not overwritten."
+    "batchResultCancelled": "Cancelled – ratings written: {written} · skipped: {skipped} · errors: {failed}",
+    "batchResultDiffering": "{count} differing file rating(s) not overwritten.",
+    "batchCancel": "Cancel",
+    "batchClose": "Close",
+    "batchCancelling": "Stopping after the current file…"
   },
   "timerModule": {
     "notificationsBlocked": "Notifications are blocked",

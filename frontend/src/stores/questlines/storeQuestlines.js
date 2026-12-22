@@ -2052,6 +2052,128 @@ function disableTimeBoundSeedsV35(questlines) {
   return changed
 }
 
+// Altstand des Tagesanfang-Seeds (vor Content-Version 45) – exakt die drei
+// Blöcke inklusive Antworten/Texten. Nur ein exakt unveränderter Alt-Seed
+// wird auf den neuen Durchstich (Begrüßung → „Heute öffnen“) umgestellt.
+const DAILY_START_SEED_V44 = {
+  blocks: [
+    {
+      id: 'questline-seed-daily-start-greeting',
+      type: 'text',
+      title: 'Guten Morgen',
+      text: [
+        '<p><strong>Guten Morgen.</strong></p>',
+        '<p>Schön, dass du da bist. Trag kurz deine Aufwachzeit ein –',
+        ' danach kommt ein sanfter Vorschlag für den Start.</p>'
+      ].join(''),
+      responses: [
+        {
+          id: 'questline-seed-daily-start-greeting-next',
+          title: 'Aufwachzeit eintragen',
+          trigger: 'next',
+          nextBlockId: 'questline-seed-daily-start-sleep',
+          closeNarrator: false
+        }
+      ]
+    },
+    {
+      id: 'questline-seed-daily-start-sleep',
+      type: 'text',
+      title: 'Aufwachen eintragen',
+      text: '<p>Öffne das Sleep-Modul und trage dein Aufwachen ein.</p>',
+      responses: [
+        {
+          id: 'questline-seed-daily-start-sleep-open',
+          title: 'Sleep-Modul öffnen',
+          trigger: 'open-rlg-module',
+          target: 'sleep',
+          nextBlockId: 'questline-seed-daily-start-ideas',
+          closeNarrator: false
+        }
+      ]
+    },
+    {
+      id: 'questline-seed-daily-start-ideas',
+      type: 'text',
+      title: 'Sanft in den Tag',
+      text: [
+        '<p><strong>Direkt nach dem Aufstehen:</strong></p>',
+        '<ul>',
+        '<li>Tee machen und eine Runde spazieren.</li>',
+        '<li>Musik auf der Box anmachen und tanzen.</li>',
+        '<li>Die Gitarre in die Hand nehmen und spielen.</li>',
+        '</ul>',
+        '<p>Such dir eine Sache aus – der Rest kann warten.</p>'
+      ].join(''),
+      responses: [
+        {
+          id: 'questline-seed-daily-start-ideas-done',
+          title: 'Fertig',
+          trigger: 'close',
+          closeNarrator: true
+        }
+      ]
+    }
+  ]
+}
+
+/**
+ * Content-Version 45: Tagesanfang wird zum kurzen Durchstich
+ * („Guten Morgen“ → „Heute öffnen“ `/dailies`, `closeNarrator: true`).
+ * Nur exakt unveränderte Alt-Seeds werden ersetzt; `active`, `lastRunAt`
+ * und andere Questlines bleiben unberührt. Gelöschte Seeds bleiben weg.
+ */
+function upgradeDailyStartSeedV45(questlines) {
+  const existing = questlines.find(
+    entry => entry.id === DAILY_START_QUESTLINE_SEED_ID
+  )
+
+  if (!existing) {
+    return false
+  }
+
+  const seed = QUESTLINE_SEEDS.find(
+    entry => entry.id === DAILY_START_QUESTLINE_SEED_ID
+  )
+
+  if (!seed) {
+    return false
+  }
+
+  // Jede sichtbare Abweichung (Titel, Trigger, Fenster, Darstellung,
+  // Aktionen, Blöcke/Antworten) gilt als Nutzer-Anpassung.
+  const untouched = (
+    existing.title === 'Tagesanfang' &&
+    existing.trigger === 'wake-window' &&
+    existing.presentation === 'dialog' &&
+    Number(existing.timeWindowBeforeMinutes) === 120 &&
+    Number(existing.timeWindowAfterMinutes) === 240 &&
+    (existing.actions ?? []).length === 0 &&
+    seedBlocksEqual(existing.blocks, DAILY_START_SEED_V44)
+  )
+
+  if (!untouched) {
+    return false
+  }
+
+  // Schon der neue Inhalt? Nichts tun (idempotent).
+  const alreadyNew = (existing.blocks ?? []).some(
+    block => block.id === 'questline-seed-daily-start-response-dailies' ||
+      (block.responses ?? []).some(
+        response => response.id === 'questline-seed-daily-start-response-dailies'
+      )
+  )
+
+  if (alreadyNew) {
+    return false
+  }
+
+  existing.blocks = normalizeSeedBlocks(seed)
+  existing.updatedAt = Date.now()
+
+  return true
+}
+
 const STAY_RESPONSE_IDS = new Set([
   'questline-seed-wake-response-rlg-stay',
   'questline-seed-wake-response-workout-stay',
@@ -2341,6 +2463,11 @@ export const useStoreQuestlines = defineStore(
         // v40/v41: Tagesanfang neu aufbauen (Aufwachzeit-Fenster).
         if (storedContentVersion < 41) {
           upgradeDailyStartSeed(storedQuestlines)
+        }
+
+        // v45: Tagesanfang wird Begrüßung → „Heute öffnen“ (/dailies).
+        if (storedContentVersion < 45) {
+          upgradeDailyStartSeedV45(storedQuestlines)
         }
 
         // v44: Tagesanfang direkt hinter dem Keeper einsortieren.

@@ -11,6 +11,7 @@
 import {seedSkillTrees} from '@/data/skilltree/catalog'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {renameTreeInVisualParents} from '@/utils/skilltree/treeHierarchy'
 
 export function isSeedSkillTreeId(id) {
   return Object.prototype.hasOwnProperty.call(seedSkillTrees, String(id ?? ''))
@@ -143,29 +144,42 @@ export async function renameSkillTreeId(oldId, rawNewId) {
   const skillTreeStore = useSkillTreeStore()
   const settings = useSkillTreeSettingsStore()
 
-  await skillTreeStore.ensureLoaded()
+  await Promise.all([
+    skillTreeStore.ensureLoaded(),
+    settings.ensureLoaded()
+  ])
 
   const trees = skillTreeStore.savedTrees?.trees ?? {}
 
-  if (hasOwn(trees, nextId) || hasOwn(settings.customSkillTrees, nextId)) {
+  // Seed-IDs sind fest reserviert; ohne diese Prüfung würde ein Custom-Tree
+  // den Seed im Katalog überschatten. Bestehende IDs bleiben gesperrt.
+  if (
+    isSeedSkillTreeId(nextId) ||
+    hasOwn(trees, nextId) ||
+    hasOwn(settings.customSkillTrees, nextId)
+  ) {
     throw new Error('Diese ID ist bereits vergeben.')
   }
 
-  // 1) Tree-Record unter neuem Schlüssel ablegen.
+  // 1) Tree-Record unter neuem Schlüssel ablegen (saveTree aktualisiert
+  // contentHash/updatedAt, damit Sync/Export die Umbenennung mitbekommen).
   if (hasOwn(trees, sourceId)) {
     const renamed = renameRecordReferences(trees[sourceId], sourceId, nextId)
-    const nextTrees = {...trees, [nextId]: renamed}
-    delete nextTrees[sourceId]
-    skillTreeStore.savedTrees.trees = nextTrees
+    skillTreeStore.saveTree(nextId, renamed)
+    skillTreeStore.removeTree(sourceId)
   }
 
   // 2) Verweise in allen übrigen Records (Kompositionen, eingebettete Nodes).
-  for (const [id, record] of Object.entries(skillTreeStore.savedTrees.trees ?? {})) {
-    skillTreeStore.savedTrees.trees[id] = renameRecordReferences(
-      record,
-      sourceId,
-      nextId
-    )
+  for (const [id, record] of Object.entries({...(skillTreeStore.savedTrees.trees ?? {})})) {
+    if (id === nextId) {
+      continue
+    }
+
+    const renamed = renameRecordReferences(record, sourceId, nextId)
+
+    if (JSON.stringify(renamed) !== JSON.stringify(record)) {
+      skillTreeStore.saveTree(id, renamed)
+    }
   }
 
   // 3) Settings-Maps und -Arrays.
@@ -221,6 +235,11 @@ export async function renameSkillTreeId(oldId, rawNewId) {
   )
   settings.subtreeViewState = renameSubtreeViewState(
     settings.subtreeViewState,
+    sourceId,
+    nextId
+  )
+  settings.skillTreeVisualParents = renameTreeInVisualParents(
+    settings.skillTreeVisualParents,
     sourceId,
     nextId
   )

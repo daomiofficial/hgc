@@ -200,7 +200,7 @@ async function runDownload(entry) {
   downloadingId.value = entry.id
 
   try {
-    const result = downloadCommunitySkillTree(entry)
+    const result = await downloadCommunitySkillTree(entry)
 
     settings.activeSkillTreeId = result.id
     settings.markSkillTreeUsed(result.id)

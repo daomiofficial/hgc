@@ -251,7 +251,8 @@ async function resetTemplateDraft() {
 const catalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
   skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
-  skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+  skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? [],
+  removedSeedTrees: skillTreeSettingsStore.removedSeedTrees ?? [],
 }))
 
 const treeTitle = computed(

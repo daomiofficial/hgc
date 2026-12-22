@@ -310,7 +310,8 @@ const coverNodeStyle = computed(() => ({
 const catalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: settings.customSkillTrees ?? {},
   skillTreeTitles: settings.skillTreeTitles ?? {},
-  skillTreeOrder: settings.skillTreeOrder ?? []
+  skillTreeOrder: settings.skillTreeOrder ?? [],
+  removedSeedTrees: settings.removedSeedTrees ?? [],
 }))
 
 const treeFilterOptions = computed(() => [

@@ -120,7 +120,8 @@ export function useBatchRatingFileWrite() {
 
     const result = await writeFileRating(handle, entry.rating, {
       fileName: entry.item?.fileName || entry.name,
-      kind: 'audio'
+      kind: 'audio',
+      queueKey: entry.path
     })
 
     if (result.ok) {
@@ -152,17 +153,26 @@ export function useBatchRatingFileWrite() {
    * Schreibt die fehlenden Ratings nacheinander; Fehler brechen den Lauf
    * nicht ab. `onProgress` bekommt den aktuellen Stand für das Overlay.
    */
-  async function runBatch(kind, entries, onProgress) {
+  async function runBatch(kind, entries, onProgress, options = {}) {
     const list = Array.isArray(entries) ? entries : []
+    const isCancelled = typeof options.isCancelled === 'function'
+      ? options.isCancelled
+      : null
     const stats = {
       total: list.length,
       done: 0,
       written: 0,
       skipped: 0,
-      failed: 0
+      failed: 0,
+      cancelled: false
     }
 
     for (const entry of list) {
+      if (isCancelled?.()) {
+        stats.cancelled = true
+        break
+      }
+
       let result
 
       try {

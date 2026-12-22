@@ -36,7 +36,11 @@
       class="skill-header-node__handle-grab"
     />
 
-    <div class="skill-header-node__bubble">
+    <div
+      class="skill-header-node__bubble"
+      :class="{'skill-header-node__bubble--cyclable': hasTitleVariants}"
+      @click="handleTitleClick"
+    >
       {{ data.title }}
     </div>
 
@@ -239,7 +243,8 @@ const emit = defineEmits([
   'expand-all',
   'expand-keep-folded',
   'expand-tree',
-  'expand-folded'
+  'expand-folded',
+  'cycle-title'
 ])
 
 const editMode = inject('skillTreeEditMode', ref(false))
@@ -267,6 +272,19 @@ const isMenuOpen = ref(false)
 // zeigen den Einklapp-Chevron ausschließlich bei Auswahl; zugeklappt
 // bleibt er ohnehin dauerhaft sichtbar.
 const pointerHover = ref(false)
+
+const hasTitleVariants = computed(
+  () => (Number(props.data?.titleCycleCount) || 0) > 1
+)
+
+function handleTitleClick(event) {
+  if (!hasTitleVariants.value) {
+    return
+  }
+
+  event?.stopPropagation?.()
+  emit('cycle-title', props.data.id)
+}
 
 const collapseReveal = computed(
   () => pointerHover.value || props.detailSelected
@@ -688,5 +706,8 @@ body.body--dark .skill-header-node.skill-header-node--mastered {
   &:hover {
     background: var(--sk-overlay-bg-hover, rgba(255, 255, 255, 0.95));
   }
+}
+.skill-header-node__bubble--cyclable {
+  cursor: pointer;
 }
 </style>

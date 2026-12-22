@@ -263,6 +263,7 @@
           :cancel-hq="() => cancelVideoHqThumbnail(video)"
           :low-res-width="320"
           :load-full="() => loadVideoFullImage(video)"
+          :hq-cache-key="videoHqCacheKey(video)"
         />
 
         <q-item-section class="video-library__item-content">
@@ -1108,6 +1109,24 @@ async function loadVideoFullImage(video) {
   return youtubeId
     ? loadYouTubeFullThumbnail(youtubeId)
     : ''
+}
+
+// Gleicher Key wie `setHqCached` in `useLocalVideoThumbnails` (`video:${path}`);
+// nur lokale Blob-URL-HQ-Einträge, YouTube-/externe URLs liegen nicht im Cache.
+function videoHqCacheKey(video) {
+  if (!video) {
+    return ''
+  }
+
+  const explicitThumb = video.thumbnail || video.thumbnailUrl || video.cover || video.coverUrl
+
+  if (explicitThumb) {
+    return ''
+  }
+
+  const localPath = String(video.localFilePath || '')
+
+  return localPath ? `video:${localPath}` : ''
 }
 
 function loadVideoHqThumbnail(video) {

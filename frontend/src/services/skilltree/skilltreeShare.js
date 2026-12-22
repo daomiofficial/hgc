@@ -16,10 +16,11 @@
  * -------------------------------------------------------------------------
  */
 
-import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {buildSkillTreeCatalog, seedSkillTrees} from '@/data/skilltree/catalog'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {createDefaultSkillProgress} from '@/utils/skilltree/skillProgress'
+import {normalizeNodeTitleData} from '@/utils/skilltree/titleVariants'
 
 const PERSONAL_NODE_FIELDS = [
   'mastery',
@@ -60,13 +61,14 @@ export async function buildSkilltreeSharePayload(treeId) {
 
   await Promise.all([
     treeStore.ensureLoaded(),
-    settings.loadStore()
+    settings.ensureLoaded()
   ])
 
   const catalog = buildSkillTreeCatalog({
     customSkillTrees: settings.customSkillTrees,
     skillTreeTitles: settings.skillTreeTitles,
-    skillTreeOrder: settings.skillTreeOrder
+    skillTreeOrder: settings.skillTreeOrder,
+    removedSeedTrees: settings.removedSeedTrees ?? [],
   })
 
   const meta = catalog[treeId]
@@ -101,13 +103,14 @@ export async function importSkilltreeShare(payload) {
 
   await Promise.all([
     treeStore.ensureLoaded(),
-    settings.loadStore()
+    settings.ensureLoaded()
   ])
 
   const catalog = buildSkillTreeCatalog({
     customSkillTrees: settings.customSkillTrees,
     skillTreeTitles: settings.skillTreeTitles,
-    skillTreeOrder: settings.skillTreeOrder
+    skillTreeOrder: settings.skillTreeOrder,
+    removedSeedTrees: settings.removedSeedTrees ?? [],
   })
 
   const baseTitle = String(payload?.title ?? '').trim() || 'Importierter Skilltree'
@@ -161,6 +164,12 @@ export async function importSkilltreeShare(payload) {
         id: newId
       }
     })
+  }
+
+  for (const node of nodes) {
+    if (node?.data) {
+      node.data = normalizeNodeTitleData(node.data)
+    }
   }
 
   const edges = (Array.isArray(payload?.edges) ? payload.edges : [])
@@ -263,7 +272,7 @@ function createUniqueTreeId(title, catalog) {
   let id = base
   let suffix = 2
 
-  while (catalog[id]) {
+  while (catalog[id] || Object.prototype.hasOwnProperty.call(seedSkillTrees, id)) {
     id = `${base}-${suffix}`
     suffix++
   }
@@ -283,7 +292,8 @@ const SHARE_NODE_TYPES = [
   'header',
   'externalLink',
   'text',
-  'content'
+  'content',
+  'teleport'
 ]
 
 function normalizeShareNodeType(type) {

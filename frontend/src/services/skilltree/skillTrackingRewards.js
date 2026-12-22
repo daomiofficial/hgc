@@ -193,21 +193,37 @@ export function adjustSkillMinutesRewards(entry, deltaMinutes, axis = 'knowledge
       : {mastery: 0, xp: applied}
   }
 
-  const remove = Math.min(-minutes, stored)
+  const remove = Math.min(-minutes, stored > 0 ? totalMinutesBefore(entry, isWorkout) : 0)
 
-  if (remove > 0) {
-    if (isWorkout) {
-      store.addSkillMastery(entry.skillRef, -remove)
-      entry.mastery = stored - remove
-    } else {
-      store.addSkillXp(entry.skillRef, -remove)
-      entry.xp = stored - remove
+  if (remove > 0 && stored > 0) {
+    // Negative Deltas proportional zum tatsächlich gebuchten Guthaben
+    // zurücknehmen (die Rate kann sich seit der Buchung geändert haben).
+    const totalBefore = totalMinutesBefore(entry, isWorkout)
+    const ratio = totalBefore > 0 ? remove / totalBefore : 0
+    const amount = Math.min(stored, Math.round(stored * ratio))
+
+    if (amount > 0) {
+      if (isWorkout) {
+        store.addSkillMastery(entry.skillRef, -amount)
+        entry.mastery = stored - amount
+      } else {
+        store.addSkillXp(entry.skillRef, -amount)
+        entry.xp = stored - amount
+      }
+
+      return isWorkout
+        ? {mastery: -amount, xp: 0}
+        : {mastery: 0, xp: -amount}
     }
   }
 
-  return isWorkout
-    ? {mastery: -remove, xp: 0}
-    : {mastery: 0, xp: -remove}
+  return {mastery: 0, xp: 0}
+}
+
+function totalMinutesBefore(entry, isWorkout) {
+  const field = isWorkout ? 'workoutMinutes' : 'minutes'
+
+  return Math.max(0, Math.floor(Number(entry?.[field]) || 0))
 }
 
 /**
@@ -253,23 +269,18 @@ export function adjustEntryRewards(entry, deltaReps) {
     return applied
   }
 
-  const remove = Math.min(-amount, Math.max(storedMastery, storedXp))
-  const mastery = Math.min(remove, storedMastery)
-  const xp = Math.min(remove, storedXp)
+  // Reps buchen ausschließlich Mastery; XP aus Wissens-Minuten am selben
+  // Tages-Eintrag bleibt beim Ändern der Rep-Anzahl unberührt.
+  const mastery = Math.min(-amount, storedMastery)
   const store = skillStore()
 
   if (mastery > 0) {
     store.addSkillMastery(entry.skillRef, -mastery)
   }
 
-  if (xp > 0) {
-    store.addSkillXp(entry.skillRef, -xp)
-  }
-
   entry.mastery = storedMastery - mastery
-  entry.xp = storedXp - xp
 
-  return {mastery: -mastery, xp: -xp}
+  return {mastery: -mastery, xp: 0}
 }
 
 /**
@@ -366,10 +377,22 @@ export function revertEntryRewards(entry) {
   }
 
   if (entry.type === 'skill') {
-    adjustEntryRewards(entry, -Math.max(
-      Number(entry.mastery) || 0,
-      Number(entry.xp) || 0
-    ))
+    const store = skillStore()
+    const mastery = Math.max(0, Number(entry.mastery) || 0)
+    const xp = Math.max(0, Number(entry.xp) || 0)
+
+    if (entry.skillRef?.nodeId) {
+      if (mastery > 0) {
+        store.addSkillMastery(entry.skillRef, -mastery)
+      }
+
+      if (xp > 0) {
+        store.addSkillXp(entry.skillRef, -xp)
+      }
+    }
+
+    entry.mastery = 0
+    entry.xp = 0
 
     return
   }

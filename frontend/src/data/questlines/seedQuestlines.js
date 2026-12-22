@@ -34,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 8
-export const QUESTLINE_SEED_CONTENT_VERSION = 44
+export const QUESTLINE_SEED_CONTENT_VERSION = 45
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -99,6 +99,8 @@ export const QUESTLINE_SEEDS = [
     trigger: 'wake-window',
     active: false,
     // Rund um die durchschnittliche Aufwachzeit (Sleep-Modul).
+    // Content 45: Begrüßung + „Heute öffnen“; den Sleep-Dialog öffnet
+    // der neue Dailies-Opener (`today-opener`).
     timeWindowBeforeMinutes: 120,
     timeWindowAfterMinutes: 240,
     presentation: 'dialog',
@@ -109,53 +111,16 @@ export const QUESTLINE_SEEDS = [
         title: 'Guten Morgen',
         text: [
           '<p><strong>Guten Morgen.</strong></p>',
-          '<p>Schön, dass du da bist. Trag kurz deine Aufwachzeit ein –',
-          ' danach kommt ein sanfter Vorschlag für den Start.</p>'
+          '<p>Schön, dass du da bist. Öffne deine Heute-Seite – dort warten',
+          ' deine Dailies, Ziele und dein Tagesstart auf dich.</p>',
+          '<p>Komm gut in den Tag.</p>'
         ].join(''),
         responses: [
           {
-            id: 'questline-seed-daily-start-greeting-next',
-            title: 'Aufwachzeit eintragen',
-            trigger: 'next',
-            nextBlockId: 'questline-seed-daily-start-sleep',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-daily-start-sleep',
-        type: 'text',
-        title: 'Aufwachen eintragen',
-        text: '<p>Öffne das Sleep-Modul und trage dein Aufwachen ein.</p>',
-        responses: [
-          {
-            id: 'questline-seed-daily-start-sleep-open',
-            title: 'Sleep-Modul öffnen',
-            trigger: 'open-rlg-module',
-            target: 'sleep',
-            nextBlockId: 'questline-seed-daily-start-ideas',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-daily-start-ideas',
-        type: 'text',
-        title: 'Sanft in den Tag',
-        text: [
-          '<p><strong>Direkt nach dem Aufstehen:</strong></p>',
-          '<ul>',
-          '<li>Tee machen und eine Runde spazieren.</li>',
-          '<li>Musik auf der Box anmachen und tanzen.</li>',
-          '<li>Die Gitarre in die Hand nehmen und spielen.</li>',
-          '</ul>',
-          '<p>Such dir eine Sache aus – der Rest kann warten.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-daily-start-ideas-done',
-            title: 'Fertig',
-            trigger: 'close',
+            id: 'questline-seed-daily-start-response-dailies',
+            title: 'Heute öffnen',
+            trigger: 'open-route',
+            target: '/dailies',
             closeNarrator: true
           }
         ]

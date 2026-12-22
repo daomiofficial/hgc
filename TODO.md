@@ -16,6 +16,26 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Offen – Skilltree-Tiefenprüfung / Restpunkte (22.12.2026)
+
+- **Kontext:** Restpunkte aus der Skilltree-Prüfung vom 21.12.2026; klare Datenverlust-/Tracking-Bugs sind bereits gefixt (siehe `AI-README.md` §9.3/§13).
+- [ ] **`A` 🟨 🟠 · 22.12.2026:** Guard gegen Seed-Überschreiben bei `storageService.load = null` (kaputtes JSON): Skilltree-Seite darf den Rohstand nicht mit Seeds überschreiben; Fehlerzustand sichtbar machen.
+- [ ] **`B` 🟩 🟢 · 22.12.2026:** Export-Option „Mastery“: klären, ob `xp` mit exportiert oder wie Mastery entfernt werden soll; Verhalten/Guard + UI-Hinweis angleichen.
+- [ ] **`C` ◻️ 🟡 · 22.12.2026:** Mini-/Fokus-Ansicht: prüfen, ob Text-/Inhalt-/Teleport-Nodes dort erscheinen sollen (aktuell bewusst auf Skill/Header/Class/Link begrenzt).
+- [ ] **`A` 🟨 🟡 · 22.12.2026:** Zwei-Geräte-Test für `renameSkillTreeId` + Sync-Metadaten (`contentHash`/`updatedAt`) inkl. Reload/Export/Sub-Trees.
+
+## Offen – File Sync (21.12.2026)
+
+- **Richtung:** Lokale Datei-/Ordner-Synchronisation explizit steuerbar machen (über den bestehenden FSA-Sync/Refresh hinaus): Status/Richtung pro Ebene sichtbar, kein stilles Überschreiben.
+- [ ] **`A` 🟨 🟠 · 21.12.2026:** File Sync per Row: einzelne lokale Datei mit Library-Eintrag abgleichen (Metadaten/Rating/Datei-Status), Aktion + Ergebnis am Eintrag.
+- [ ] **`A` 🟨 🟠 · 21.12.2026:** File Sync Library: gesamte Bibliothek mit lokalem Ordner synchronisieren (neue/fehlende/geänderte Dateien, Fortschritt/Ergebnis).
+- [ ] **`B` 🟩 🟠 · 21.12.2026:** File Sync Tree View: Baumknoten/Teilbaum manuell synchronisieren (Ordner-Scan, Zähler/Status je Knoten).
+
+## Offen – VideoPlayer: eigene Overlays statt nativer Controls (21.12.2026)
+
+- **Richtung:** Eigene Overlays sind bevorzugt (selbst pflegbar); YouTube-Controls lassen sich nicht vollständig deaktivieren und überlappen. Daher `controls: 0` in `playerVars` und alle nativen Controls durch ein eigenes Overlay ersetzen: Play/Pause, Timeline/Seek, Volumen (wie AudioPlayer); lokale `<video>`-Player gleich mit eigenem Overlay ausstatten, damit ein einheitliches Bedienmuster gilt. (Ersetzt langfristig den alten Offset-Punkt bei „Player-Toolbar überlappt native YouTube-Controls“.)
+- [ ] **`A` 🟨 🟠 · 21.12.2026:** VideoPlayer eigenes Controls-Overlay (Play/Pause, Timeline/Seek, Volumen, Mobile) + native Controls deaktivieren (`controls: 0` YouTube, `controls` lokal aus).
+
 ## Offen – Konfliktdialog Rating (21.12.2026)
 
 - **Kontext:** Batch-Button „Ratings in Dateien schreiben“ (Musik + Video) ist umgesetzt: schreibt nur fehlende lokale Datei-Ratings (`rating > 0`, `fileRating === 0`); abweichende Datei-Ratings werden im ConfirmDialog nur gelistet, nicht überschrieben.
@@ -544,6 +564,8 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Test mit Chrome als Pflichtschritt vor Abschluss.
 
 ## Nutrition
+
+- [ ] **`B` 🟩 🟡 · 21.12.2026:** Kalorien-Tracker-Page: Header-Button verweist auf Skilltree „Rezepte“; Rezepte-Skilltree muss in den globalen Settings einstellbar/gesetzt sein (ohne Einstellung deaktiviert mit Hinweis).
 
 - [ ] **Zuletzt verwendete Menge je Lebensmittel (Idee, 21.11.2026):** Beim Auswählen eines Foods die zuletzt dafür eingetragene Grammzahl als Vorschlag/Chip anbieten („zuletzt 120 g“) und die Menge vorbelegen. Feste Gramm-Presets passen je nach Lebensmittel nicht (Fett 5–30 g, Fleisch 200–500 g, Apfel 50–150 g). Dafür `recent` von reinem Zeitstempel auf `{at, grams}` pro Such-ID erweitern (Migration/Sync prüfen); Rezepte ausgenommen. Nicht mit der Rezept-Schnellwahl verwechseln.
 - [ ] **USDA + BLS zusammenführen.** USDA FoodData Central (EN) als zweite Quelle importieren, auf das HGC-Schema abbilden, Duplikate erkennen, Nutzerdaten nie überschreiben. USDA: https://fdc.nal.usda.gov/download-datasets · BLS: https://blsdb.de/

@@ -712,6 +712,7 @@
         "sleep": "Schlaf-Tracker",
         "note": "Notiz",
         "inventory": "Inventar",
+        "today-opener": "Schnellstart",
         "today-quote": "Impuls",
         "today-random": "Überrasch mich",
         "today-quick": "Schnellzugriff",
@@ -731,6 +732,7 @@
         "sleepSingleton": "Den Schlaf-Tracker gibt es nur einmal.",
         "note": "Notiz hinzufügen",
         "inventory": "Inventar hinzufügen",
+        "today-opener": "Schnellstart hinzufügen",
         "today-quote": "Impuls / Aufwach-Video hinzufügen",
         "today-random": "Überrasch mich hinzufügen",
         "today-quick": "Schnellzugriff hinzufügen",
@@ -808,6 +810,43 @@
       "next": "Nächster Vorschlag",
       "open": "Öffnen",
       "queueLabel": "Überrasch mich"
+    },
+    "todayOpener": {
+      "title": "Schnellstart",
+      "settingsTitle": "Button einrichten",
+      "fields": {
+        "kind": "Ziel-Art",
+        "title": "Kartentitel (optional)",
+        "label": "Button-Text (optional)"
+      },
+      "kinds": {
+        "rlg-module": "Dialog / Modul",
+        "route": "Seite öffnen",
+        "daily-module": "Dailies-Modul"
+      },
+      "targetLabels": {
+        "rlg-module": "Modul",
+        "route": "Seite",
+        "daily-module": "Dailies-Modul"
+      },
+      "rlgModules": {
+        "sleep": "Sleep-Modul",
+        "quests": "Quests",
+        "dailies": "Dailies",
+        "timer": "Timer",
+        "note": "Notiz",
+        "bar": "Statusleiste",
+        "vitals": "Status-Bars",
+        "ticker": "Zähler"
+      },
+      "openModuleNamed": "Öffnen: {name}",
+      "openPageNamed": "Seite öffnen: {name}",
+      "openDailyModule": "Zum Dailies-Modul",
+      "sleepAction": "Aufwachzeit eintragen",
+      "openDefault": "Öffnen",
+      "invalidTarget": "Kein gültiges Ziel gewählt – bitte im Zahnrad-Menü einrichten.",
+      "noDailyModules": "Noch keine Dailies-Module auf dieser Seite.",
+      "noTargets": "Keine Auswahl verfügbar."
     },
     "todayQuick": {
       "title": "Schnellzugriff"
@@ -2930,10 +2969,15 @@
     "batchNothingMissing": "Keine fehlenden Bewertungen – nur Hinweise.",
     "batchConfirmOk": "Schreiben",
     "batchProgressTitle": "Ratings werden geschrieben…",
+    "batchDoneTitle": "Fertig",
     "batchProgress": "{done} / {total} verarbeitet",
     "batchNothingToDo": "Nichts zu tun: Alle bewerteten lokalen Dateien haben ihr Rating bereits.",
     "batchResult": "Ratings geschrieben: {written} · übersprungen: {skipped} · Fehler: {failed}",
-    "batchResultDiffering": "{count} abweichende Datei-Bewertung(en) nicht überschrieben."
+    "batchResultCancelled": "Abgebrochen – Ratings geschrieben: {written} · übersprungen: {skipped} · Fehler: {failed}",
+    "batchResultDiffering": "{count} abweichende Datei-Bewertung(en) nicht überschrieben.",
+    "batchCancel": "Abbrechen",
+    "batchClose": "Beenden",
+    "batchCancelling": "Wird nach der aktuellen Datei gestoppt…"
   },
   "timerModule": {
     "notificationsBlocked": "Benachrichtigungen sind blockiert",

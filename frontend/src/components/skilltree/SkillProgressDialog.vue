@@ -623,7 +623,7 @@ const skillOptions = computed(() => {
         continue
       }
 
-      if (['header', 'externalLink', 'subtreeCard', 'subtreeFrame'].includes(node.type)) {
+      if (node.type && node.type !== 'skill') {
         continue
       }
 

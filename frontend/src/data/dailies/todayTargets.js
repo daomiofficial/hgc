@@ -8,9 +8,17 @@
  */
 
 import {APP_ROUTES} from '@/data/appRoutes'
+import {
+  DEFAULT_RLG_MODULE_TYPE,
+  RLG_MODULE_TYPE_OPTIONS
+} from '@/data/RLG/rlgModuleTypes'
 
 const KNOWN_ROUTE_PATHS = new Set(
   (APP_ROUTES ?? []).map(route => route?.path).filter(Boolean)
+)
+
+const RLG_MODULE_TYPE_VALUES = new Set(
+  RLG_MODULE_TYPE_OPTIONS.map(option => option.value)
 )
 
 const QUERY_KEY_PATTERN = /^[A-Za-z0-9_-]+$/
@@ -261,3 +269,101 @@ export function resolveTodayFocusViewTarget() {
 export function resolveTodayAchievementsTarget() {
   return buildRouteTarget('/achievements')
 }
+
+// region TODAY OPENER
+
+/**
+ * Erlaubte Ziel-Arten für `today-opener`:
+ * - `rlg-module`: RLG-Modul als Dialog öffnen (Whitelist `RLG_MODULE_TYPE_OPTIONS`)
+ * - `route`: App-Seite öffnen (Whitelist `APP_ROUTES`)
+ * - `daily-module`: zu einem Dailies-Modul scrollen (`/dailies?module=<id>`)
+ */
+export const TODAY_OPENER_TARGET_KINDS = Object.freeze([
+  'rlg-module',
+  'route',
+  'daily-module'
+])
+
+export const DEFAULT_TODAY_OPENER_TARGET = Object.freeze({
+  kind: 'rlg-module',
+  value: DEFAULT_RLG_MODULE_TYPE
+})
+
+/**
+ * Prüft/normalisiert ein `today-opener`-Ziel gegen die Whitelists.
+ * Liefert `null`, wenn Art oder Wert nicht erlaubt/leer sind.
+ */
+export function resolveTodayOpenerTarget(target) {
+  if (!isPlainObject(target)) {
+    return null
+  }
+
+  const kind = cleanString(target.kind)
+
+  if (!TODAY_OPENER_TARGET_KINDS.includes(kind)) {
+    return null
+  }
+
+  const value = cleanString(target.value)
+
+  if (!value) {
+    return null
+  }
+
+  if (kind === 'rlg-module') {
+    if (!RLG_MODULE_TYPE_VALUES.has(value)) {
+      return null
+    }
+
+    const option = RLG_MODULE_TYPE_OPTIONS.find(item => item.value === value)
+
+    return {
+      kind,
+      value,
+      moduleType: value,
+      moduleLabel: option?.label ?? value,
+      icon: option?.icon ?? 'mdi-view-dashboard-outline'
+    }
+  }
+
+  if (kind === 'route') {
+    const routeTarget = buildRouteTarget(value, null)
+
+    if (!routeTarget) {
+      return null
+    }
+
+    return {
+      kind,
+      value: routeTarget.path,
+      target: routeTarget
+    }
+  }
+
+  const moduleId = cleanId(value)
+
+  if (!moduleId) {
+    return null
+  }
+
+  // Query wird vom Router kodiert; IDs sind zusätzlich auf ein enges
+  // Zeichen-Set begrenzt (kein Pfad-/Query-Trick möglich).
+  const routeTarget = buildRouteTarget('/dailies', {module: moduleId})
+
+  if (!routeTarget) {
+    return null
+  }
+
+  return {
+    kind,
+    value: moduleId,
+    target: routeTarget
+  }
+}
+
+/** Statische App-Routen für die Ziel-Auswahl (Whitelist). */
+export function getTodayOpenerRoutePaths() {
+  return [...KNOWN_ROUTE_PATHS]
+}
+
+// endregion TODAY OPENER

@@ -2708,7 +2708,6 @@ async function focusActiveMusicPlayer({entry = false} = {}) {
 
 let metaScopeRuleApplied = false
 let metaFolderRuleScope = ''
-let coverPrefetchScheduled = false
 
 function clearMetadataPriorityRules() {
   libraryLoadingService.clearScopePriority(MUSIC_META_SCOPE_PREFIX, {
@@ -2774,70 +2773,234 @@ watch(
   {immediate: true}
 )
 
-const coverPrefetchTracks = computed(() => {
+/*
+ * Cover-Prefetch-Fenster (21.12.2026): Früher ging die komplette gefilterte
+ * Liste (bis ~11.000 Titel) an den Service – jeder Aufruf legte tausende Jobs
+ * an, die trimTrackThumbEntries sofort wieder wegwarf. Jetzt wird nur ein
+ * kleines Fenster um die sichtbaren Zeilen vorausgeladen:
+ * - Start: erste sichtbare Zeile minus kleinem Vorlauf (8)
+ * - Ende: letzte sichtbare Zeile + nächster Progressiv-Chunk (40), mind. 80,
+ *   hart auf 120 Einträge begrenzt
+ * - sichtbare Zeile = DOM-Zeile mit `data-music-track-id` im aktuellen
+ *   Scrollcontainer; ohne DOM (Tests/SSR) die ersten 80 Einträge.
+ * - Scrollen verschiebt das Fenster (Debounce 250 ms, überlappende Prefetch-
+ *   Jobs bleiben stehen); Filter-/Sortier-/Baum-/Tab-/Playlist-Wechsel und
+ *   `props.active` aus stornieren alle wartenden Prefetch-Jobs und planen neu.
+ */
+const COVER_PREFETCH_CHUNK = 40
+const COVER_PREFETCH_MIN = 80
+const COVER_PREFETCH_MAX = 120
+const COVER_PREFETCH_BACK = 8
+const COVER_PREFETCH_DELAY_MS = 250
+
+const coverPrefetchSource = computed(() => {
   if (!props.active) {
     return []
   }
 
-  const list = activeTab.value === 'playlists'
+  return activeTab.value === 'playlists'
     ? selectedPlaylistTracks.value
     : filteredTracks.value
-
-  return list.filter(track => Boolean(track.path) && !track.missing)
 })
 
-let coverPrefetchTimer = null
+// Indexbereich der Zeilen, die aktuell im Scrollcontainer sichtbar sind.
+function visibleCoverRowRange(playlist) {
+  const scope = playlist
+    ? '.music-library__playlists'
+    : '.music-library__track-scroll'
+  const container = rootEl.value?.querySelector?.(scope)
 
-function syncTrackCoverPrefetch() {
-  if (!coverPrefetchTracks.value.length) {
-    if (coverPrefetchScheduled) {
-      cancelPrefetchedTrackCovers()
-      coverPrefetchScheduled = false
+  if (!container?.getBoundingClientRect) {
+    return null
+  }
+
+  const rows = container.querySelectorAll('[data-music-track-id]')
+
+  if (!rows.length) {
+    return null
+  }
+
+  const view = container.getBoundingClientRect()
+  let first = -1
+  let last = -1
+  let nearest = 0
+
+  for (let index = 0; index < rows.length; index += 1) {
+    const rect = rows[index].getBoundingClientRect()
+
+    if (rect.bottom >= view.top && rect.top <= view.bottom) {
+      if (first < 0) {
+        first = index
+      }
+
+      last = index
+      continue
     }
 
+    if (first >= 0 && rect.top > view.bottom) {
+      break
+    }
+
+    if (rect.bottom <= view.top) {
+      nearest = index
+    } else if (rect.top > view.bottom && first < 0) {
+      break
+    }
+  }
+
+  if (first >= 0) {
+    return {first, last}
+  }
+
+  // Keine Zeile im Viewport (Übergang/leerer Bereich): nächstgelegene Zeile.
+  return {first: Math.max(0, nearest), last: Math.max(0, nearest)}
+}
+
+function coverPrefetchWindow() {
+  const source = coverPrefetchSource.value
+  const total = source.length
+
+  if (!total) {
+    return {tracks: [], keys: [], signature: ''}
+  }
+
+  const range = visibleCoverRowRange(activeTab.value === 'playlists')
+  let first = range ? range.first : 0
+  let last = range ? range.last : first
+
+  // DOM kann einem Listen-Update kurz hinterherhängen.
+  first = Math.max(0, Math.min(total - 1, first))
+  last = Math.max(first, Math.min(total - 1, last))
+
+  const start = Math.max(0, first - COVER_PREFETCH_BACK)
+  const end = Math.min(
+    total,
+    start + COVER_PREFETCH_MAX,
+    Math.max(
+      start + COVER_PREFETCH_MIN,
+      last + 1 + COVER_PREFETCH_CHUNK
+    )
+  )
+
+  const tracks = []
+  const keys = []
+
+  for (let index = start; index < end; index += 1) {
+    const track = source[index]
+
+    if (!track?.path || track.missing) {
+      continue
+    }
+
+    tracks.push(track)
+    keys.push(String(track.path))
+  }
+
+  return {tracks, keys, signature: keys.join('\u0000')}
+}
+
+let coverPrefetchTimer = null
+let coverPrefetchScheduled = false
+let coverPrefetchResetPending = false
+let coverPrefetchSignature = ''
+let coverScrollEl = null
+
+function syncTrackCoverPrefetch({reset = false} = {}) {
+  const window = coverPrefetchWindow()
+
+  if (!window.tracks.length) {
+    if (coverPrefetchScheduled) {
+      cancelPrefetchedTrackCovers()
+    }
+
+    coverPrefetchScheduled = false
+    coverPrefetchSignature = ''
     return
   }
 
-  cancelPrefetchedTrackCovers()
+  if (!reset && coverPrefetchScheduled &&
+    window.signature === coverPrefetchSignature) {
+    return
+  }
+
+  if (reset) {
+    cancelPrefetchedTrackCovers()
+  } else {
+    // Scrollen: Jobs im neuen Fenster behalten, nur veraltete stornieren.
+    cancelPrefetchedTrackCovers(window.keys)
+  }
+
   coverPrefetchScheduled = true
-  void prefetchTrackCoverThumbs(coverPrefetchTracks.value)
+  coverPrefetchSignature = window.signature
+  void prefetchTrackCoverThumbs(window.tracks)
 }
 
-/*
- * Nicht auf jeden Metadaten-Batch reagieren (Sortierung/Titel ändern die
- * gefilterte Liste laufend): nur bei Listen-/Filter-/Sortierwechseln oder
- * neuer Trefferzahl leicht entprellt den Cover-Prefetch neu starten.
- */
-function scheduleTrackCoverPrefetch() {
+function scheduleTrackCoverPrefetch({reset = false} = {}) {
+  if (reset) {
+    coverPrefetchResetPending = true
+  }
+
   if (coverPrefetchTimer !== null) {
     clearTimeout(coverPrefetchTimer)
   }
 
   coverPrefetchTimer = setTimeout(() => {
     coverPrefetchTimer = null
-    syncTrackCoverPrefetch()
-  }, 250)
+    const shouldReset = coverPrefetchResetPending
+    coverPrefetchResetPending = false
+    syncTrackCoverPrefetch({reset: shouldReset})
+  }, COVER_PREFETCH_DELAY_MS)
+}
+
+function handleMusicListScroll(event) {
+  const target = event?.target
+  const isTrackScroll = target?.classList?.contains?.('music-library__track-scroll')
+  const isPlaylistScroll = target?.classList?.contains?.('music-library__playlists')
+
+  if (!isTrackScroll && !isPlaylistScroll) {
+    return
+  }
+
+  scheduleTrackCoverPrefetch()
 }
 
 watch(
   [
     () => props.active,
     activeTab,
+    folderSelection,
+    musicFolderScope,
     selectedFolderPath,
     selectedPlaylistId,
     search,
     genreFilter,
     tagFilter,
+    ratingFilter,
+    () => store.localOnly,
     musicSort,
     musicSortDirection,
-    () => coverPrefetchTracks.value.length
+    () => filteredTracks.value.length,
+    () => selectedPlaylistTracks.value.length
   ],
-  scheduleTrackCoverPrefetch,
+  () => scheduleTrackCoverPrefetch({reset: true}),
   {immediate: true}
 )
 
+onMounted(() => {
+  coverScrollEl = rootEl.value
+  coverScrollEl?.addEventListener?.('scroll', handleMusicListScroll, {
+    capture: true,
+    passive: true
+  })
+})
+
 onBeforeUnmount(() => {
   clearMetadataPriorityRules()
+
+  coverScrollEl?.removeEventListener?.('scroll', handleMusicListScroll, {
+    capture: true
+  })
+  coverScrollEl = null
 
   if (coverPrefetchTimer !== null) {
     clearTimeout(coverPrefetchTimer)
@@ -2848,6 +3011,9 @@ onBeforeUnmount(() => {
     cancelPrefetchedTrackCovers()
     coverPrefetchScheduled = false
   }
+
+  coverPrefetchResetPending = false
+  coverPrefetchSignature = ''
 })
 
 /*

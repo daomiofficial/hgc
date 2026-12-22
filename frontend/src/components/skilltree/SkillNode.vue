@@ -666,7 +666,16 @@
       {{ data.title }}
     </div>
 
-    <div :class="['skill-node__title', {'skill-node__title--pill': coverLayout}]">
+    <div
+      :class="[
+        'skill-node__title',
+        {
+          'skill-node__title--pill': coverLayout,
+          'skill-node__title--cyclable': hasTitleVariants
+        }
+      ]"
+      @click="handleTitleClick"
+    >
       {{ data.title }}
     </div>
 
@@ -1294,7 +1303,8 @@ const emit = defineEmits([
   'edit-image',
   'save-image-fit',
   'reset-image-fit',
-  'finish-image-edit'
+  'finish-image-edit',
+  'cycle-title'
 ])
 
 // Edit-Modus kommt als Ref vom SkillTree. Dadurch reagieren die Nodes
@@ -2247,6 +2257,19 @@ const sparkParticles = [
     twinkle: '2.5s'
   }
 ]
+
+const hasTitleVariants = computed(
+  () => (Number(props.data?.titleCycleCount) || 0) > 1
+)
+
+function handleTitleClick(event) {
+  if (!hasTitleVariants.value) {
+    return
+  }
+
+  event?.stopPropagation?.()
+  emit('cycle-title', props.data.id)
+}
 
 const handleClick = () => {
   // Ein Node-Klick schließt ein eventuell noch offenes Ausklapp-Menü –
@@ -4056,5 +4079,9 @@ const stateLabel = computed(() => {
 // später gerenderte Nodes die Zoom-Bubble überdecken und Klicks abfangen.
 :global(.vue-flow__node:has(.skill-node--expanded)) {
   z-index: 30 !important;
+}
+
+.skill-node__title--cyclable {
+  cursor: pointer;
 }
 </style>

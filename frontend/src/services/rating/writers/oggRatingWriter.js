@@ -679,7 +679,7 @@ function buildHeaderPages({
   }
 }
 
-async function readHeaderRegion(file) {
+async function readHeaderRegion(file, {stopAtComment = false} = {}) {
   const headerPages = []
   const packets = []
   let partialChunks = []
@@ -690,6 +690,8 @@ async function readHeaderRegion(file) {
   let setupIndex = -1
   let missingComment = false
   let headerDone = false
+  let streamSerial = null
+  let streamFirstSequence = null
 
   while (offset < file.size && !headerDone) {
     if (headerPages.length >= MAX_HEADER_PAGES) {
@@ -710,10 +712,30 @@ async function readHeaderRegion(file) {
 
     const {meta, raw, parsed} = await readFullPage(file, offset)
     const continued = Boolean(parsed.headerType & 0x01)
+    const bos = Boolean(parsed.headerType & 0x02)
     const expectedContinued = partialChunks.length > 0
 
     if (continued !== expectedContinued) {
       fail('malformed')
+    }
+
+    // Leichte Header-Stream-Prüfung, damit auch der Scan-Schnellpfad
+    // verkettete/multiplexe oder sequenzbeschädigte Header erkennt.
+    if (!headerPages.length) {
+      if (!bos || continued) {
+        fail('malformed')
+      }
+
+      streamSerial = parsed.serial
+      streamFirstSequence = parsed.sequence
+    } else {
+      if (bos || parsed.serial !== streamSerial) {
+        fail('unsupported')
+      }
+
+      if (parsed.sequence !== ((streamFirstSequence + headerPages.length) >>> 0)) {
+        fail('malformed')
+      }
     }
 
     totalBytes += parsed.pageSize
@@ -759,7 +781,22 @@ async function readHeaderRegion(file) {
         if (packetStartsWith(second, VORBIS_COMMENT_MAGIC)) {
           commentIndex = 1
 
-          if (packets.length >= 3) {
+          if (stopAtComment) {
+            // Scan-Schnellpfad: Comment-Paket reicht; Setup/Folgeseiten
+            // werden nicht mehr gelesen. Falls Setup auf derselben Seite
+            // liegt, bleibt die bisherige Strukturprüfung erhalten.
+            if (packets.length >= 3) {
+              if (!packetStartsWith(packets[2], VORBIS_SETUP_MAGIC)) {
+                fail('malformed')
+              }
+
+              if (packets.length > 3 || partialChunks.length > 0) {
+                fail('unsupported')
+              }
+            }
+
+            headerDone = true
+          } else if (packets.length >= 3) {
             if (!packetStartsWith(packets[2], VORBIS_SETUP_MAGIC)) {
               fail('malformed')
             }
@@ -821,14 +858,24 @@ async function readHeaderRegion(file) {
     }
 
     if (headerDone) {
-      const expectedPackets = codec === 'vorbis'
-        ? (missingComment ? 2 : 3)
-        : (missingComment ? 1 : 2)
+      const earlyCommentStop = (
+        stopAtComment &&
+        codec === 'vorbis' &&
+        !missingComment &&
+        packets.length >= 2 &&
+        packetStartsWith(packets[1], VORBIS_COMMENT_MAGIC)
+      )
 
-      if (packets.length !== expectedPackets || partialChunks.length > 0) {
-        // Header-Seite enthält zusätzliche Daten (z. B. Audioanteil) –
-        // nicht sicher umschreibbar.
-        fail('unsupported')
+      if (!earlyCommentStop) {
+        const expectedPackets = codec === 'vorbis'
+          ? (missingComment ? 2 : 3)
+          : (missingComment ? 1 : 2)
+
+        if (packets.length !== expectedPackets || partialChunks.length > 0) {
+          // Header-Seite enthält zusätzliche Daten (z. B. Audioanteil) –
+          // nicht sicher umschreibbar.
+          fail('unsupported')
+        }
       }
 
       break
@@ -903,13 +950,19 @@ async function loadExistingComment(region) {
 
 /**
  * Liest das Ogg-Rating (Vorbis-Comment `RATING`, Fallback `FMPS_RATING`).
+ * `scan: true` liest nur die Header-Seiten bis zum Comment-/OpusTags-Paket
+ * (keine vollständige Seiten-/CRC-Prüfung des Audio-Rests); Default bleibt
+ * die vollständige Validierung.
  */
-export async function readRating(file) {
+export async function readRating(file, {scan = false} = {}) {
   try {
-    await validateAllPages(file, {
-      verifyCrc: file.size <= READ_CRC_VERIFY_LIMIT
-    })
-    const region = await readHeaderRegion(file)
+    if (!scan) {
+      await validateAllPages(file, {
+        verifyCrc: file.size <= READ_CRC_VERIFY_LIMIT
+      })
+    }
+
+    const region = await readHeaderRegion(file, {stopAtComment: scan})
 
     if (region.missingComment) {
       return {rating: 0, status: 'none', source: null}

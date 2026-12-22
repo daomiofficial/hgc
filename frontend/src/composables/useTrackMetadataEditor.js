@@ -18,8 +18,10 @@ import {inspectTrackTagSpace} from '@/services/music/musicTagWriter'
 import {applyTrackFileMetadata} from '@/services/music/applyTrackFileMetadata'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
 import {
+  FILE_RATING_STATUS,
   MUSIC_METADATA_VERSION,
-  isRatingWriteSupported
+  isRatingWriteSupported,
+  normalizeFileRatingStatus
 } from '@/services/rating/ratingScales'
 
 export function useTrackMetadataEditor() {
@@ -188,11 +190,14 @@ export function useTrackMetadataEditor() {
         return null
       }
 
-      const metadata = await readTrackMetadata(handle)
+      const metadata = await readTrackMetadata(handle, {scan: false})
 
       if (!metadata) {
         return null
       }
+
+      const ratingStatus = normalizeFileRatingStatus(metadata.fileRatingStatus)
+      const ratingFailed = ratingStatus === FILE_RATING_STATUS.error
 
       if (!metadata.parseFailed) {
         if (metadata.title) {
@@ -205,9 +210,17 @@ export function useTrackMetadataEditor() {
         track.year = metadata.year
       }
 
-      track.fileRating = metadata.rating
-      track.fileRatingStatus = metadata.fileRatingStatus || 'none'
-      track.metaVersion = MUSIC_METADATA_VERSION
+      if (!ratingFailed) {
+        track.fileRating = metadata.rating
+        track.fileRatingStatus = ratingStatus
+      } else {
+        track.fileRatingStatus = FILE_RATING_STATUS.error
+      }
+
+      if (!metadata.parseFailed && !ratingFailed) {
+        track.metaVersion = MUSIC_METADATA_VERSION
+      }
+
       store.saveStore?.()
 
       return track
@@ -294,6 +307,7 @@ export function useTrackMetadataEditor() {
             handle,
             directory,
             fileName: payload.fileName,
+            queueKey: track.path,
             rating: payload.rating,
             tags: payload.tags,
             genres: payload.genres,

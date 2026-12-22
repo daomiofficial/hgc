@@ -3079,7 +3079,8 @@ const ACTIVITY_COMMAND_VALUES = new Set([
 const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: skillTreeSettings.customSkillTrees,
   skillTreeTitles: skillTreeSettings.skillTreeTitles,
-  skillTreeOrder: skillTreeSettings.skillTreeOrder
+  skillTreeOrder: skillTreeSettings.skillTreeOrder,
+  removedSeedTrees: skillTreeSettings.removedSeedTrees ?? [],
 }))
 
 const skillTreeChoices = computed(() => Object.entries(skillTreeCatalog.value).map(

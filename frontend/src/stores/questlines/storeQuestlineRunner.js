@@ -33,7 +33,10 @@ import {
   normalizeQuestlineWindowAfterMinutes
 } from '@/data/questlines/questlineTriggers'
 import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
-import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
+import {
+  DAILY_START_QUESTLINE_SEED_ID,
+  STORYLINE_KEEPER_QUESTLINE_SEED_ID
+} from '@/data/questlines/seedQuestlines'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
 import {averageWakeMinutes} from '@/utils/sleep/sleepAverage'
@@ -78,6 +81,10 @@ export const useStoreQuestlineRunner = defineStore(
     let lastReturnAt = 0
     let queueTimer = null
     let timedTriggerTimer = null
+    // Tagesanfang markiert `lastRunAt` erst bei echter Nutzeraktion/
+    // Abschluss (nicht beim Öffnen), damit ein Reload die Questline im
+    // Wake-Fenster erneut starten kann. Guard gegen Doppel-Markierung.
+    let completionMarked = false
 
     // endregion STATE
 
@@ -581,12 +588,14 @@ export const useStoreQuestlineRunner = defineStore(
 
     function openQuestline(questline) {
       if (currentId.value && currentId.value !== questline.id) {
+        completeDeferredRun()
         abandonUnusedRun()
       }
 
       clearQueueTimer()
 
       currentId.value = questline.id
+      completionMarked = false
       const startIndex = firstRootIndex()
 
       // Kein Wurzel-Dialog, aber Aktionen: Der Narrator öffnet als
@@ -605,7 +614,31 @@ export const useStoreQuestlineRunner = defineStore(
       runUsed.value = false
       queuePaused.value = false
 
-      questlineStore.markQuestlineRun(questline.id)
+      if (questline.id !== DAILY_START_QUESTLINE_SEED_ID) {
+        questlineStore.markQuestlineRun(questline.id)
+      }
+    }
+
+    /**
+     * Markiert den Tagesanfang-Lauf einmalig als abgeschlossen/gesehen.
+     * Nur wenn er gerade läuft und noch nicht markiert wurde (Guard gegen
+     * Doppel-Saves und gegen Läufe anderer Questlines).
+     */
+    function completeDeferredRun() {
+      const id = currentId.value
+
+      if (
+        !id ||
+        id !== DAILY_START_QUESTLINE_SEED_ID ||
+        completionMarked
+      ) {
+        return false
+      }
+
+      completionMarked = true
+      questlineStore.markQuestlineRun(id)
+
+      return true
     }
 
     /**
@@ -616,6 +649,17 @@ export const useStoreQuestlineRunner = defineStore(
     function markRunUsed() {
       if (currentId.value) {
         runUsed.value = true
+        completeDeferredRun()
+      }
+    }
+
+    /**
+     * Nutzer hat eine Antwort/Aktion ausgeführt (auch `next`/`close`).
+     * Für den Tagesanfang ist erst das ein „echter“ Lauf.
+     */
+    function markRunResponded() {
+      if (currentId.value) {
+        completeDeferredRun()
       }
     }
 
@@ -731,6 +775,7 @@ export const useStoreQuestlineRunner = defineStore(
     }
 
     function close() {
+      completeDeferredRun()
       abandonUnusedRun()
 
       visible.value = false
@@ -738,6 +783,7 @@ export const useStoreQuestlineRunner = defineStore(
       stepIndex.value = 0
       runId.value = null
       runUsed.value = false
+      completionMarked = false
 
       scheduleNext()
     }
@@ -833,6 +879,7 @@ export const useStoreQuestlineRunner = defineStore(
       startQuestline,
       openQuestlineNow,
       markRunUsed,
+      markRunResponded,
       pauseQueue,
       resumeQueue,
       next,

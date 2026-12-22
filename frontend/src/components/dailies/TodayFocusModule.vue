@@ -121,7 +121,8 @@ const moduleData = computed(() => instance.data.value ?? {})
 const catalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: settingsStore.customSkillTrees ?? {},
   skillTreeTitles: settingsStore.skillTreeTitles ?? {},
-  skillTreeOrder: settingsStore.skillTreeOrder ?? []
+  skillTreeOrder: settingsStore.skillTreeOrder ?? [],
+  removedSeedTrees: settingsStore.removedSeedTrees ?? [],
 }))
 
 const focusTrees = computed(() =>

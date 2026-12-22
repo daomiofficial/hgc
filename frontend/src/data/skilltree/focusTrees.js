@@ -11,6 +11,9 @@ import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
 const NON_SKILL_NODE_TYPES = new Set([
   'header',
   'externalLink',
+  'text',
+  'content',
+  'teleport',
   'subtreeCard',
   'subtreeFrame',
   'class'
@@ -21,6 +24,9 @@ function treeSnapshot(treeId, {catalog, savedTrees, activeId}) {
   const catalogTree = catalog?.[treeId]
   const nodes = (storedTree?.nodes ?? catalogTree?.skills ?? [])
     .filter(node => node && !NON_SKILL_NODE_TYPES.has(node.type))
+    .map(node => (
+      node.data && typeof node.data === 'object' ? node.data : node
+    ))
   const masteryMax = normalizeMasteryMax(
     storedTree?.masteryMax ?? catalogTree?.masteryMax
   )

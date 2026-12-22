@@ -60,7 +60,8 @@ export function useQuestlineResponseActions() {
   const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
     customSkillTrees: skillTreeSettings.customSkillTrees,
     skillTreeTitles: skillTreeSettings.skillTreeTitles,
-    skillTreeOrder: skillTreeSettings.skillTreeOrder
+    skillTreeOrder: skillTreeSettings.skillTreeOrder,
+    removedSeedTrees: skillTreeSettings.removedSeedTrees ?? [],
   }))
 
   // Seeds/Altbestand dürfen den Tree-Namen statt der ID speichern;
@@ -301,6 +302,10 @@ export function useQuestlineResponseActions() {
     if (!isResponseActionable(response)) {
       return {action: 'none'}
     }
+
+    // Jede ausgeführte Antwort/Aktion ist eine echte Nutzeraktion –
+    // der Tagesanfang markiert erst hier (und beim Schließen) `lastRunAt`.
+    runner.markRunResponded()
 
     // „Weiter“/„Schließen“ und bloße Vorschlags-Auswahl gelten nicht als
     // Modul-/Seiten-Interaktion; alles andere hält den Lauf im Verlauf.

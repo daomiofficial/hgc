@@ -69,7 +69,8 @@ export function sanitizeSkilltreePayload(payload) {
 
       return {
         id: String(node.id ?? ''),
-        type: ['header', 'externalLink', 'text', 'content'].includes(node.type)
+        type: ['skill', 'class', 'header', 'externalLink', 'text', 'content', 'teleport']
+          .includes(node.type)
           ? node.type
           : 'skill',
         position: {

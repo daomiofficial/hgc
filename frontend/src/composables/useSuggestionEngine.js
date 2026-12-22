@@ -101,7 +101,8 @@ export function useSuggestionEngine() {
     return buildSkillTreeCatalog({
       customSkillTrees: skillTreeSettings.customSkillTrees ?? {},
       skillTreeTitles: skillTreeSettings.skillTreeTitles ?? {},
-      skillTreeOrder: skillTreeSettings.skillTreeOrder ?? []
+      skillTreeOrder: skillTreeSettings.skillTreeOrder ?? [],
+      removedSeedTrees: skillTreeSettings.removedSeedTrees ?? [],
     })
   }
 

@@ -708,7 +708,8 @@ const skillOptions = computed(() => {
   const catalog = buildSkillTreeCatalog({
     customSkillTrees: skillSettingsStore.customSkillTrees ?? {},
     skillTreeTitles: skillSettingsStore.skillTreeTitles ?? {},
-    skillTreeOrder: skillSettingsStore.skillTreeOrder ?? []
+    skillTreeOrder: skillSettingsStore.skillTreeOrder ?? [],
+    removedSeedTrees: skillSettingsStore.removedSeedTrees ?? [],
   })
   const treeIds = new Set([
     ...Object.keys(catalog),

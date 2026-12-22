@@ -51,6 +51,7 @@ import {
   LOAD_PRIORITY
 } from '@/services/library/libraryLoadingService'
 import {
+  FILE_RATING_STATUS,
   MUSIC_METADATA_VERSION,
   normalizeFileRatingStatus
 } from '@/services/rating/ratingScales'
@@ -96,6 +97,60 @@ function normalizeString(value) {
 }
 
 const MAX_TRACK_TAGS = 30
+
+/**
+ * Übernimmt gelesene Metadaten nur so weit, wie sie brauchbar sind:
+ * - `parseFailed`: Titel/Tags nicht mit Leerwerten überschreiben.
+ * - Rating-Fehler: altes `fileRating` behalten, Status `error` zeigen.
+ * - `metaVersion` nur bei vollständigem Erfolg (kein parse-/Rating-Fehler)
+ *   hochsetzen, damit fehlgeschlagene Reads beim nächsten Sync/Öffnen
+ *   erneut versucht werden. `metadata == null` bleibt komplett unverändert.
+ */
+function applyTrackFileMetadata(track, metadata) {
+  if (!track || !metadata) {
+    return false
+  }
+
+  const ratingStatus = normalizeFileRatingStatus(metadata.fileRatingStatus)
+  const parseFailed = Boolean(metadata.parseFailed)
+  const ratingFailed = ratingStatus === FILE_RATING_STATUS.error
+
+  if (!parseFailed) {
+    if (metadata.title) {
+      track.title = metadata.title
+    }
+
+    track.artist = metadata.artist
+    track.album = metadata.album
+    track.genre = metadata.genre
+    track.year = metadata.year
+
+    // Nativer Kommentar-Tag wird nur beim ersten Einlesen gelesen und
+    // befüllt, solange noch kein HGC-Kommentar existiert (nie schreiben).
+    if (!track.comment && metadata.comment) {
+      track.comment = metadata.comment
+    }
+
+    // Datei ist die Wahrheit, sobald sie einen HGC-TAGS-Frame trägt
+    // (auch leer). Ohne Frame bleiben App-Tags erhalten.
+    if (metadata.hasHgcTags) {
+      track.tags = metadata.tags ?? []
+    }
+  }
+
+  if (!ratingFailed) {
+    track.fileRating = metadata.rating
+    track.fileRatingStatus = ratingStatus
+  } else {
+    track.fileRatingStatus = FILE_RATING_STATUS.error
+  }
+
+  if (!parseFailed && !ratingFailed) {
+    track.metaVersion = MUSIC_METADATA_VERSION
+  }
+
+  return true
+}
 
 function normalizeTags(tags) {
   if (!Array.isArray(tags)) {
@@ -573,36 +628,7 @@ export const useStoreMusicLibrary = defineStore(
       lastMetadataSaveAt = Date.now()
 
       function applyMetadata(track, metadata) {
-        if (!metadata) {
-          return
-        }
-
-        if (!metadata.parseFailed) {
-          if (metadata.title) {
-            track.title = metadata.title
-          }
-
-          track.artist = metadata.artist
-          track.album = metadata.album
-          track.genre = metadata.genre
-          track.year = metadata.year
-
-          // Nativer Kommentar-Tag wird nur beim ersten Einlesen gelesen und
-          // befüllt, solange noch kein HGC-Kommentar existiert (nie schreiben).
-          if (!track.comment && metadata.comment) {
-            track.comment = metadata.comment
-          }
-
-          // Datei ist die Wahrheit, sobald sie einen HGC-TAGS-Frame trägt
-          // (auch leer). Ohne Frame bleiben App-Tags erhalten.
-          if (metadata.hasHgcTags) {
-            track.tags = metadata.tags ?? []
-          }
-        }
-
-        track.fileRating = metadata.rating
-        track.fileRatingStatus = normalizeFileRatingStatus(metadata.fileRatingStatus)
-        track.metaVersion = MUSIC_METADATA_VERSION
+        applyTrackFileMetadata(track, metadata)
       }
 
       async function flushProgress({force = false} = {}) {
@@ -1385,33 +1411,10 @@ export const useStoreMusicLibrary = defineStore(
         return null
       }
 
-      const metadata = await readTrackMetadata(handle)
+      // Expliziter Re-Read nach Rename/Write: volle Rating-Validierung.
+      const metadata = await readTrackMetadata(handle, {scan: false})
 
-      if (metadata) {
-        if (!metadata.parseFailed) {
-          if (metadata.title) {
-            track.title = metadata.title
-          }
-
-          track.artist = metadata.artist
-          track.album = metadata.album
-          track.genre = metadata.genre
-          track.year = metadata.year
-
-          /*
-           * Lokale Datei hat Vorrang, sobald sie einen HGC-TAGS-Frame trägt –
-           * auch wenn er leer ist. Fehlt der Frame, bleiben App-Tags stehen
-           * (nie in die Datei geschrieben, z. B. Android oder Haken aus).
-           */
-          if (metadata.hasHgcTags) {
-            track.tags = metadata.tags ?? []
-          }
-        }
-
-        track.fileRating = metadata.rating
-        track.fileRatingStatus = normalizeFileRatingStatus(metadata.fileRatingStatus)
-        track.metaVersion = MUSIC_METADATA_VERSION
-
+      if (metadata && applyTrackFileMetadata(track, metadata)) {
         saveStore()
       }
 

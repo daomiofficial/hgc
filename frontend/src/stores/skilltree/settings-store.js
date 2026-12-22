@@ -179,6 +179,12 @@ export const useSkillTreeSettingsStore = defineStore(
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
       // im Skilltree-Store unter hgc-skilltrees).
       customSkillTrees: {},
+      // Rein visuelle Unterordnung der Skilltree-Liste:
+      // { [childTreeId]: parentTreeId } – keine Composition, keine Daten.
+      skillTreeVisualParents: {},
+      // Tombstones für gelöschte Seed-Skilltrees (Seed bleibt im Code,
+      // wird aber nicht mehr in Katalog/Listen angeboten).
+      removedSeedTrees: [],
       // Vom Nutzer gespeicherte Tree-Vorlagen (Phase B der Templates):
       // { [templateId]: {id, title, createdAt, masteryMax, nodes, edges} }
       customTemplates: {},
@@ -289,6 +295,8 @@ export const useSkillTreeSettingsStore = defineStore(
     const uiToolbarBlur = ref(defaults.uiToolbarBlur)
     const subtreeLegacyDesign = ref(defaults.subtreeLegacyDesign)
     const customSkillTrees = ref({...defaults.customSkillTrees})
+    const skillTreeVisualParents = ref({...defaults.skillTreeVisualParents})
+    const removedSeedTrees = ref([...defaults.removedSeedTrees])
     const customTemplates = ref({...defaults.customTemplates})
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
@@ -352,6 +360,7 @@ export const useSkillTreeSettingsStore = defineStore(
 
       if (!saved) {
         persistEnabled = true
+        loadedOnce = true
         return
       }
 
@@ -508,7 +517,19 @@ export const useSkillTreeSettingsStore = defineStore(
             : 'default',
           otherNodeColor: entry.otherNodeColor === 'primary'
             ? 'primary'
-            : 'grey'
+            : 'grey',
+          // Pro-Tree-Bild-Einstellungen: ohne diese Felder würde der Load
+          // die per Settings-UI gespeicherten Werte still verwerfen.
+          imageEditMode: ['auto', 'menu-auto', 'menu-confirm'].includes(entry.imageEditMode)
+            ? entry.imageEditMode
+            : 'auto',
+          showNodeZoomButton: entry.showNodeZoomButton === true,
+          imageUploadSize: [512, 1024, 2048, 4096].includes(Number(entry.imageUploadSize))
+            ? Number(entry.imageUploadSize)
+            : 1024,
+          ...(typeof entry.imageCompression === 'string' && entry.imageCompression
+            ? {imageCompression: entry.imageCompression}
+            : {})
         }
       }
 
@@ -651,6 +672,34 @@ export const useSkillTreeSettingsStore = defineStore(
             )
           )
           : {...defaults.customSkillTrees}
+
+      // Visuelle Listen-Hierarchie + Seed-Tombstones defensiv lesen:
+      // Altbestände ohne Feld starten leer; kaputte Werte werden verworfen.
+      const savedVisualParents = saved.skillTreeVisualParents
+      skillTreeVisualParents.value =
+        savedVisualParents &&
+        typeof savedVisualParents === 'object' &&
+        !Array.isArray(savedVisualParents)
+          ? Object.fromEntries(
+            Object.entries(savedVisualParents)
+              .filter(([childId, parentId]) =>
+                typeof childId === 'string' &&
+                childId &&
+                typeof parentId === 'string' &&
+                parentId &&
+                childId !== parentId
+              )
+              .map(([childId, parentId]) => [childId, parentId])
+          )
+          : {...defaults.skillTreeVisualParents}
+
+      removedSeedTrees.value = Array.isArray(saved.removedSeedTrees)
+        ? [...new Set(
+          saved.removedSeedTrees.filter(id =>
+            typeof id === 'string' && id
+          )
+        )]
+        : [...defaults.removedSeedTrees]
 
       const savedTemplates = saved.customTemplates
 
@@ -848,6 +897,16 @@ export const useSkillTreeSettingsStore = defineStore(
       // Erst nach dem Laden darf automatisch gespeichert werden – sonst
       // würden die Defaults den gespeicherten Stand überschreiben.
       persistEnabled = true
+      loadedOnce = true
+    }
+
+    /** Lädt die Settings nur, wenn der Store in dieser Sitzung noch leer ist. */
+    async function ensureLoaded() {
+      if (loadedOnce) {
+        return
+      }
+
+      await loadStore()
     }
 
     // Einzige Quelle für gespeicherte Settings – wird auch vom Watcher
@@ -899,6 +958,8 @@ export const useSkillTreeSettingsStore = defineStore(
         uiToolbarBlur: uiToolbarBlur.value,
         subtreeLegacyDesign: subtreeLegacyDesign.value,
         customSkillTrees: customSkillTrees.value,
+        skillTreeVisualParents: skillTreeVisualParents.value,
+        removedSeedTrees: removedSeedTrees.value,
         customTemplates: customTemplates.value,
         workoutSkillPlaylist: workoutSkillPlaylist.value,
         hiddenSkillTrees: hiddenSkillTrees.value,
@@ -955,6 +1016,7 @@ export const useSkillTreeSettingsStore = defineStore(
      * Kurz entprellt, damit Slider/Toggles nicht jeden Zwischenwert schreiben.
      */
     let persistEnabled = false
+    let loadedOnce = false
     let persistTimer = null
 
     watch(
@@ -1010,6 +1072,7 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingMasteryPerMinuteHigh.value = defaults.trackingMasteryPerMinuteHigh
       trackingPointsPerRep.value = defaults.trackingPointsPerRep
       trackingAnimateIndividually.value = defaults.trackingAnimateIndividually
+      editorHistoryLimit.value = defaults.editorHistoryLimit
       trackCharacterPoints.value = defaults.trackCharacterPoints
       buttonDesign.value = defaults.buttonDesign
       toolbarDesign.value = defaults.toolbarDesign
@@ -1022,6 +1085,8 @@ export const useSkillTreeSettingsStore = defineStore(
       uiToolbarBlur.value = defaults.uiToolbarBlur
       subtreeLegacyDesign.value = defaults.subtreeLegacyDesign
       customSkillTrees.value = {...defaults.customSkillTrees}
+      skillTreeVisualParents.value = {...defaults.skillTreeVisualParents}
+      removedSeedTrees.value = [...defaults.removedSeedTrees]
       customTemplates.value = {...defaults.customTemplates}
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
@@ -1113,6 +1178,8 @@ export const useSkillTreeSettingsStore = defineStore(
       uiToolbarBlur,
       subtreeLegacyDesign,
       customSkillTrees,
+      skillTreeVisualParents,
+      removedSeedTrees,
       customTemplates,
       workoutSkillPlaylist,
       hiddenSkillTrees,
@@ -1142,6 +1209,7 @@ export const useSkillTreeSettingsStore = defineStore(
       subtreeViewState,
 
       loadStore,
+      ensureLoaded,
       saveStore,
       markSkillTreeUsed,
       resetStore

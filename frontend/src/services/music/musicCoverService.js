@@ -40,6 +40,12 @@ const COVER_OWNER = 'music-cover'
 const COVER_SCOPE_PREFIX = 'music:cover:'
 
 const MAX_TRACK_THUMB_ENTRIES = 800
+// Hysterese: erst oberhalb Limit + Puffer trimmen. Ein normales Prefetch-
+// Fenster (≤120) läuft damit nie gegen das Limit und jeder Enqueue bleibt O(1)
+// statt pro Eintrag die ganze Map zu scannen.
+const TRACK_THUMB_TRIM_BUFFER = 100
+// Defensiver Guard pro prefetchTrackCoverThumbs-Aufruf (auch für Altaufrufer).
+const MAX_PREFETCH_TRACKS_PER_CALL = 160
 const MAX_FOLDER_COVER_BLOBS = 80
 const MAX_FOLDER_THUMBS = 120
 const MAX_FILE_HANDLES = 400
@@ -465,7 +471,7 @@ function removeThumbEntry(key, entry) {
 }
 
 function trimTrackThumbEntries(keepKey) {
-  if (trackThumbEntries.size <= MAX_TRACK_THUMB_ENTRIES) {
+  if (trackThumbEntries.size <= MAX_TRACK_THUMB_ENTRIES + TRACK_THUMB_TRIM_BUFFER) {
     return
   }
 
@@ -494,8 +500,12 @@ function trimTrackThumbEntries(keepKey) {
       continue
     }
 
+    // Laufende Jobs nicht stornieren/entfernen – sie cachen ihr Ergebnis noch.
+    if (!entry.handle?.cancel()) {
+      continue
+    }
+
     entry.cancelled = true
-    entry.handle?.cancel()
     trackThumbEntries.delete(key)
   }
 }
@@ -586,14 +596,24 @@ export function requestTrackCoverThumb(track) {
 export function prefetchTrackCoverThumbs(tracks) {
   const list = Array.isArray(tracks) ? tracks : []
   const promises = []
+  // Defensiver Service-Guard: höchstens ein kleines Fenster pro Aufruf
+  // anlegen (Aufrufer übergibt bereits ein gefenstertes Array).
+  const scanLimit = Math.min(list.length, MAX_PREFETCH_TRACKS_PER_CALL * 2)
+  let scheduled = 0
 
-  for (const track of list) {
+  for (
+    let index = 0;
+    index < scanLimit && scheduled < MAX_PREFETCH_TRACKS_PER_CALL;
+    index += 1
+  ) {
+    const track = list[index]
     const key = String(track?.path || '')
 
     if (!key || track?.missing) {
       continue
     }
 
+    scheduled += 1
     promises.push(scheduleTrackThumb(track, {
       priority: LOAD_PRIORITY.current,
       prefetched: true
@@ -622,13 +642,22 @@ export function cancelTrackCoverThumb(track) {
   trackThumbEntries.delete(key)
 }
 
-export function cancelPrefetchedTrackCovers() {
+export function cancelPrefetchedTrackCovers(keepKeys = null) {
+  const keep = keepKeys
+    ? new Set(Array.from(keepKeys, key => String(key)))
+    : null
+
   for (const [key, entry] of [...trackThumbEntries]) {
     if (!entry.prefetched || entry.cancelled) {
       continue
     }
 
     if (entry.status === 'done' || entry.status === 'empty') {
+      continue
+    }
+
+    // Beim Scrollen bleiben Prefetch-Jobs im neuen Fenster stehen.
+    if (keep?.has(key)) {
       continue
     }
 

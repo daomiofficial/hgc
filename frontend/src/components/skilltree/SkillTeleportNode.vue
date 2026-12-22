@@ -91,7 +91,11 @@
         </div>
 
         <div class="skill-teleport-node__text">
-          <div class="skill-teleport-node__title">
+          <div
+            class="skill-teleport-node__title"
+            :class="{'skill-teleport-node__title--cyclable': hasTitleVariants}"
+            @click="handleTitleClick"
+          >
             {{ data.title || 'Skill' }}
           </div>
           <div class="skill-teleport-node__meta">
@@ -157,9 +161,22 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['open', 'duplicate', 'delete', 'resize'])
+const emit = defineEmits(['open', 'duplicate', 'delete', 'resize', 'cycle-title'])
 
 const rootRef = ref(null)
+
+const hasTitleVariants = computed(
+  () => (Number(props.data?.titleCycleCount) || 0) > 1
+)
+
+function handleTitleClick(event) {
+  if (!hasTitleVariants.value) {
+    return
+  }
+
+  event?.stopPropagation?.()
+  emit('cycle-title', props.data.id)
+}
 
 const resizableSize = computed(
   () => nodeSizeFromData(props.data, 160, 80)
@@ -381,5 +398,8 @@ const isMdiIcon = computed(
   .skill-teleport-node :deep(.skill-teleport-node__handle-grab) {
   visibility: visible;
   pointer-events: auto;
+}
+.skill-teleport-node__title--cyclable {
+  cursor: pointer;
 }
 </style>

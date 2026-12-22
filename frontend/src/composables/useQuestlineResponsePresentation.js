@@ -42,7 +42,8 @@ export function useQuestlineResponsePresentation() {
   const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
     customSkillTrees: skillTreeSettings.customSkillTrees,
     skillTreeTitles: skillTreeSettings.skillTreeTitles,
-    skillTreeOrder: skillTreeSettings.skillTreeOrder
+    skillTreeOrder: skillTreeSettings.skillTreeOrder,
+    removedSeedTrees: skillTreeSettings.removedSeedTrees ?? [],
   }))
 
   const responseContext = computed(() => ({

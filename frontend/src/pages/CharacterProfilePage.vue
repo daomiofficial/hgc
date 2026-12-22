@@ -570,7 +570,8 @@ const characterPointValues = computed(() => {
   const catalog = buildSkillTreeCatalog({
     customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
     skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
-    skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+    skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? [],
+    removedSeedTrees: skillTreeSettingsStore.removedSeedTrees ?? [],
   })
 
   return calculateCharacterPointTotals({

@@ -9,7 +9,7 @@
 
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
-import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {buildSkillTreeCatalog, seedSkillTrees} from '@/data/skilltree/catalog'
 import {CHARACTER_POINT_STAT_IDS} from '@/data/profile/characterPoints'
 import {
   cloneJson,
@@ -20,12 +20,13 @@ import {
   createSkillTreeId,
   createUniqueSkillTreeTitle
 } from '@/services/skilltree/skillTreeIdentity'
+import {normalizeXpMax} from '@/utils/skilltree/skillProgress'
 
 /**
  * @param {Object} entry Community-Eintrag (`id`, `title`, `version`, `payload`)
- * @returns {{id: string, title: string, version: number}}
+ * @returns {Promise<{id: string, title: string, version: number}>}
  */
-export function downloadCommunitySkillTree(entry) {
+export async function downloadCommunitySkillTree(entry) {
   const payload = entry?.payload
 
   if (!payload || !Array.isArray(payload.nodes)) {
@@ -35,14 +36,25 @@ export function downloadCommunitySkillTree(entry) {
   const settings = useSkillTreeSettingsStore()
   const skillTreeStore = useSkillTreeStore()
 
+  // Erst laden: sonst würde der Download die bestehenden Trees und
+  // Settings mit Default-Werten überschreiben.
+  await Promise.all([
+    skillTreeStore.ensureLoaded(),
+    settings.ensureLoaded()
+  ])
+
   const catalog = buildSkillTreeCatalog({
     customSkillTrees: settings.customSkillTrees ?? {},
     skillTreeTitles: settings.skillTreeTitles ?? {},
     skillTreeOrder: settings.skillTreeOrder ?? [],
+    removedSeedTrees: settings.removedSeedTrees ?? [],
     savedTreeIds: Object.keys(skillTreeStore.savedTrees?.trees ?? {})
   })
   const existingTitles = Object.values(catalog).map(tree => tree.title)
-  const existingIds = Object.keys(catalog)
+  const existingIds = [...new Set([
+    ...Object.keys(catalog),
+    ...Object.keys(seedSkillTrees)
+  ])]
 
   const downloads = settings.communityDownloads ?? {}
   const version = Math.max(1, Number(downloads[entry.id]) || 0) + 1
@@ -103,6 +115,10 @@ export function downloadCommunitySkillTree(entry) {
     }
   }
 
+  const xpMax = Number(payload.xpMax) >= 100
+    ? normalizeXpMax(payload.xpMax)
+    : undefined
+
   skillTreeStore.saveSkillTree(
     id,
     nodes,
@@ -112,7 +128,8 @@ export function downloadCommunitySkillTree(entry) {
     remapIds(payload.collapsedNodes, idMap),
     undefined,
     remapIds(payload.selfCollapsedNodes, idMap),
-    payload.masteryMax
+    payload.masteryMax,
+    xpMax
   )
 
   const subtreeRefs = payload.composition?.subtrees ?? payload.subtrees

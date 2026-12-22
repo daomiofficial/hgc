@@ -20,6 +20,8 @@ import {
 } from '@/services/rating/fileRatingService'
 
 const writeChains = new Map()
+const TOAST_COOLDOWN_MS = 8000
+const lastToastAt = new Map()
 
 const REASON_KEYS = {
   missing: 'writeMissing',
@@ -31,12 +33,24 @@ const REASON_KEYS = {
   unsupported: 'writeUnsupported'
 }
 
-function notifyWriteFailure(reason) {
-  const key = REASON_KEYS[reason] || 'writeFailed'
+function notifyWriteFailure(reason, key = '') {
+  // Wiederholte Fehler (z. B. fehlende Berechtigung bei schnellen Klicks)
+  // nicht als Toast-Serie anzeigen; Status am Eintrag bleibt erhalten.
+  const toastKey = `${key}:${reason}`
+  const now = Date.now()
+  const last = lastToastAt.get(toastKey) || 0
+
+  if (now - last < TOAST_COOLDOWN_MS) {
+    return
+  }
+
+  lastToastAt.set(toastKey, now)
+
+  const messageKey = REASON_KEYS[reason] || 'writeFailed'
 
   Notify.create({
     type: 'warning',
-    message: i18n.global.t(`fileRating.${key}`)
+    message: i18n.global.t(`fileRating.${messageKey}`)
   })
 }
 
@@ -76,7 +90,8 @@ export function useAutoRatingFileWrite() {
     const result = handle
       ? await writeFileRating(handle, rating, {
         fileName: track?.fileName || path.split('/').pop() || '',
-        kind: 'audio'
+        kind: 'audio',
+        queueKey: path
       })
       : {ok: false, reason: 'missing'}
 
@@ -95,17 +110,18 @@ export function useAutoRatingFileWrite() {
     )
 
     if (result.reason !== 'unsupported') {
-      notifyWriteFailure(result.reason)
+      notifyWriteFailure(result.reason, `audio:${path}`)
     }
 
     return false
   }
 
   async function writeVideoRating(video, rating) {
+    const path = String(video?.localFilePath || '')
     const result = await videoStore.writeVideoFileRating(video.id, rating)
 
     if (!result.ok && result.reason !== 'unsupported') {
-      notifyWriteFailure(result.reason)
+      notifyWriteFailure(result.reason, `video:${path}`)
     }
 
     return Boolean(result.ok)

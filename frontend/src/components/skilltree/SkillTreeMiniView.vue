@@ -218,8 +218,8 @@ const seedTree = computed(() => seedSkillTrees[props.treeId] ?? null)
 const SUPPORTED_NODE_TYPES = new Set(['skill', 'header', 'externalLink', 'class'])
 
 const rawNodes = computed(() => {
-  if (savedTree.value?.nodes?.length) {
-    return savedTree.value.nodes
+  if (savedTree.value) {
+    return savedTree.value.nodes ?? []
   }
 
   if (!seedTree.value) {
@@ -237,7 +237,7 @@ const rawNodes = computed(() => {
 })
 
 const rawEdges = computed(() => {
-  if (savedTree.value?.nodes?.length) {
+  if (savedTree.value) {
     return savedTree.value.edges ?? []
   }
 

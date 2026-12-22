@@ -20,6 +20,7 @@
       </div>
 
       <SkillTreeManager
+        v-if="ready"
         variant="page"
         @select="openTree"
         @created="openTree"
@@ -29,6 +30,7 @@
 </template>
 
 <script setup>
+import {onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -36,9 +38,23 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import SkillTreeManager from '@/components/skilltree/SkillTreeManager.vue'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 
 const router = useRouter()
 const settings = useSkillTreeSettingsStore()
+const skillTreeStore = useSkillTreeStore()
+const ready = ref(false)
+
+// Direkter Aufruf/Reload der Verwaltungsseite: Stores laden, bevor der
+// Manager sie liest oder schreibt (sonst drohen Default-Überschreibungen).
+onMounted(async () => {
+  await Promise.all([
+    settings.ensureLoaded(),
+    skillTreeStore.ensureLoaded()
+  ])
+
+  ready.value = true
+})
 
 /**
  * Öffnet den gewählten (oder frisch angelegten) Tree im Skilltree-View.

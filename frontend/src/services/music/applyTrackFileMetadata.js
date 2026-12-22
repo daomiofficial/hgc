@@ -20,6 +20,7 @@ import {writeTrackMetadata} from '@/services/music/musicTagWriter'
  * @param {FileSystemFileHandle} options.handle
  * @param {FileSystemDirectoryHandle|null} [options.directory]
  * @param {string} [options.fileName] Neuer Dateiname (nur wenn geändert)
+ * @param {string} [options.queueKey] Stabile Pfad-Kennung für die Schreib-Queue
  * @param {number} [options.rating] Bewertung 0–5
  * @param {string[]} [options.tags]
  * @param {string[]|null} [options.genres] Chips → TCON (null = unverändert)
@@ -32,6 +33,7 @@ export async function applyTrackFileMetadata({
   handle,
   directory = null,
   fileName = '',
+  queueKey = '',
   rating = 0,
   tags = [],
   genres = null,
@@ -66,7 +68,9 @@ export async function applyTrackFileMetadata({
   if (writeRating) {
     try {
       const result = await writeFileRating(handle, rating, {
-        fileName: handle.name || fileName
+        fileName: handle.name || fileName,
+        kind: 'audio',
+        queueKey
       })
 
       steps.rating = result.ok

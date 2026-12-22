@@ -37,6 +37,7 @@
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 import {openLibraryImagePreview} from '@/composables/useLibraryImagePreview'
+import {pinHqCached, unpinHqCached} from '@/services/library/thumbnailHqCache'
 import '@/css/library-list.css'
 
 const HQ_SETTLE_MS = 650
@@ -91,6 +92,12 @@ const props = defineProps({
   itemKey: {
     type: [String, Number],
     default: ''
+  },
+  // Key des HQ-Eintrags im `thumbnailHqCache` (nur Blob-URL-Einträge, z. B.
+  // `music:<pfad>` / `video:<pfad>`; leer für YouTube-/externe URLs).
+  hqCacheKey: {
+    type: String,
+    default: ''
   }
 })
 
@@ -111,6 +118,7 @@ let hqPending = false
 let hqFailed = false
 let strictVisible = false
 let imageVisible = false
+let pinnedHqKey = ''
 
 const lowSrc = computed(
   () => (props.loadThumb ? loadedSrc.value : props.src)
@@ -185,6 +193,34 @@ function needsHq() {
   return width * dpr > lowWidth + 0.5
 }
 
+function releaseHqPin() {
+  if (!pinnedHqKey) {
+    return
+  }
+
+  const key = pinnedHqKey
+  pinnedHqKey = ''
+  unpinHqCached(key)
+}
+
+// Hält die aktuell angezeigte HQ-Blob-URL im Cache gepinnt, damit die
+// LRU-Eviction sie nicht widerruft, solange sie sichtbar ist. Wechselt der
+// Key, wird zuerst der alte Pin gelöst; nicht vorhandene Einträge (z. B.
+// YouTube-Fallback) werden vom Cache ignoriert.
+function syncHqPin() {
+  const wanted = hqSrc.value ? String(props.hqCacheKey || '') : ''
+
+  if (pinnedHqKey === wanted) {
+    return
+  }
+
+  releaseHqPin()
+
+  if (wanted && pinHqCached(wanted) > 0) {
+    pinnedHqKey = wanted
+  }
+}
+
 async function startHqLoad() {
   if (
     !props.loadHq ||
@@ -211,6 +247,7 @@ async function startHqLoad() {
 
     if (value) {
       hqSrc.value = value
+      syncHqPin()
     } else {
       hqFailed = true
     }
@@ -382,6 +419,7 @@ function resetState() {
     props.cancelThumb?.()
   }
 
+  releaseHqPin()
   visible.value = false
   loadedSrc.value = ''
   loadingThumb.value = false
@@ -431,6 +469,13 @@ watch(
   }
 )
 
+watch(
+  [hqSrc, () => props.hqCacheKey],
+  () => {
+    syncHqPin()
+  }
+)
+
 onMounted(() => {
   observeFrame()
   updateFrameWidth()
@@ -450,6 +495,7 @@ onBeforeUnmount(() => {
   hqRequestToken += 1
   disconnectObserver()
   cancelPendingHq()
+  releaseHqPin()
   hqPending = false
   resizeObserver?.disconnect()
   resizeObserver = null

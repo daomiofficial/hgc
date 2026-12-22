@@ -569,7 +569,10 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
     const node = tree.nodes.find(entry => entry.id === nodeId)
 
-    if (!node || node.type === 'header' || node.type === 'externalLink') {
+    // Nur echte Skill-Nodes sind Fortschrittsziele. Info-/Struktur-Nodes
+    // (Header, Text, Inhalt, Klasse, Teleport, externe Links) dürfen
+    // niemals XP/Mastery erhalten – auch wenn sie alte Skill-Felder tragen.
+    if (!node || (node.type && node.type !== 'skill')) {
       return null
     }
 
@@ -581,7 +584,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
   }
 
   /**
-   * Bucht Mastery direkt auf einen Skill (0–1000) und liefert die
+   * Bucht Mastery direkt auf einen Skill (0 bis Tree-Cap) und liefert die
    * tatsächlich angewendete Menge (Clamping kann sie verkleinern).
    * Wird vom Workout-Tracking genutzt; XP bleibt unberührt.
    */

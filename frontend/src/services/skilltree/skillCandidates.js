@@ -12,6 +12,8 @@ const NON_SKILL_NODE_TYPES = new Set([
   'externalLink',
   'text',
   'content',
+  'class',
+  'teleport',
   'subtreeCard',
   'subtreeFrame'
 ])

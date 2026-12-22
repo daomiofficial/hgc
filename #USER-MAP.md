@@ -15,11 +15,11 @@
 
 ---
 
-### <<< User Written Section (Specifically Curated) (DON'T CHANGE, DON'T OVERWRITE. THANK YOU!) >>>
+## <<< User Written Section (Specifically Curated) (DON'T CHANGE, DON'T OVERWRITE. THANK YOU!) >>>
 
 Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 
-#### Quick Overview
+## Quick Overview
 
 ``.vue`` **template**     = UI-Design (User Interface) (_nur Design_)  
 ``.vue`` **script**       = UI-Funktionen (_Erste Funktionsschicht_)  
@@ -29,7 +29,7 @@ Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 ``fileSystemService.js``  = Daten-Speicherung auf dem Gerät (_Vierte Funktionsschicht, Datenspeicher Lokal_)  
 ``xxxAPI.js``             = Daten-Speicherung zu/von Cloud (_Fünfte Funktionsschicht, Datenspeicher Server_)  
 
-#### Schichten
+## Schichten
 
 **UI-Schicht**    = Frontend & Design (Ansichten)  
   - Framework       = **HTML** & **JavaScript** -> **Vue** (Reactivity) -> **Quasar** (Design-Templates)  
@@ -48,30 +48,66 @@ Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 
 ####### Hinweis: Für AI-Readme siehe unten.
 
-##### AI-AGENT
+## AI-AGENT
 2 Sätze "nur antworten wenn nötig" (Kurz & Präzise halten)
 2 Sätze "Erleben → Wirkung → Technik" (Laienverständlichkeit)
 
-##### FRONTEND
+## FRONTEND
 
 Design.md (globale Design Choices)
 Befehl: "Design Overhaul: XXXX-Bereich"
 (prüft ob globales Design angewendet wird)
 
+### UI-WRAPPERS
+Dialog
 ``DialogShell.vue`` -> ``ConfirmDialog.vue``
-(``ConfirmDeleteDialog.vue``, ``ButtonInfoDialog.vue``,
-``InputDialog.vue``)
-``GlowWrapper.vue`` (wrapper for hover glow icon sections)
-``IconImageMenu.vue`` (icon/emoji/image picker)
-``RichTextInput.vue`` (rich text editor for multiline-text)
-``MiniInfoIcon.vue`` (mini inline info icon for tooltip)
-
-``BtnWrapper.vue`` -> ``SkillTreeToolbarButton.vue``
-``BtnTabs.vue`` (q-btn-group, multi choice toggle wrapper)
--> # ``BtnWrapper``  
-
-``DetailPanelWrapper.vue`` -> ``SkillDetailPanel.vue`` (wrapper & inhalt von skilltrees detail panel)
+^-> (``ConfirmDeleteDialog.vue``, ``ButtonInfoDialog.vue``, ``InputDialog.vue``)
 ``QMenuWrapper.vue`` -> ``SkillTreeMenu.vue`` (wrapper & inhalt von skilltrees menü)
+Section
+``GlowWrapper.vue`` (wrapper for hover glow icon sections) (rare currently)
+
+### UI-INTERACTIBLES
+(Input, Button, Select, Group)
+
+Component-Name:                     Description:
+
+Info-Helpers
+``MiniInfoIcon.vue``                mini inline-info-icon with ``q-tooltip``
+``ButtonInfoTooltip.vue``           info-button with ``q-tooltip``
+``ButtonInfoDialog.vue``            Info hinter Button; mini = kleines Icon, mobil Bottom-Sheet.
+Input-Fields
+``RichTextInput.vue``               rich text editor for multiline-text
+Multi-Select/Button-Groups
+``BtnWrapper.vue``                  wrapper for q-btn components (MAIN BUTTON WRAPPER)
+^-> ``SkillTreeToolbarButton.vue``
+``BtnTabs.vue``                     wrapper for q-btn-group (multiple choice pseudo-tabs toggle buttons)
+^-> uses ``BtnWrapper``
+``OverlayWrapper``        
+
+Listen/Inputs/Ausgabe:
+``SortableList.vue``                wrapper für VueDraggablePlus base list component (MAIN LIST WRAPPER)
+^-> ``SortableLockButton.vue``
+``RichTextView.vue``                wrapper for richtext-input fields (description, note, journal, etc.)
+``QSelectWrapper.vue``
+``QSliderWrapper``
+ColorInputFIeld, ColorSwatchPicker
+DateNavigation, DatePeriodPicker
+
+#### UI HELPERS
+``LanguageMenuButton.vue``          change global app language
+``LanguageTextEditorButton.vue``    user-specific translations for individual input fields
+
+``IconImageMenu.vue``               cover-/icon-menu (icon, emoji, img-url, img-upload);
+^-> ``EmojiPickerButton.vue``       emoji-picker (uses framework: ``vue3-emoji-picker``)
+
+#### UI DATEN-SPEFICIC
+Daten-Components:
+``ConnectFolderDialog.vue``
+Libraries (video, audio, etc.): [Libraries](#libraries)
+
+specific
+``DetailPanelWrapper.vue`` -> ``SkillDetailPanel.vue`` (wrapper & inhalt von skilltrees detail panel)
+
 - header, inhalt & footer section
 - header & footer section padding default off, optional via prop
 
@@ -235,9 +271,12 @@ System:
 queryPermission() (timeout: 3s) -> (auto) Fragt Browser: "Habe ich noch Lesezugriff?" -> Antwort: granted (Y) / prompt (waiting) / denied (N)  
 requestPermission() (timeout: 30s) -> (UI) Fragt Nutzer nach Lesezugriff (führt zu Dialog) -> click = granted (Y)  
 Daten-Schicht:  
-indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file type) (direkter FSA-Key hidden by browser)  
+indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file type) (direkter FSA-Key hidden by browser)
 
-##### LIBRARIES (Audio, Video, Sources, File Link)
+### LIBRARIES
+(Audio, Video, Sources, File Link)
+[Frontend](#frontend)
+
 (q-page)  
 Wrapper: ``WrapperCard.vue``  
 Header + Buttons: ``WrapperHeader.vue`` (toolbar 1)  
@@ -257,14 +296,16 @@ Liste (rechts):
 - -> ``LibraryRowWrapper.vue`` (q-item-basis) (lib spezifische Row-Komponent: offen)
 - -> ``ThumbnailWrapper.vue`` (Thumbnail)
 
-###### local file loading
+#### local file loading
 Service:
 ``libraryLoadingService.js``
 
-###### rating
+#### rating
 
 Service:
 ``fileRatingService.js`` using ``ratingScales.js``
+UI:
+``MusicRatingStar.vue``
 
 APP (HGC):
 - using HGC-``rating`` in JSON (App-Daten)
@@ -286,7 +327,7 @@ VIDEO
 OTHER
 - PDF/DOCX/Video: nur HGC-Meta, kein Datei-Tag
 
-###### FILE LINK (new feature)
+### FILE LINK (new feature)
 JSON link that can hold any file, used to link together files:
 - link music: song + music video + lyrics + chords file
 - link research: multiple video files + audio files + pdf

@@ -151,11 +151,57 @@ const LOCAL_STORAGE_SOFT_LIMIT_CHARS = 250000
 // ausgelagert wurden. Danach wird direkt in IndexedDB geschrieben.
 const idbBackedKeys = new Set()
 
+// Serielle Schreibkette pro Storage-Key: save/remove/restoreRawSnapshot
+// und die Migrations-Persistenz in load laufen je Key nacheinander in
+// Aufrufreihenfolge. So kann kein älterer Save einen neueren überschreiben
+// oder Sync-Metadaten aus einem veralteten Envelope übernehmen.
+const keyWriteQueues = new Map()
+
 function isQuotaError(error) {
   return error?.name === 'QuotaExceededError' ||
     error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
     error?.code === 22 ||
     error?.code === 1014
+}
+
+/**
+ * Reiht einen Schreibvorgang in die Promise-Kette des Keys ein.
+ * Fehler eines Vorgängers blockieren die Kette nicht; der Fehler des
+ * eigenen Vorgangs wird an den Aufrufer weitergegeben.
+ */
+function enqueueKeyWrite(key, task) {
+  const previous = keyWriteQueues.get(key) ?? Promise.resolve()
+  const run = previous.then(() => task())
+  const settled = run.catch(() => {})
+  const tail = settled.then(() => {
+    if (keyWriteQueues.get(key) === tail) {
+      keyWriteQueues.delete(key)
+    }
+  })
+
+  keyWriteQueues.set(key, tail)
+
+  return run
+}
+
+/**
+ * Entfernt einen IndexedDB-Eintrag und verifiziert das Ergebnis.
+ * `deleteIdbItem` meldet nur bestätigte Commits als true; bei false wird
+ * nachgelesen, damit kein alter Rest (z. B. aus einem anderen Tab) einen
+ * neueren localStorage-Stand beim Lesen überschatten kann.
+ */
+async function clearIdbItemVerified(key) {
+  const deleted = await deleteIdbItem(key)
+
+  if (deleted) {
+    return true
+  }
+
+  try {
+    return (await readIdbItem(key)) === null
+  } catch {
+    return false
+  }
 }
 
 async function readRaw(key) {
@@ -196,6 +242,20 @@ async function writeRawString(key, raw) {
     }
 
     // IndexedDB nicht verfügbar: localStorage als letzter Versuch.
+    // Vorher muss ein alter IDB-Rest weg sein, sonst würde er beim
+    // nächsten Lesen (IDB zuerst) den frischen localStorage-Stand
+    // überschatten.
+    const cleared = await clearIdbItemVerified(key)
+
+    if (!cleared) {
+      const error = new Error(
+        `Daten unter "${key}" konnten weder in IndexedDB geschrieben ` +
+        'noch ein alter IndexedDB-Rest entfernt werden.'
+      )
+      console.error(error)
+      throw error
+    }
+
     try {
       localStorage.setItem(key, raw)
       idbBackedKeys.delete(key)
@@ -212,9 +272,6 @@ async function writeRawString(key, raw) {
 
   try {
     localStorage.setItem(key, raw)
-    // Kein veralteter IDB-Rest (z. B. aus einem anderen Tab).
-    await deleteIdbItem(key)
-    return
   } catch (localError) {
     const stored = await writeIdbItem(key, raw)
 
@@ -242,11 +299,81 @@ async function writeRawString(key, raw) {
         localError
       )
     }
+
+    return
   }
+
+  // localStorage ist geschrieben. Ein alter IDB-Rest (z. B. aus einem
+  // anderen Tab oder einer früheren Sitzung) muss weg, weil readRaw IDB
+  // zuerst liest und sonst der alte Stand gewinnen würde.
+  const cleared = await clearIdbItemVerified(key)
+
+  if (!cleared) {
+    // Löschen fehlgeschlagen: aktuellen Stand nach IDB nachziehen, damit
+    // beide Backends denselben Wert tragen; sonst klar fehlschlagen.
+    const synced = await writeIdbItem(key, raw)
+
+    if (!synced) {
+      const error = new Error(
+        `Daten unter "${key}" wurden in localStorage gespeichert, aber ` +
+        'ein alter IndexedDB-Rest konnte weder entfernt noch ' +
+        'überschrieben werden.'
+      )
+      console.error(error)
+      throw error
+    }
+
+    idbBackedKeys.add(key)
+
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      // IDB trägt den aktuellen Stand; Rest in localStorage ist unkritisch.
+    }
+
+    return
+  }
+
+  idbBackedKeys.delete(key)
 }
 
 async function writeRaw(key, value) {
   await writeRawString(key, JSON.stringify(value))
+}
+
+/**
+ * Entfernt beide Backends. Reihenfolge: localStorage zuerst, dann IDB
+ * verifiziert löschen. Schlägt das IDB-Löschen fehl, wird klar geworfen –
+ * sonst würde der alte IDB-Eintrag beim nächsten Lesen wieder auftauchen.
+ */
+async function removeKeyInternal(key) {
+  let localError = null
+
+  try {
+    localStorage.removeItem(key)
+  } catch (error) {
+    localError = error
+    console.error(
+      `Daten unter "${key}" konnten nicht entfernt werden:`,
+      error
+    )
+  }
+
+  const cleared = await clearIdbItemVerified(key)
+  idbBackedKeys.delete(key)
+
+  if (!cleared) {
+    const error = new Error(
+      `Daten unter "${key}" konnten nicht aus IndexedDB entfernt werden; ` +
+      'ein alter Stand würde sonst wieder auftauchen.'
+    )
+    console.error(error)
+    throw error
+  }
+
+  if (localError) {
+    throw localError
+  }
 }
 
 // endregion RAW ACCESS
@@ -372,9 +499,19 @@ async function load(key) {
     // Erst nach erfolgreicher Migration persistieren.
     // Schlägt das Speichern fehl, bleiben die Originaldaten im
     // Storage und die migrierten Daten gelten zumindest für
-    // diese Sitzung.
+    // diese Sitzung. Persistenz läuft in der Key-Queue; hat ein
+    // inzwischen gelaufener save/remove den Rohstand geändert, darf
+    // die alte Migration den neueren Stand nicht überschreiben.
     try {
-      await writeRaw(key, migrated)
+      await enqueueKeyWrite(key, async () => {
+        const currentRaw = await readRaw(key)
+
+        if (currentRaw !== raw) {
+          return
+        }
+
+        await writeRaw(key, migrated)
+      })
     } catch {
       // Fehler wurde in writeRaw bereits geloggt.
     }
@@ -429,57 +566,58 @@ async function save(key, data, syncPatch = null, {silent = false} = {}) {
     )
   }
 
-  const existingSync = await readExistingSyncInfo(key)
-  const now = Date.now()
+  await enqueueKeyWrite(key, async () => {
+    const existingSync = await readExistingSyncInfo(key)
+    const now = Date.now()
 
-  // Ohne Patch: updatedAt = jetzt, Bestands-Sync-Metadaten bleiben.
-  // Mit Patch: updatedAt = lastSyncedAt = derselbe Sync-Stempel.
-  const syncStamp = syncPatch ? (syncPatch.lastSyncedAt ?? now) : now
+    // Ohne Patch: updatedAt = jetzt, Bestands-Sync-Metadaten bleiben.
+    // Mit Patch: updatedAt = lastSyncedAt = derselbe Sync-Stempel.
+    const syncStamp = syncPatch ? (syncPatch.lastSyncedAt ?? now) : now
 
-  const patch = syncPatch ?? {}
+    const patch = syncPatch ?? {}
 
-  const envelope = {
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    data,
-    sync: {
-      deviceId: getDeviceId(),
-      updatedAt: syncStamp,
-      lastSyncedAt: syncPatch
-        ? ('lastSyncedAt' in patch ? patch.lastSyncedAt : syncStamp)
-        : existingSync?.lastSyncedAt ?? null,
-      // V0.5: Basis des Dreier-Merges + kurze Sync-Zusammenfassung
-      // für die Statuszeile. Explizit per "in" geprüft, damit ein
-      // Patch ohne diese Felder den Bestand NICHT auf null setzt.
-      lastSyncedRevision: 'lastSyncedRevision' in patch
-        ? patch.lastSyncedRevision
-        : existingSync?.lastSyncedRevision ?? null,
-      // Account-Guard: zu welchem Konto gehört die Vergleichsbasis?
-      // Fehlt der Wert (Altbestand), bleibt er null; der nächste
-      // erfolgreiche Sync trägt die aktuelle Konto-ID ein.
-      lastSyncedAccountId: 'lastSyncedAccountId' in patch
-        ? patch.lastSyncedAccountId
-        : existingSync?.lastSyncedAccountId ?? null,
-      lastSyncedData: 'lastSyncedData' in patch
-        ? patch.lastSyncedData
-        : existingSync?.lastSyncedData ?? null,
-      lastSyncSummary: 'lastSyncSummary' in patch
-        ? patch.lastSyncSummary
-        : existingSync?.lastSyncSummary ?? null
+    const envelope = {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      data,
+      sync: {
+        deviceId: getDeviceId(),
+        updatedAt: syncStamp,
+        lastSyncedAt: syncPatch
+          ? ('lastSyncedAt' in patch ? patch.lastSyncedAt : syncStamp)
+          : existingSync?.lastSyncedAt ?? null,
+        // V0.5: Basis des Dreier-Merges + kurze Sync-Zusammenfassung
+        // für die Statuszeile. Explizit per "in" geprüft, damit ein
+        // Patch ohne diese Felder den Bestand NICHT auf null setzt.
+        lastSyncedRevision: 'lastSyncedRevision' in patch
+          ? patch.lastSyncedRevision
+          : existingSync?.lastSyncedRevision ?? null,
+        // Account-Guard: zu welchem Konto gehört die Vergleichsbasis?
+        // Fehlt der Wert (Altbestand), bleibt er null; der nächste
+        // erfolgreiche Sync trägt die aktuelle Konto-ID ein.
+        lastSyncedAccountId: 'lastSyncedAccountId' in patch
+          ? patch.lastSyncedAccountId
+          : existingSync?.lastSyncedAccountId ?? null,
+        lastSyncedData: 'lastSyncedData' in patch
+          ? patch.lastSyncedData
+          : existingSync?.lastSyncedData ?? null,
+        lastSyncSummary: 'lastSyncSummary' in patch
+          ? patch.lastSyncSummary
+          : existingSync?.lastSyncSummary ?? null
+      }
     }
-  }
 
-  await writeRaw(key, envelope)
+    await writeRaw(key, envelope)
 
-  // Auto-Sync (V0.5+): ein normaler Speichervorgang (OHNE syncPatch)
-  // gilt als "Nutzer hat etwas geändert". Die Meldung ist bewusst
-  // still – der Auto-Sync entscheidet selbst, ob und wann er
-  // synchronisiert. Sync-interne Speichervorgänge (mit Patch) sind
-  // hier absichtlich stumm, sonst würde sich der Sync selbst wecken.
-  if (!syncPatch) {
-    if (!silent) {
+    // Auto-Sync (V0.5+): ein normaler Speichervorgang (OHNE syncPatch)
+    // gilt als "Nutzer hat etwas geändert". Die Meldung ist bewusst
+    // still – der Auto-Sync entscheidet selbst, ob und wann er
+    // synchronisiert. Sync-interne Speichervorgänge (mit Patch) sind
+    // hier absichtlich stumm, sonst würde sich der Sync selbst wecken.
+    // Nur nach erfolgreichem Write benachrichtigen.
+    if (!syncPatch && !silent) {
       notifyStoreChanged(key)
     }
-  }
+  })
 }
 
 /**
@@ -548,24 +686,7 @@ async function getStoreMeta(key) {
 async function remove(key) {
   assertKnownKey(key)
 
-  let localError = null
-
-  try {
-    localStorage.removeItem(key)
-  } catch (error) {
-    localError = error
-    console.error(
-      `Daten unter "${key}" konnten nicht entfernt werden:`,
-      error
-    )
-  }
-
-  await deleteIdbItem(key)
-  idbBackedKeys.delete(key)
-
-  if (localError) {
-    throw localError
-  }
+  await enqueueKeyWrite(key, () => removeKeyInternal(key))
 }
 
 /**
@@ -597,18 +718,13 @@ async function restoreRawSnapshot(key, raw) {
   assertKnownKey(key)
 
   try {
-    if (raw === null) {
-      try {
-        localStorage.removeItem(key)
-      } catch {
-        // ignorieren
+    await enqueueKeyWrite(key, async () => {
+      if (raw === null) {
+        await removeKeyInternal(key)
+      } else {
+        await writeRawString(key, raw)
       }
-
-      await deleteIdbItem(key)
-      idbBackedKeys.delete(key)
-    } else {
-      await writeRawString(key, raw)
-    }
+    })
   } catch (error) {
     console.error(`Rollback für "${key}" fehlgeschlagen:`, error)
     throw error

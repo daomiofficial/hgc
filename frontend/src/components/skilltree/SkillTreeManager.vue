@@ -96,7 +96,8 @@
     <!-- LISTE (scrollt innerlich, damit „Anlegen“ sichtbar bleibt) -->
     <div class="skill-tree-manager__list-card">
       <VueDraggable
-        v-model="visibleTrees"
+        v-model="displayRoots"
+        group="skill-tree-manager"
         :animation="150"
         :disabled="!dragUnlocked"
         handle=".skill-tree-manager__drag"
@@ -108,126 +109,14 @@
         ghost-class="skill-tree-manager__drag-ghost"
         class="skill-tree-manager__list"
         :class="{'skill-tree-manager__list--drag': dragUnlocked}"
-        @end="settings.saveStore()"
+        @end="handleForestDragEnd"
       >
-        <div
-          v-for="tree in visibleTrees"
-          :key="tree.id"
-          class="skill-tree-manager__row"
-          :class="{
-            'skill-tree-manager__row--hidden': isHidden(tree.id),
-            'skill-tree-manager__row--active': tree.id === activeTreeId,
-            'skill-tree-manager__row--clickable': rowSelectEnabled
-          }"
-          :role="rowSelectEnabled ? 'button' : undefined"
-          :tabindex="rowSelectEnabled ? 0 : undefined"
-          :aria-label="rowSelectEnabled ? `${tree.title} laden` : undefined"
-          :style="recentHighlightStyle(tree.id)"
-          @click="handleRowClick(tree.id)"
-          @keydown.enter.prevent="handleRowClick(tree.id)"
-          @keydown.space.prevent="handleRowClick(tree.id)"
-        >
-          <span
-            v-if="dragUnlocked"
-            class="skill-tree-manager__drag"
-            @click.stop.prevent
-          >
-            <q-icon
-              name="mdi-drag-vertical"
-              size="16px"
-            />
-          </span>
-
-          <q-checkbox
-            v-if="props.visibilityControls && dragUnlocked"
-            class="no-drag"
-            :model-value="!isHidden(tree.id)"
-            dense
-            :aria-label="`${tree.title} ${isHidden(tree.id) ? 'einblenden' : 'ausblenden'}`"
-            @click.stop
-            @update:model-value="setVisible(tree.id, $event)"
-          >
-            <q-tooltip>
-              {{ isHidden(tree.id)
-                ? 'In der Ansicht einblenden'
-                : 'In der Ansicht ausblenden (beim Bearbeiten sichtbar)' }}
-            </q-tooltip>
-          </q-checkbox>
-
-          <span
-            v-if="usageOf(tree.id).isMain"
-            class="skill-tree-manager__badge"
-            :title="`Enthält ${usageOf(tree.id).subtreeCount} Sub-Trees`"
-          >
-            {{ usageOf(tree.id).subtreeCount }} Sub
-          </span>
-
-          <div class="skill-tree-manager__name-block">
-            <button
-              type="button"
-              class="skill-tree-manager__name"
-              :title="`${tree.title} laden`"
-              :tabindex="rowSelectEnabled ? -1 : undefined"
-              @click.stop="emit('select', tree.id)"
-            >
-              {{ tree.title }}
-            </button>
-          </div>
-
-          <q-badge
-            v-if="treePointBadges[tree.id]"
-            class="skill-tree-manager__stat"
-            rounded
-            outline
-            color="primary"
-          >
-            {{ treePointBadges[tree.id].label }}
-            {{ treePointBadges[tree.id].points }}
-          </q-badge>
-
-          <span
-            v-if="usageOf(tree.id).isSubtree"
-            class="skill-tree-manager__badge skill-tree-manager__badge--sub"
-            :title="`Wird in ${usageOf(tree.id).parents.length} Main-Tree(s) verwendet`"
-          >
-            Sub
-          </span>
-
-          <q-btn
-            v-if="!dragUnlocked"
-            class="toolbar-btn skill-tree-manager__pin no-drag"
-            :class="{
-              'skill-tree-manager__pin--off': !isPinned(tree.id)
-            }"
-            flat
-            round
-            dense
-            :icon="isPinned(tree.id) ? 'mdi-pin' : 'mdi-pin-outline'"
-            :color="isPinned(tree.id) ? 'primary' : undefined"
-            :aria-label="isPinned(tree.id)
-              ? `${tree.title} nicht mehr anpinnen`
-              : `${tree.title} anpinnen`"
-            :aria-pressed="isPinned(tree.id)"
-            @click.stop="togglePin(tree.id)"
-          >
-            <q-tooltip>
-              {{ isPinned(tree.id) ? 'Pin lösen' : 'Anpinnen' }}
-            </q-tooltip>
-          </q-btn>
-
-          <q-btn
-            v-if="dragUnlocked"
-            flat
-            round
-            dense
-            icon="mdi-pencil-outline"
-            class="toolbar-btn no-drag"
-            :aria-label="`${tree.title} bearbeiten`"
-            @click.stop="openRename(tree.id)"
-          >
-            <q-tooltip>Bearbeiten</q-tooltip>
-          </q-btn>
-        </div>
+        <SkillTreeManagerNode
+          v-for="node in displayRoots"
+          :key="node.id"
+          :node="node"
+          :depth="0"
+        />
       </VueDraggable>
 
       <div
@@ -703,11 +592,12 @@
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
+import {computed, provide, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 import {Notify} from 'quasar'
 
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import SkillTreeManagerNode from '@/components/skilltree/SkillTreeManagerNode.vue'
 import SkillTreeTemplatePreview from '@/components/skilltree/SkillTreeTemplatePreview.vue'
 import DialogShell from '@/components/dialog/DialogShell.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
@@ -738,6 +628,11 @@ import {
 } from '@/services/skilltree/renameSkillTreeId'
 import {calculateTreeCharacterPoints} from '@/utils/skilltree/skillPoints'
 import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
+import {
+  buildTreeVisualForest,
+  normalizeTreeVisualParents,
+  sanitizeTreeVisualForest
+} from '@/utils/skilltree/treeHierarchy'
 import {useStoreConfig} from '@/stores/storeConfig'
 
 const props = defineProps({
@@ -773,6 +668,8 @@ const emit = defineEmits(['select', 'created'])
 const settings = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const configStore = useStoreConfig()
+const savedTrees = computed(() => skillTreeStore.savedTrees?.trees ?? {})
+const hiddenIds = computed(() => settings.hiddenSkillTrees ?? [])
 
 // Reihenfolge: gesperrt (Default) = feste Ordnung, entsperrt = Drag.
 // Gerätespezifisch in hgc-config, damit auch das Menü (Resize/Chevron)
@@ -819,6 +716,7 @@ const catalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: settings.customSkillTrees ?? {},
   skillTreeTitles: settings.skillTreeTitles ?? {},
   skillTreeOrder: settings.skillTreeOrder ?? [],
+  removedSeedTrees: settings.removedSeedTrees ?? [],
   savedTreeIds: Object.keys(skillTreeStore.savedTrees?.trees ?? {})
 }))
 
@@ -835,6 +733,12 @@ const orderedTrees = computed({
 })
 
 function treeSkillCount(id) {
+  const savedNodes = savedTrees.value[id]?.nodes
+
+  if (Array.isArray(savedNodes)) {
+    return savedNodes.length
+  }
+
   return catalog.value[id]?.skills?.length ?? 0
 }
 
@@ -904,34 +808,185 @@ function writeTreeOrder(subsetIds, entries) {
   settings.skillTreeOrder = next.map(tree => tree.id)
 }
 
-const displayedTrees = computed({
-  get: () => categoryFilter.value === 'class'
-    ? sortedTrees.value.filter(tree => isClassTree(tree.id))
-    : sortedTrees.value,
-  set: entries => {
-    const current = categoryFilter.value === 'class'
-      ? sortedTrees.value.filter(tree => isClassTree(tree.id))
-      : sortedTrees.value
-
-    writeTreeOrder(new Set(current.map(tree => tree.id)), entries)
-  }
-})
+const displayedTrees = computed(() => categoryFilter.value === 'class'
+  ? sortedTrees.value.filter(tree => isClassTree(tree.id))
+  : sortedTrees.value)
 
 // Aktive Liste im Drag-Container (inaktive standardmäßig ausgeblendet).
 // Im Bearbeiten-Modus (Lock offen) bleiben ausgeblendete Trees sichtbar,
 // damit man sie wieder einblenden kann.
-const visibleTrees = computed({
-  get: () => (props.hideInactive && !dragUnlocked.value)
-    ? displayedTrees.value.filter(tree => !isHidden(tree.id))
-    : displayedTrees.value,
-  set: entries => {
-    const current = (props.hideInactive && !dragUnlocked.value)
-      ? displayedTrees.value.filter(tree => !isHidden(tree.id))
-      : displayedTrees.value
+const visibleTrees = computed(() => (props.hideInactive && !dragUnlocked.value)
+  ? displayedTrees.value.filter(tree => !isHidden(tree.id))
+  : displayedTrees.value)
 
-    writeTreeOrder(new Set(current.map(tree => tree.id)), entries)
+// Visuelle Hierarchie: Eltern-Map defensiv gegen Altdaten bereinigen
+// (unbekannte IDs, Selbstbezüge, Zyklen). Daten/Composition bleiben unberührt.
+const visualParentMap = computed(() => normalizeTreeVisualParents(
+  settings.skillTreeVisualParents,
+  new Set(Object.keys(catalog.value))
+))
+
+// Anzeigewald: Wurzeln + verschachtelte Kinder. Eltern außerhalb der
+// sichtbaren Liste (ausgeblendet/gefiltert) werden übersprungen, die Kinder
+// rücken zum nächsten sichtbaren Elternteil bzw. zur Wurzel hoch.
+const displayRoots = ref([])
+
+function rebuildDisplayRoots() {
+  displayRoots.value = buildTreeVisualForest(
+    visibleTrees.value,
+    visualParentMap.value
+  )
+}
+
+watch(
+  [visibleTrees, visualParentMap],
+  rebuildDisplayRoots,
+  {immediate: true}
+)
+
+// Ausklapp-Zustand ist rein sessionlokal und startet eingeklappt.
+const expandedTreeIds = ref(new Set())
+
+function isExpanded(id) {
+  return expandedTreeIds.value.has(id)
+}
+
+function toggleExpanded(id) {
+  const next = new Set(expandedTreeIds.value)
+
+  if (next.has(id)) {
+    next.delete(id)
+  } else {
+    next.add(id)
   }
-})
+
+  expandedTreeIds.value = next
+}
+
+function collectForestState(nodes) {
+  const order = []
+  const parents = new Map()
+
+  const visit = (list, parentId) => {
+    for (const node of Array.isArray(list) ? list : []) {
+      if (!node?.id) {
+        continue
+      }
+
+      order.push(node.id)
+
+      if (parentId) {
+        parents.set(node.id, parentId)
+      }
+
+      visit(node.children, node.id)
+    }
+  }
+
+  visit(nodes, null)
+
+  return {order, parents}
+}
+
+function findForestNode(nodes, id) {
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (!node) {
+      continue
+    }
+
+    if (node.id === id) {
+      return node
+    }
+
+    const nested = findForestNode(node.children, id)
+
+    if (nested) {
+      return nested
+    }
+  }
+
+  return null
+}
+
+function setNodeChildren(id, children) {
+  const node = findForestNode(displayRoots.value, id)
+
+  if (node) {
+    node.children = Array.isArray(children) ? children : []
+  }
+}
+
+function nearestDisplayedAncestor(parentId, parents, displayedIds) {
+  let cursor = parentId
+  const seen = new Set()
+
+  while (typeof cursor === 'string' && cursor && !seen.has(cursor)) {
+    if (displayedIds.has(cursor)) {
+      return cursor
+    }
+
+    seen.add(cursor)
+    cursor = parents?.[cursor]
+  }
+
+  return null
+}
+
+/**
+ * Nach einem Drag: sichtbaren Wald bereinigen, Eltern-Map + flache Reihenfolge
+ * persistieren. Einträge außerhalb der Anzeige (Filter „Klassen“,
+ * ausgeblendete Trees) und Zwischenketten unsichtbarer Eltern bleiben erhalten.
+ */
+function handleForestDragEnd() {
+  const forest = sanitizeTreeVisualForest(displayRoots.value)
+  const {order: orderedIds, parents: forestParents} = collectForestState(forest)
+
+  // Sofort bereinigten Wald zeigen (schützt vor Zyklen/Selbsteinbettung).
+  displayRoots.value = forest
+
+  if (orderedIds.length === 0) {
+    return
+  }
+
+  const validIds = new Set(Object.keys(catalog.value))
+  const displayedIds = new Set(orderedIds)
+  const existingParents = visualParentMap.value
+  const nextParents = {...existingParents}
+
+  for (const id of orderedIds) {
+    const newDisplayedParent = forestParents.get(id) ?? null
+    const oldParent = existingParents[id] ?? null
+    const oldVisibleParent = oldParent
+      ? nearestDisplayedAncestor(oldParent, existingParents, displayedIds)
+      : null
+
+    if (newDisplayedParent !== oldVisibleParent) {
+      if (newDisplayedParent) {
+        nextParents[id] = newDisplayedParent
+      } else {
+        delete nextParents[id]
+      }
+    } else if (oldParent && !displayedIds.has(oldParent)) {
+      // Nur durch Filter hochgerückt: direkte Beziehung zum unsichtbaren
+      // Elternteil beibehalten.
+      nextParents[id] = oldParent
+    } else if (newDisplayedParent) {
+      nextParents[id] = newDisplayedParent
+    } else {
+      delete nextParents[id]
+    }
+  }
+
+  writeTreeOrder(
+    displayedIds,
+    orderedIds.map(id => ({id}))
+  )
+  settings.skillTreeVisualParents = normalizeTreeVisualParents(
+    nextParents,
+    validIds
+  )
+  settings.saveStore()
+}
 
 const inactiveTrees = computed(
   () => dragUnlocked.value
@@ -998,8 +1053,6 @@ function handleRowClick(id) {
   emit('select', id)
 }
 
-const hiddenIds = computed(() => settings.hiddenSkillTrees ?? [])
-
 function isHidden(id) {
   return hiddenIds.value.includes(id)
 }
@@ -1043,8 +1096,6 @@ function setVisible(id, visible) {
 function usageOf(id) {
   return skillTreeStore.getTreeUsage(id)
 }
-
-const savedTrees = computed(() => skillTreeStore.savedTrees?.trees ?? {})
 
 /**
  * Enthält der Tree mindestens einen Class-Node? Dann gilt er automatisch
@@ -1240,8 +1291,8 @@ function openCreateDialog() {
   showCreateDialog.value = true
 }
 
-function submitCreate() {
-  const created = createSkillTree(newTitle.value, newTemplate.value)
+async function submitCreate() {
+  const created = await createSkillTree(newTitle.value, newTemplate.value)
 
   if (!created) {
     return
@@ -1509,6 +1560,38 @@ async function saveRename() {
   })
 }
 
+// Kontext für rekursive Listenzeilen (SkillTreeManagerNode).
+provide('skillTreeManagerContext', {
+  get dragUnlocked() {
+    return dragUnlocked.value
+  },
+  get rowSelectEnabled() {
+    return rowSelectEnabled.value
+  },
+  get visibilityControls() {
+    return props.visibilityControls
+  },
+  get activeTreeId() {
+    return activeTreeId.value
+  },
+  get pointBadges() {
+    return treePointBadges.value
+  },
+  isHidden,
+  setVisible,
+  usageOf,
+  isPinned,
+  togglePin,
+  openRename,
+  handleRowClick,
+  emitSelect: id => emit('select', id),
+  recentHighlightStyle,
+  isExpanded,
+  toggleExpanded,
+  setNodeChildren,
+  onDragEnd: handleForestDragEnd
+})
+
 // endregion
 </script>
 
@@ -1561,20 +1644,6 @@ async function saveRename() {
 
 .skill-tree-manager__separator {
   margin: 0;
-}
-
-.skill-tree-manager__pin {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  min-height: 28px;
-
-  padding: 0;
-}
-
-// Aus = neutrales Grau (auch im Dark Mode nicht weiß).
-.skill-tree-manager__pin--off {
-  color: #8b8b8b !important;
 }
 
 .skill-tree-manager__list-card {
@@ -1648,56 +1717,9 @@ async function saveRename() {
     background: color-mix(in srgb, currentColor 5%, transparent);
   }
 
-  &--active {
-    background: color-mix(in srgb, var(--q-primary) 12%, transparent);
-  }
-
   &--hidden {
     opacity: 0.55;
   }
-
-  &--clickable {
-    cursor: pointer;
-  }
-
-  &--clickable:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--q-primary) 60%, transparent);
-    outline-offset: -2px;
-  }
-}
-
-.skill-tree-manager__list--drag .skill-tree-manager__row {
-  cursor: grab;
-}
-
-.skill-tree-manager__list--drag .skill-tree-manager__row:active {
-  cursor: grabbing;
-}
-
-.skill-tree-manager__drag {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-
-  opacity: 0.5;
-  cursor: grab;
-
-  &:active {
-    cursor: grabbing;
-  }
-}
-
-.skill-tree-manager__drag-ghost {
-  opacity: 0.4;
-}
-
-.skill-tree-manager__name-block {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-
-  text-align: left;
 }
 
 .skill-tree-manager__name {
@@ -1720,44 +1742,12 @@ async function saveRename() {
   }
 }
 
-/* Bei klickbarer Zeile ist die Zeile die Aktion, nicht der Name. */
-.skill-tree-manager__row--clickable .skill-tree-manager__name:hover {
-  text-decoration: none;
-}
-
-.skill-tree-manager__stat {
-  flex-shrink: 0;
-
-  padding: 1px 6px;
-
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
 .skill-tree-manager__hint-block {
   margin-top: 4px;
 
   font-size: 12px;
   line-height: 1.35;
   opacity: 0.55;
-}
-
-.skill-tree-manager__badge {
-  border-radius: 999px;
-  padding: 1px 6px;
-
-  background: color-mix(in srgb, currentColor 10%, transparent);
-
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-
-  &--sub {
-    opacity: 0.7;
-  }
 }
 
 .skill-tree-manager__empty {

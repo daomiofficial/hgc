@@ -16,7 +16,7 @@
 import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
 import {STORYLINE_INTENTS} from '@/data/storyline/storylineIntents'
 
-export const LANGUAGE_TEXT_SEED_VERSION = 15
+export const LANGUAGE_TEXT_SEED_VERSION = 16
 
 const QUESTLINE_TITLES_EN = {
   'questline-seed-wake': 'Wake',

@@ -810,6 +810,20 @@ export async function writeRating(handle, {rating = 0} = {}) {
   }
 
   const moovBytes = await readBytes(file, moov.start, moov.end)
+  const topLevelFragmented = top.boxes.some(box => (
+    box.type === 'moof' || box.type === 'sidx'
+  ))
+  const moovTree = analyzeMoov(moovBytes)
+  const hasMvex = moovTree.ok && moovTree.moovChildren.some(
+    box => box.type === 'mvex'
+  )
+
+  if (topLevelFragmented || hasMvex) {
+    // Fragmentierte MP4s nutzen moof/tfhd/trun statt stco/co64; ein
+    // moov-Rewrite mit Offset-Patch würde die Datei beschädigen.
+    return {ok: false, reason: 'unsupported'}
+  }
+
   const built = buildMoovWithRating(moovBytes, stars)
 
   if (!built.ok) {

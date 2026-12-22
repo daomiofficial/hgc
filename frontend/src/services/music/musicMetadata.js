@@ -57,6 +57,7 @@ function readHgcTags(metadata) {
  * Verzeichnis-/Tag-Fehler brechen den Scan nicht ab.
  *
  * @param {FileSystemFileHandle} fileHandle
+ * @param {{scan?: boolean}} [options] `scan: false` erzwingt volle Rating-Validierung
  * @returns {Promise<{title: string, artist: string, album: string,
  *   genre: string, year: number|null, comment: string, rating: number,
  *   fileRatingStatus: string, tags: string[], hasHgcTags: boolean,
@@ -97,11 +98,14 @@ function emptyMetadata() {
   }
 }
 
-export async function readTrackMetadata(fileHandle) {
+export async function readTrackMetadata(fileHandle, options = {}) {
   try {
     const file = await fileSystemService.readFile(fileHandle)
     const name = file.name || fileHandle?.name || ''
-    const nativeRating = await readFileRating(file, name, 'audio')
+    // Metadaten-Scan nutzt standardmäßig den schnellen Rating-Lesepfad;
+    // explizite Voll-Reads können `{scan: false}` übergeben.
+    const scan = options?.scan !== false
+    const nativeRating = await readFileRating(file, name, 'audio', {scan})
     let metadata = null
 
     try {

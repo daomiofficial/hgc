@@ -20,8 +20,11 @@ import {defineStore} from 'pinia'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {
+  TODAY_OPENER_SEED_ID,
   createDailiesSeedModules,
+  createModuleEntry,
   extractDailiesLayoutList,
+  isLegacyDailiesSeedLayout,
   normalizeDailiesModule
 } from '@/data/dailies/dailiesPageLayout'
 
@@ -130,6 +133,34 @@ export const useDailiesPageStore = defineStore(STORE_KEY, () => {
     })
 
     dataProtection.locked = false
+
+    // Einmalige Seed-Migration: Nur ein exakt unverändertes altes
+    // Seed-Layout bekommt den neuen Sleep-Opener vorangestellt. Jede
+    // Nutzer-Anpassung bleibt unangetastet; ein vorhandener Opener (oder
+    // erneuter Load nach erfolgreicher Migration) verhindert Doppelung.
+    if (isLegacyDailiesSeedLayout(normalized)) {
+      const migrated = [
+        createModuleEntry('today-opener', {id: TODAY_OPENER_SEED_ID}),
+        ...normalized
+      ]
+      const previousJson = JSON.stringify(normalized)
+
+      modules.value = migrated
+      snapshot = previousJson
+
+      try {
+        await storageService.save(STORAGE_KEYS.dailiesPage, migrated)
+        snapshot = JSON.stringify(migrated)
+      } catch (error) {
+        console.error(
+          '[DailiesPage] Seed-Migration konnte nicht gespeichert werden:',
+          error
+        )
+      }
+
+      return
+    }
+
     modules.value = normalized
     snapshot = JSON.stringify(modules.value)
   }

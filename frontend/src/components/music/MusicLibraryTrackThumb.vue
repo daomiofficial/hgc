@@ -9,6 +9,7 @@
     :low-res-width="isOnline ? 320 : 256"
     :load-full="loadFull"
     :item-key="track?.id || track?.path || ''"
+    :hq-cache-key="hqCacheKey"
   />
 </template>
 
@@ -53,6 +54,18 @@ const onlineThumbnailSrc = computed(() =>
     ? youtubeThumbnailUrl(youtubeId.value, 'mq')
     : ''
 )
+
+// Gleicher Key wie `setHqCached` in `musicCoverService` (`music:${path}`);
+// Online-/YouTube-Cover liegen nicht im HQ-Cache → leer.
+const hqCacheKey = computed(() => {
+  if (isOnline.value) {
+    return ''
+  }
+
+  const path = String(props.track?.path || '')
+
+  return path ? `music:${path}` : ''
+})
 
 function loadThumb() {
   return requestTrackCoverThumb(props.track)

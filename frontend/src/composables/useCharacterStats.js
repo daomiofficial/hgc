@@ -63,6 +63,7 @@ const NON_SKILL_NODE_TYPES = new Set([
   'text',
   'content',
   'class',
+  'teleport',
   'subtreeCard',
   'subtreeFrame'
 ])
@@ -364,7 +365,8 @@ export function useCharacterStats() {
     const treeCatalog = buildSkillTreeCatalog({
       customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
       skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
-      skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+      skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? [],
+      removedSeedTrees: skillTreeSettingsStore.removedSeedTrees ?? [],
     })
 
     const skills = collectSkillEntries({

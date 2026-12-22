@@ -3037,7 +3037,17 @@
             v-else
             class="skill-detail-panel__field"
           >
-            <label>Titel</label>
+            <div class="skill-detail-panel__label-row">
+              <label>Titel</label>
+
+              <TitleVariantsMenu
+                :key="`title-variants-${selectedNode.id}`"
+                :title="selectedNode.data.title || ''"
+                :variants="selectedNode.data.titleVariants || []"
+                :disabled="selectedNodeIsEmbedded"
+                @update="titles => updateNodeTitles(selectedNode.id, titles)"
+              />
+            </div>
 
             <textarea
               v-if="selectedNode.data.multiline"
@@ -3136,7 +3146,18 @@
           <!-- EDIT MODE -->
           <template v-else>
             <div class="skill-detail-panel__field">
-              <label>Name</label>
+              <div class="skill-detail-panel__label-row">
+                <label>Name</label>
+
+                <TitleVariantsMenu
+                  :key="`title-variants-${selectedNode.id}`"
+                  heading="Name"
+                  :title="selectedNode.data.title || ''"
+                  :variants="selectedNode.data.titleVariants || []"
+                  :disabled="selectedNodeIsEmbedded"
+                  @update="titles => updateNodeTitles(selectedNode.id, titles)"
+                />
+              </div>
 
               <input
                 :value="selectedNode.data.title"
@@ -4219,7 +4240,17 @@
 
           <!-- TITLE -->
           <div class="skill-detail-panel__field">
-            <label>Titel</label>
+            <div class="skill-detail-panel__label-row">
+              <label>Titel</label>
+
+              <TitleVariantsMenu
+                :key="`title-variants-${selectedNode.id}`"
+                :title="selectedNode.data.title || ''"
+                :variants="selectedNode.data.titleVariants || []"
+                :disabled="selectedNodeIsEmbedded"
+                @update="titles => updateNodeTitles(selectedNode.id, titles)"
+              />
+            </div>
 
             <input
               :value="selectedNode.data.title"
@@ -5204,31 +5235,22 @@
       </div>
     </ConfirmDialog>
 
-    <!-- SKILLTREE LÖSCHEN / ZURÜCKSETZEN -->
+    <!-- SKILLTREE LÖSCHEN -->
     <ConfirmDialog
       :visible="showDeleteTreeConfirm"
-      :ok-label="treeToDelete?.isCustom ? t('global.label.delete') : t('global.label.reset')"
+      :ok-label="t('global.label.delete')"
       @update:visible="showDeleteTreeConfirm = false"
       @onCloseEvent="showDeleteTreeConfirm = false"
       @onOkEvent="confirmDeleteSkillTree"
     >
       <div class="q-pa-md">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
-          {{ treeToDelete?.isCustom
-            ? 'Skilltree löschen?'
-            : 'Skilltree zurücksetzen?' }}
+          Skilltree löschen?
         </div>
 
-        <div v-if="treeToDelete?.isCustom">
+        <div>
           „{{ treeToDelete?.title }}“ wird mit allen Skills endgültig
           gelöscht. Das lässt sich nicht rückgängig machen.
-        </div>
-
-        <div v-else>
-          „{{ treeToDelete?.title }}“ ist ein Standard-Skilltree und kann
-          nicht dauerhaft entfernt werden. Der gespeicherte Stand wird auf
-          den Seed zurückgesetzt und der Tree ausgeblendet. Über das Auge
-          im Skilltree-Menü lässt er sich wieder einblenden.
         </div>
 
         <div
@@ -5289,6 +5311,7 @@ import dagre from '@dagrejs/dagre'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillDetailText from '@/components/skilltree/SkillDetailText.vue'
+import TitleVariantsMenu from '@/components/skilltree/TitleVariantsMenu.vue'
 import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
 import {trackSkillProgress} from '@/services/tracking/trackSkillProgress'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
@@ -5403,7 +5426,14 @@ import {
   xpPercentFromValue,
   xpThresholdsFor
 } from '@/utils/skilltree/skillProgress'
+import {
+  applyTitleList,
+  normalizeNodeTitleData,
+  normalizeNodeTitleVariants,
+  titleListOf
+} from '@/utils/skilltree/titleVariants'
 import {resolveSkillPointStat} from '@/utils/skilltree/skillPoints'
+import {removeTreeFromVisualParents} from '@/utils/skilltree/treeHierarchy'
 import {
   CHARACTER_POINT_NONE,
   CHARACTER_POINT_STATS,
@@ -6195,6 +6225,7 @@ const allSkillTrees = computed(() => buildSkillTreeCatalog({
   customSkillTrees: customSkillTrees.value,
   skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
   skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? [],
+  removedSeedTrees: skillTreeSettingsStore.removedSeedTrees ?? [],
   savedTreeIds: Object.keys(skillTreeStore.savedTrees?.trees ?? {})
 }))
 
@@ -6757,6 +6788,10 @@ provide('skillTreeEditMode', isEditMode)
 const selectedNode = ref(null)
 const detailEditMode = ref(false)
 
+// Session-lokaler Anzeige-Index für Titel-Varianten (nicht persistiert):
+// 0 = Main-Title (`data.title`), Reload/Tree-Wechsel beginnt immer bei 0.
+const titleDisplayIndex = ref({})
+
 // Zuletzt geklickter Node für „Zoom x2 on hover/select“. Auch Typen ohne
 // Detail-Panel (Text/Inhalt/Link) sollen bei Einzelklick zoomen.
 const zoomFocusNodeId = ref(null)
@@ -6769,6 +6804,9 @@ const imageEditNodeId = ref(null)
 watch(isEditMode, active => {
   if (!active) {
     imageEditNodeId.value = null
+  } else {
+    // Im Edit-Modus zeigen Inline-Inputs (Text/Klasse) wieder den Main-Title.
+    titleDisplayIndex.value = {}
   }
 })
 const showContentSettings = ref(false)
@@ -7974,6 +8012,11 @@ function SkillNodeWithDesign(props) {
         handleNodeClick({node, event: {}})
       }
     },
+    onCycleTitle: nodeId => {
+      if (!embedded) {
+        cycleNodeTitle(nodeId)
+      }
+    },
     onToggleCollapse: nodeId => {
       if (!embedded) {
         toggleNodeCollapse(nodeId)
@@ -8071,6 +8114,11 @@ function SkillClassNodeWithActions(props) {
         updateTextNode(props.data.id, patch)
       }
     },
+    onCycleTitle: nodeId => {
+      if (!embedded) {
+        cycleNodeTitle(nodeId)
+      }
+    },
     onDuplicateNode: nodeId => {
       if (!embedded) {
         duplicateSkill(nodeId)
@@ -8091,6 +8139,11 @@ function SkillTeleportNodeWithActions(props) {
     editMode: isEditMode.value,
     zoom: viewportZoom.value,
     onOpen: data => openTeleportTarget(data),
+    onCycleTitle: nodeId => {
+      if (!props.data?.embeddedTreeId) {
+        cycleNodeTitle(nodeId)
+      }
+    },
     onDuplicate: nodeId => {
       if (!props.data?.embeddedTreeId) {
         duplicateSkill(nodeId)
@@ -8149,6 +8202,11 @@ function SkillHeaderNodeWithActions(props) {
         expandFoldedNode(payload)
       }
     },
+    onCycleTitle: nodeId => {
+      if (!embedded) {
+        cycleNodeTitle(nodeId)
+      }
+    },
     onDuplicateNode: nodeId => {
       if (!embedded) {
         duplicateSkill(nodeId)
@@ -8187,6 +8245,11 @@ function SkillExternalLinkNodeWithActions(props) {
         window.open(safeUrl, '_blank', 'noopener,noreferrer')
       }
     },
+    onCycleTitle: nodeId => {
+      if (!embedded) {
+        cycleNodeTitle(nodeId)
+      }
+    },
     onEditNode: nodeId => {
       if (!embedded) {
         openExternalLinkDialog(nodeId)
@@ -8217,6 +8280,11 @@ function SkillTextNodeWithActions(props) {
     onUpdateDescription: value => {
       if (!embedded) {
         updateTextNode(props.data.id, {description: value})
+      }
+    },
+    onCycleTitle: nodeId => {
+      if (!embedded) {
+        cycleNodeTitle(nodeId)
       }
     },
     onResize: nodeResizeHandler(props.data.id, embedded),
@@ -8411,7 +8479,7 @@ function getTreeSkillData(treeId, tree) {
   }
 
   return (tree.skills ?? []).filter(
-    skill => !['header', 'externalLink', 'class'].includes(skill.type)
+    skill => !['header', 'externalLink', 'class', 'text', 'content', 'teleport'].includes(skill.type)
   )
 }
 
@@ -9991,6 +10059,15 @@ const flowNodes = computed(() => {
 
   const skillNodes = nodes.value.map(node => {
     const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+    const nodeTitles = titleListOf(node.data)
+    const titleCycleCount = nodeTitles.length
+    const rawTitleCycleIndex = Number(titleDisplayIndex.value[node.id]) || 0
+    const titleCycleIndex = titleCycleCount > 1
+      ? ((rawTitleCycleIndex % titleCycleCount) + titleCycleCount) % titleCycleCount
+      : 0
+    const displayedTitle = titleCycleIndex > 0
+      ? nodeTitles[titleCycleIndex]
+      : node.data?.title
     const collapsed = collapsedNodeIdSet.value.has(node.id)
     const foldedHidden = selfCollapsedHiddenByParent.value.get(node.id)
     const folded = !collapsed && (foldedHidden?.size ?? 0) > 0
@@ -10074,6 +10151,9 @@ const flowNodes = computed(() => {
       },
       data: {
         ...node.data,
+        ...(titleCycleIndex > 0 ? {title: displayedTitle} : {}),
+        titleCycleCount,
+        titleCycleIndex,
         // Stabile Node-ID für Overlay-Aktionen (Einklapp-Chevrons).
         id: node.data?.id ?? node.id,
         collapsed: hierarchicalMode && collapsedForUi,
@@ -11686,7 +11766,13 @@ function applyLayoutLayersPayload(storedLayers = {}) {
     : LAYOUT_LAYER_DEFAULT
 }
 
-function applyStoredTreeState(skillTreeId, savedState) {  const skillTree = allSkillTrees.value[skillTreeId]
+function applyStoredTreeState(skillTreeId, savedState) {
+  const skillTree = allSkillTrees.value[skillTreeId]
+
+  // Cap-Overrides sind tree-lokal: beim Tree-/Stand-Wechsel zurücksetzen,
+  // sonst würde der Cap des vorherigen Trees auf den neuen überschreiben.
+  masteryCapOverride.value = null
+  xpCapOverride.value = null
 
   if (savedState) {
     nodes.value = JSON.parse(JSON.stringify(savedState.nodes ?? []))
@@ -11709,6 +11795,10 @@ function applyStoredTreeState(skillTreeId, savedState) {  const skillTree = allS
   // Phase 1 Fortschritt: numerische Basis für XP/Anzeige-Modi ergänzen.
   // Idempotent und ohne sichtbare Änderung am bestehenden Mastery-Verhalten.
   nodes.value = normalizeSkillProgressNodes(nodes.value)
+  nodes.value = normalizeNodeTitleVariants(nodes.value)
+
+  // Titel-Cycling ist Session-Zustand und startet je Tree/Neuladen bei Main.
+  titleDisplayIndex.value = {}
 
   // Positions-Ebenen (Default/Manuell) aus dem gespeicherten Tree laden.
   applyLayoutLayersPayload(savedState?.layoutLayers ?? {})
@@ -11948,7 +12038,9 @@ function saveSkillTree() {
   // Undo-Verlauf vormerken; Bursts werden gebündelt.
   scheduleTreeHistoryCommit()
 
-  const nodesToSave = normalizeSkillProgressNodes(nodes.value)
+  const nodesToSave = normalizeNodeTitleVariants(
+    normalizeSkillProgressNodes(nodes.value)
+  )
 
   // Letzte Sicherung: Wenn die Nodes stark wie ein anderer Seed aussehen,
   // nur warnen – aber niemals das Speichern blockieren (sonst gehen
@@ -12075,6 +12167,7 @@ function applyTreeHistorySnapshot(serialized) {
 
   nodes.value = snapshot.nodes ?? []
   edges.value = snapshot.edges ?? []
+  titleDisplayIndex.value = {}
   edgeOverrides.value = snapshot.edgeOverrides ?? {}
   collapsedNodeIds.value = snapshot.collapsedNodes ?? []
   collapsedSnapshots.value = snapshot.collapsedSnapshots ?? {}
@@ -13041,7 +13134,12 @@ function handleSelectedNodesDragStop () {
  * Erzeugt aus einem Titel eine freie, gut lesbare ID.
  */
 function createSkillTreeId(title) {
-  return buildSkillTreeId(title, Object.keys(allSkillTrees.value))
+  return buildSkillTreeId(title, [
+    ...new Set([
+      ...Object.keys(allSkillTrees.value),
+      ...Object.keys(seedSkillTrees)
+    ])
+  ])
 }
 
 /**
@@ -13186,6 +13284,7 @@ function exportActiveSkillTree(options = {}) {
     title: meta.title,
     version: treeState.version ?? 1,
     masteryMax: skillTreeStore.getMasteryMax(id),
+    xpMax: skillTreeStore.getXpMax(id),
     category: meta.category === 'class' ? 'class' : 'general',
     exportOptions: resolvedOptions,
     nodes: exportedNodeList,
@@ -13333,6 +13432,7 @@ const IMPORTED_NODE_TYPES = new Set([
   'externalLink',
   'text',
   'content',
+  'teleport',
   'subtreeCard',
   'subtreeFrame'
 ])
@@ -13372,6 +13472,9 @@ const FLAT_NODE_DATA_FIELDS = [
   'videoUrl',
   'size',
   'treeId',
+  'nodeId',
+  'sourceTitle',
+  'masteryMax',
   'mode',
   'expanded'
 ]
@@ -13484,6 +13587,14 @@ function importedNodeDefaults(type) {
       return {title: 'Importierter Subtree', content: []}
     case 'subtreeFrame':
       return {title: 'Importierter Subtree', mode: 'embedded', content: []}
+    case 'teleport':
+      return {
+        title: 'Importierter Teleport',
+        icon: '✨',
+        treeId: '',
+        nodeId: '',
+        sourceTitle: ''
+      }
     default:
       return {
         title: 'Importierter Skill',
@@ -13682,6 +13793,9 @@ function importSkillTree(payload, fileName = '') {
   const masteryMax = Number(payload.masteryMax) > 0
     ? normalizeMasteryMax(payload.masteryMax)
     : undefined
+  const xpMax = Number(payload.xpMax) >= 100
+    ? normalizeXpMax(payload.xpMax)
+    : undefined
 
   skillTreeSettingsStore.customSkillTrees = {
     ...customSkillTrees.value,
@@ -13712,6 +13826,13 @@ function importSkillTree(payload, fileName = '') {
         skillId: node.id,
         content: node.data.content
       })
+    }
+  }
+
+  // Titel-Varianten aus Importen bereinigen (leer/Duplikate/Limit).
+  for (const node of nodes) {
+    if (node?.data) {
+      node.data = normalizeNodeTitleData(node.data)
     }
   }
 
@@ -13788,7 +13909,7 @@ function importSkillTree(payload, fileName = '') {
     importedSnapshots,
     importedSelfCollapsed,
     masteryMax,
-    undefined,
+    xpMax,
     importedLayoutLayers
   )
 
@@ -13848,6 +13969,17 @@ function importSkillTree(payload, fileName = '') {
     const safeShape = payload.appearance.nodeShape === 'round'
       ? 'round'
       : 'default'
+    const safeTreeMode = ['compass', 'universe'].includes(payload.appearance.treeMode)
+      ? payload.appearance.treeMode
+      : 'default'
+    const safeUniverseBackground = [
+      'transparent',
+      'blur-2',
+      'blur-4',
+      'blur-10'
+    ].includes(payload.appearance.universeNodeBackground)
+      ? payload.appearance.universeNodeBackground
+      : 'blur-4'
     const safeOtherNodes = otherNodeDesignOptions.some(
       option => option.value === payload.appearance.otherNodeDesign
     )
@@ -13864,6 +13996,8 @@ function importSkillTree(payload, fileName = '') {
       safeColor !== 'default' ||
       safeGlow !== 'default' ||
       safeShape !== 'default' ||
+      safeTreeMode !== 'default' ||
+      safeUniverseBackground !== 'blur-4' ||
       safeOtherNodes !== 'default' ||
       safeOtherColor !== 'default'
     ) {
@@ -13874,6 +14008,8 @@ function importSkillTree(payload, fileName = '') {
           colorDesign: safeColor,
           glowSystem: safeGlow,
           nodeShape: safeShape,
+          treeMode: safeTreeMode,
+          universeNodeBackground: safeUniverseBackground,
           otherNodeDesign: safeOtherNodes,
           otherNodeColor: safeOtherColor
         }
@@ -13974,15 +14110,15 @@ function confirmDeleteSkillTree() {
   }
 
   const visibleCount = Object.keys(visibleSkillTrees.value).length
+  const targetIsHidden = hiddenSkillTreeIds.value.includes(target.id)
 
-  // Ein eigener Tree ist danach weg – der letzte sichtbare darf nicht
-  // gelöscht werden, sonst bliebe die Auswahl leer.
-  if (target.isCustom && visibleCount <= 1) {
+  // Der letzte sichtbare Tree bleibt geschützt, sonst wäre die Auswahl leer.
+  if (!targetIsHidden && visibleCount <= 1) {
     Notify.create({
       type: 'warning',
       message:
         'Der letzte sichtbare Skilltree kann nicht gelöscht werden. ' +
-        'Lege zuerst einen weiteren an oder blende einen Seed-Tree ein.'
+        'Lege zuerst einen weiteren an.'
     })
 
     treeToDelete.value = null
@@ -14033,28 +14169,90 @@ function confirmDeleteSkillTree() {
     skillTreeSettingsStore.skillTreeTitles = nextTitles
   }
 
+  const withoutTreeKey = map => {
+    if (!map || typeof map !== 'object' || !Object.prototype.hasOwnProperty.call(map, target.id)) {
+      return map
+    }
+
+    const next = {...map}
+    delete next[target.id]
+    return next
+  }
+
   if (target.isCustom) {
     const nextCustom = {...customSkillTrees.value}
     delete nextCustom[target.id]
 
     skillTreeSettingsStore.customSkillTrees = nextCustom
-    skillTreeSettingsStore.hiddenSkillTrees =
-      hiddenSkillTreeIds.value.filter(item => item !== target.id)
-    skillTreeSettingsStore.skillTreeOrder =
-      (skillTreeSettingsStore.skillTreeOrder ?? []).filter(
-        item => item !== target.id
-      )
-  } else if (
-    !isSkillTreeHidden(target.id) &&
-    visibleCount > 1
-  ) {
-    // Seed-Trees liegen im Code: "Löschen" heißt zurücksetzen + ausblenden.
-    // Über das Auge im Menü lassen sie sich wieder einblenden (frischer Seed).
-    skillTreeSettingsStore.hiddenSkillTrees = [
-      ...hiddenSkillTreeIds.value,
+  } else {
+    // Seed-Trees liegen im Code: Löschen wird als Tombstone gespeichert,
+    // damit der Seed nicht bei Reload/Sync wieder auftaucht.
+    skillTreeSettingsStore.removedSeedTrees = [...new Set([
+      ...(skillTreeSettingsStore.removedSeedTrees ?? []),
       target.id
-    ]
+    ])]
   }
+
+  skillTreeSettingsStore.hiddenSkillTrees =
+    hiddenSkillTreeIds.value.filter(item => item !== target.id)
+  skillTreeSettingsStore.skillTreeOrder =
+    (skillTreeSettingsStore.skillTreeOrder ?? []).filter(
+      item => item !== target.id
+    )
+
+  // Per-Tree-Einstellungen des gelöschten Trees mit entfernen, damit eine
+  // später neu angelegte ID nicht alte Werte erbt.
+  skillTreeSettingsStore.treeAppearance = withoutTreeKey(
+    skillTreeSettingsStore.treeAppearance
+  )
+  skillTreeSettingsStore.skillTreePointStats = withoutTreeKey(
+    skillTreeSettingsStore.skillTreePointStats
+  )
+  skillTreeSettingsStore.skillTreeCategories = withoutTreeKey(
+    skillTreeSettingsStore.skillTreeCategories
+  )
+  skillTreeSettingsStore.skillTreeLastUsed = withoutTreeKey(
+    skillTreeSettingsStore.skillTreeLastUsed
+  )
+  skillTreeSettingsStore.skillTreePins =
+    (skillTreeSettingsStore.skillTreePins ?? []).filter(
+      item => item !== target.id
+    )
+
+  const focusIds = skillTreeSettingsStore.focusViewTreeIds ?? []
+  const focusScopes = skillTreeSettingsStore.focusViewScopeRoots ?? []
+  const keptFocusIds = []
+  const keptFocusScopes = []
+
+  focusIds.forEach((id, index) => {
+    if (id === target.id) {
+      return
+    }
+
+    keptFocusIds.push(id)
+    keptFocusScopes.push(focusScopes[index] ?? null)
+  })
+
+  skillTreeSettingsStore.focusViewTreeIds = keptFocusIds
+  skillTreeSettingsStore.focusViewScopeRoots = keptFocusScopes
+
+  const viewState = skillTreeSettingsStore.subtreeViewState ?? {}
+  const prefix = `${target.id}:`
+  const nextViewState = {}
+
+  for (const [key, value] of Object.entries(viewState)) {
+    if (!key.startsWith(prefix)) {
+      nextViewState[key] = value
+    }
+  }
+
+  skillTreeSettingsStore.subtreeViewState = nextViewState
+
+  // Visuelle Listen-Hierarchie: Kinder rücken eine Ebene hoch.
+  skillTreeSettingsStore.skillTreeVisualParents = removeTreeFromVisualParents(
+    skillTreeSettingsStore.skillTreeVisualParents,
+    target.id
+  )
 
   if (activeSkillTreeId.value === target.id) {
     const returnId = subtreeReturnTreeId.value
@@ -14163,13 +14361,11 @@ function toggleSkillOrb(nodeId) {
   const ids = [nodeId, ...selectedIds]
 
   if (!targetOn) {
-    // Tiefer liegende Skills zuerst abschalten.
-    ids.sort((a, b) => {
-      const countA = nodes.value.find(node => node.id === a)?.data?.descendantCount ?? 0
-      const countB = nodes.value.find(node => node.id === b)?.data?.descendantCount ?? 0
-
-      return countB - countA
-    })
+    // Tiefer liegende Skills zuerst abschalten (sonst blockt ein noch
+    // aktiver Nachfahre den Parent und der Lauf müsste neu starten).
+    ids.sort((a, b) => (
+      collectNodeDescendantIds(a).size - collectNodeDescendantIds(b).size
+    ))
   }
 
   for (const id of ids) {
@@ -14467,6 +14663,10 @@ function updateTextNode(nodeId, patch) {
     }
   })
 
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'title')) {
+    resetTitleCycle(nodeId)
+  }
+
   if (selectedNode.value?.id === nodeId) {
     selectedNode.value = nodes.value.find(node => node.id === nodeId)
   }
@@ -14693,6 +14893,8 @@ function confirmDeleteSkill() {
     activeSkillVideoId.value = null
   }
 
+  resetTitleCycle(node.id)
+
   // Ein gelöschter Skill kann einen Header-Branch unvollständig machen
   // (Gold muss ggf. wieder verschwinden).
   updateSkillAvailability()
@@ -14724,10 +14926,9 @@ function duplicateSkill(nodeId) {
   }
 
   if (
-    clone.type !== 'header' &&
-    clone.type !== 'externalLink' &&
-    clone.type !== 'text' &&
-    clone.type !== 'content'
+    !['header', 'externalLink', 'text', 'content', 'class', 'teleport'].includes(
+      clone.type
+    )
   ) {
     clone.data = normalizeSkillProgressData(clone.data)
   }
@@ -14937,6 +15138,7 @@ function replaceNodeType(payload) {
   // Header-Status und Freischaltungen aus den (unveränderten) Kanten neu
   // berechnen. Kanten referenzieren nur die ID und bleiben dadurch gültig.
   updateSkillAvailability()
+  resetTitleCycle(nodeId)
   refreshSelectedNode()
 
   // Andere Node-Komponente hat andere Handles → neu messen.
@@ -15098,10 +15300,9 @@ function pasteSkill() {
     delete clone.data.embeddedTreeId
 
     if (
-      clone.type !== 'header' &&
-      clone.type !== 'externalLink' &&
-      clone.type !== 'text' &&
-      clone.type !== 'content'
+      !['header', 'externalLink', 'text', 'content', 'class', 'teleport'].includes(
+        clone.type
+      )
     ) {
       clone.data = normalizeSkillProgressData(clone.data)
     }
@@ -15143,12 +15344,93 @@ function pasteSkill() {
   })
 }
 
+function resetTitleCycle(nodeId = null) {
+  if (!nodeId) {
+    if (Object.keys(titleDisplayIndex.value).length > 0) {
+      titleDisplayIndex.value = {}
+    }
+
+    return
+  }
+
+  if (!Object.prototype.hasOwnProperty.call(titleDisplayIndex.value, nodeId)) {
+    return
+  }
+
+  const next = {...titleDisplayIndex.value}
+  delete next[nodeId]
+  titleDisplayIndex.value = next
+}
+
+/** Klick auf ein Titel-Overlay: nächsten Titel der Session-Liste zeigen. */
+function cycleNodeTitle(nodeId) {
+  if (!nodeId) {
+    return
+  }
+
+  const node = nodes.value.find(item => item.id === nodeId)
+  const titles = titleListOf(node?.data)
+
+  if (titles.length <= 1) {
+    return
+  }
+
+  const current = Number(titleDisplayIndex.value[nodeId]) || 0
+  const next = ((current % titles.length) + 1) % titles.length
+
+  titleDisplayIndex.value = {
+    ...titleDisplayIndex.value,
+    [nodeId]: next
+  }
+}
+
+/**
+ * Schreibt die geordnete Titel-Liste atomar in den Node:
+ * Top-Item wird `data.title`, der Rest `data.titleVariants`.
+ */
+function updateNodeTitles(nodeId, titles) {
+  if (!nodeId) {
+    return
+  }
+
+  let changed = false
+
+  nodes.value = nodes.value.map(node => {
+    if (node.id !== nodeId || !node.data) {
+      return node
+    }
+
+    const nextData = applyTitleList(node.data, titles)
+    const sameTitle = nextData.title === node.data.title
+    const sameVariants = JSON.stringify(nextData.titleVariants ?? []) ===
+      JSON.stringify(node.data.titleVariants ?? [])
+
+    if (sameTitle && sameVariants) {
+      return node
+    }
+
+    changed = true
+    return {...node, data: nextData}
+  })
+
+  if (!changed) {
+    return
+  }
+
+  resetTitleCycle(nodeId)
+  refreshSelectedNode()
+}
+
 function updateSkill(property, value) {
   if (!selectedNode.value || selectedNodeIsEmbedded.value) {
     return
   }
 
   const selectedId = selectedNode.value.id
+
+  if (property === 'title') {
+    resetTitleCycle(selectedId)
+  }
 
   nodes.value = nodes.value.map(node => {
     if (node.id !== selectedId) {
@@ -19352,7 +19634,9 @@ function trackSkillVideo(video, options = {}) {
   const duration = Number(video.duration) ||
     Number(options.block?.duration) ||
     null
-  const skillRef = selectedNode.value
+  // Fortschritt nur auf echte Skill-Nodes buchen – nicht auf dem gerade
+  // geöffneten Text-/Inhalts-/Header-Node, über den das Video getrackt wurde.
+  const skillRef = selectedNode.value?.type === 'skill'
     ? {
       treeId: loadedTreeId.value ?? activeSkillTreeId.value,
       nodeId: selectedNode.value.id
@@ -20577,7 +20861,7 @@ function areSkillPrerequisitesActive(nodeId) {
     )
 
     // HEADER/INFO-NODE: transparent - zählen ihre eigenen Prerequisites.
-    if (['header', 'externalLink', 'class'].includes(prerequisiteNode?.type)) {
+    if (PREREQUISITE_PASS_THROUGH_TYPES.has(prerequisiteNode?.type)) {
       return areSkillPrerequisitesActive(prerequisiteNode.id)
     }
 
@@ -20616,8 +20900,7 @@ function collectPrerequisiteBranch (nodeId, nodeLookup, visited = new Set()) {
       continue
     }
 
-    if (child.type === 'header' || child.type === 'externalLink' ||
-      child.type === 'class') {
+    if (PREREQUISITE_PASS_THROUGH_TYPES.has(child.type)) {
       result.push(...collectPrerequisiteBranch(child.id, nodeLookup, visited))
       continue
     }
@@ -20771,6 +21054,18 @@ async function playUnlockSequence(candidates) {
 }
 
 /**
+ * Info-Nodes ohne eigenen Fortschritt, die Voraussetzungen transparent
+ * weiterreichen (ein Header/Text-Inhalt blockiert nie selbst).
+ */
+const PREREQUISITE_PASS_THROUGH_TYPES = new Set([
+  'header',
+  'externalLink',
+  'class',
+  'text',
+  'content'
+])
+
+/**
  * „Gemeistert“ ist eine Eigenschaft der Mastery, nicht des An/Aus-Zustands:
  * Ein ausgeschalteter Skill bleibt für Branch-Gold gemeistert.
  */
@@ -20792,7 +21087,8 @@ function updateSkillAvailability(options = {}) {
       node.type === 'externalLink' ||
       node.type === 'text' ||
       node.type === 'content' ||
-      node.type === 'class'
+      node.type === 'class' ||
+      node.type === 'teleport'
     ) {
       return node
     }
@@ -20886,6 +21182,9 @@ function updateSkillAvailability(options = {}) {
         node.type !== 'header' &&
         node.type !== 'externalLink' &&
         node.type !== 'class' &&
+        node.type !== 'text' &&
+        node.type !== 'content' &&
+        node.type !== 'teleport' &&
         node.data?.state === 'available' &&
         previousStates.get(node.id) !== 'available' &&
         !hiddenNodeIds.value.has(node.id)
@@ -20918,7 +21217,7 @@ function canDeactivateSkill(nodeId) {
     )
 
     // HEADER/INFO-NODE: selbst nie aktiv - schau weiter nach unten.
-    if (['header', 'externalLink', 'class'].includes(dependentNode?.type)) {
+    if (PREREQUISITE_PASS_THROUGH_TYPES.has(dependentNode?.type)) {
       return !canDeactivateSkill(dependentNode.id)
     }
 

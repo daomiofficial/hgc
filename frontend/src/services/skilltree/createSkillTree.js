@@ -11,7 +11,7 @@
 
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
-import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {buildSkillTreeCatalog, seedSkillTrees} from '@/data/skilltree/catalog'
 import {buildTemplateGraph} from '@/services/skilltree/skillTreeTemplates'
 import {
   createSkillTreeId,
@@ -24,7 +24,7 @@ import {
  *   oder `user:<id>` für eine eigene Vorlage
  * @returns {{id: string, title: string}|null} Angelegter Tree
  */
-export function createSkillTree(rawTitle, templateId = 'default') {
+export async function createSkillTree(rawTitle, templateId = 'default') {
   const planned = String(rawTitle ?? '').trim()
 
   if (!planned) {
@@ -33,10 +33,19 @@ export function createSkillTree(rawTitle, templateId = 'default') {
 
   const settings = useSkillTreeSettingsStore()
   const skillTreeStore = useSkillTreeStore()
+
+  // Ohne geladene Stores würde saveSkillTree den bestehenden Bestand mit
+  // einem Einzel-Tree-Objekt überschreiben.
+  await Promise.all([
+    skillTreeStore.ensureLoaded(),
+    settings.ensureLoaded()
+  ])
+
   const catalog = buildSkillTreeCatalog({
     customSkillTrees: settings.customSkillTrees ?? {},
     skillTreeTitles: settings.skillTreeTitles ?? {},
     skillTreeOrder: settings.skillTreeOrder ?? [],
+    removedSeedTrees: settings.removedSeedTrees ?? [],
     savedTreeIds: Object.keys(skillTreeStore.savedTrees?.trees ?? {})
   })
 
@@ -44,7 +53,10 @@ export function createSkillTree(rawTitle, templateId = 'default') {
     planned,
     Object.values(catalog).map(tree => tree.title)
   )
-  const id = createSkillTreeId(title, Object.keys(catalog))
+  const id = createSkillTreeId(
+    title,
+    [...new Set([...Object.keys(catalog), ...Object.keys(seedSkillTrees)])]
+  )
   const template = buildTemplateGraph(templateId, {treeId: id, title})
 
   settings.customSkillTrees = {

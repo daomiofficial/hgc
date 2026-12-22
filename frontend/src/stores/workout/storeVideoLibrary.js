@@ -38,6 +38,7 @@ import {
   LOAD_PRIORITY
 } from '@/services/library/libraryLoadingService'
 import {
+  FILE_RATING_STATUS,
   normalizeFileRatingStatus,
   normalizeHygRating
 } from '@/services/rating/ratingScales'
@@ -907,7 +908,7 @@ export const useStoreVideoLibrary = defineStore(
             }
 
             const fileName = normalizeLocalPath(path).split('/').pop()
-            const result = await readHandleFileRating(handle, fileName, 'video')
+            const result = await readHandleFileRating(handle, fileName, 'video', {scan: true})
             setVideoLocalFileRating(video.id, result.rating, result.status)
           } catch (error) {
             console.warn('Datei-Rating des lokalen Videos nicht lesbar:', error)
@@ -1054,6 +1055,12 @@ export const useStoreVideoLibrary = defineStore(
       }
     }
 
+    /**
+     * Übernimmt ein gelesenes/geschriebenes Datei-Rating. Nur bei brauchbarem
+     * Status (`ok`/`none`/`unsupported`) wird `metaVersion` hochgesetzt; bei
+     * `error` bleiben altes `fileRating` und `metaVersion` stehen, damit der
+     * nächste Sync/Öffnen erneut liest.
+     */
     function setVideoLocalFileRating(videoId, rating, status = null) {
       const video = findVideoById(videoId)
       if (!video) {
@@ -1066,14 +1073,20 @@ export const useStoreVideoLibrary = defineStore(
       }
 
       const existing = localVideos.value[index]
+      const nextStatus = status === null
+        ? normalizeFileRatingStatus(existing.fileRatingStatus)
+        : normalizeFileRatingStatus(status)
+      const failed = nextStatus === FILE_RATING_STATUS.error
 
       localVideos.value[index] = normalizeLocalEntry({
         ...existing,
-        fileRating: normalizeHygRating(rating),
-        fileRatingStatus: status === null
-          ? existing.fileRatingStatus
-          : normalizeFileRatingStatus(status),
-        metaVersion: VIDEO_METADATA_VERSION
+        fileRating: failed
+          ? normalizeHygRating(existing.fileRating)
+          : normalizeHygRating(rating),
+        fileRatingStatus: nextStatus,
+        metaVersion: failed
+          ? Number(existing.metaVersion) || 0
+          : VIDEO_METADATA_VERSION
       })
 
       saveStore()
@@ -1103,12 +1116,16 @@ export const useStoreVideoLibrary = defineStore(
       const handle = await getFileHandleForVideo(video, {request: true})
 
       if (!handle) {
+        // Kein Handle (fehlende Berechtigung/Datei): Status sichtbar machen,
+        // metaVersion bleibt für einen späteren Leseversuch unverändert.
+        setVideoLocalFileRating(video.id, video.fileRating || 0, 'error')
         return {ok: false, reason: 'missing'}
       }
 
       const result = await writeFileRating(handle, rating, {
         fileName,
-        kind: 'video'
+        kind: 'video',
+        queueKey: localPath
       })
 
       if (result.ok) {
@@ -1117,12 +1134,11 @@ export const useStoreVideoLibrary = defineStore(
           result.rating,
           result.status || (result.rating > 0 ? 'ok' : 'none')
         )
+      } else if (result.reason === 'unsupported') {
+        // Format nicht schreib-/lesbar: final, kein erneuter Leseversuch.
+        setVideoLocalFileRating(video.id, video.fileRating || 0, 'unsupported')
       } else {
-        setVideoLocalFileRating(
-          video.id,
-          video.fileRating || 0,
-          result.reason === 'unsupported' ? 'unsupported' : 'error'
-        )
+        setVideoLocalFileRating(video.id, video.fileRating || 0, 'error')
       }
 
       return result
@@ -1170,7 +1186,7 @@ export const useStoreVideoLibrary = defineStore(
         if (!cache.has(key)) {
           cache.set(
             key,
-            readHandleFileRating(target.file.handle, target.file.name, 'video')
+            readHandleFileRating(target.file.handle, target.file.name, 'video', {scan: true})
               .catch(() => ({rating: 0, status: 'error'}))
           )
         }
@@ -1202,8 +1218,18 @@ export const useStoreVideoLibrary = defineStore(
             return
           }
 
+          const status = normalizeFileRatingStatus(result?.status)
+
+          if (status === FILE_RATING_STATUS.error) {
+            // Fehler: altes fileRating behalten, metaVersion unverändert,
+            // damit der nächste Sync/Öffnen erneut liest.
+            current.fileRatingStatus = status
+            changed = true
+            return
+          }
+
           current.fileRating = normalizeHygRating(result?.rating)
-          current.fileRatingStatus = normalizeFileRatingStatus(result?.status)
+          current.fileRatingStatus = status
           current.metaVersion = VIDEO_METADATA_VERSION
           changed = true
         })

@@ -228,7 +228,9 @@ export const skillTreeDesigns = {
  * @param {{
  *   customSkillTrees?: Object,
  *   skillTreeTitles?: Object,
- *   skillTreeOrder?: string[]
+ *   skillTreeOrder?: string[],
+ *   savedTreeIds?: string[],
+ *   removedSeedTrees?: string[]
  * }} options
  * @returns {Object} Tree-ID -> Tree-Metadaten inkl. Anzeigename
  */
@@ -236,17 +238,31 @@ export function buildSkillTreeCatalog({
   customSkillTrees = {},
   skillTreeTitles = {},
   skillTreeOrder = [],
-  savedTreeIds = []
+  savedTreeIds = [],
+  removedSeedTrees = []
 } = {}) {
+  const seeds = {...seedSkillTrees}
+
+  // Tombstones gelten nur für Seeds; werden vor dem Custom-Merge entfernt.
+  for (const seedId of Array.isArray(removedSeedTrees) ? removedSeedTrees : []) {
+    if (typeof seedId === 'string' && seedId) {
+      delete seeds[seedId]
+    }
+  }
+
   const trees = {
-    ...seedSkillTrees,
+    ...seeds,
     ...(customSkillTrees ?? {})
   }
 
   // Gespeicherte Trees ohne Katalog-Metadaten (z. B. nach einem Settings-
-  // Reset) trotzdem listen – Daten liegen in `hgc-skilltrees`.
+  // Reset) trotzdem listen – nicht aber gelöschte Seeds wiederbeleben.
   for (const id of savedTreeIds ?? []) {
-    if (id && !trees[id]) {
+    if (
+      id &&
+      !trees[id] &&
+      !Object.prototype.hasOwnProperty.call(seedSkillTrees, id)
+    ) {
       trees[id] = {
         title: id,
         skills: []

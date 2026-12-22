@@ -71,7 +71,6 @@
 <script setup>
 import {computed} from 'vue'
 import {useRouter} from 'vue-router'
-import {useI18n} from 'vue-i18n'
 
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
@@ -79,14 +78,14 @@ import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {collectFocusTreeSnapshots} from '@/data/skilltree/focusTrees'
 
 const router = useRouter()
-const {t} = useI18n()
 const skillTreeStore = useSkillTreeStore()
 const settingsStore = useSkillTreeSettingsStore()
 
 const catalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: settingsStore.customSkillTrees ?? {},
   skillTreeTitles: settingsStore.skillTreeTitles ?? {},
-  skillTreeOrder: settingsStore.skillTreeOrder ?? []
+  skillTreeOrder: settingsStore.skillTreeOrder ?? [],
+  removedSeedTrees: settingsStore.removedSeedTrees ?? [],
 }))
 
 const hiddenTreeIds = computed(

@@ -9,11 +9,19 @@
  * bestehenden Stores.
  */
 
-import {RLG_MODULE_TYPE_OPTIONS} from '@/data/RLG/rlgModuleTypes'
+import {
+  DEFAULT_RLG_MODULE_TYPE,
+  RLG_MODULE_TYPE_OPTIONS
+} from '@/data/RLG/rlgModuleTypes'
 import {
   normalizeContentItems,
   resolveContentDisplay
 } from '@/data/dailies/contentItems'
+import {
+  DEFAULT_TODAY_OPENER_TARGET,
+  TODAY_OPENER_TARGET_KINDS,
+  resolveTodayOpenerTarget
+} from '@/data/dailies/todayTargets'
 
 export const TODAY_BARS_KEYS = Object.freeze([
   'dailies',
@@ -39,6 +47,7 @@ export const TODAY_RANDOM_CATEGORIES = Object.freeze([
 ])
 
 export const TODAY_MODULE_ICONS = Object.freeze({
+  'today-opener': 'mdi-rocket-launch-outline',
   'today-quote': 'mdi-format-quote-open',
   'today-random': 'mdi-shuffle-variant',
   'today-quick': 'mdi-lightning-bolt-outline',
@@ -49,6 +58,7 @@ export const TODAY_MODULE_ICONS = Object.freeze({
 })
 
 export const TODAY_MODULE_TYPES = Object.freeze([
+  'today-opener',
   'today-quote',
   'today-random',
   'today-quick',
@@ -57,6 +67,8 @@ export const TODAY_MODULE_TYPES = Object.freeze([
   'today-focus',
   'today-achievements'
 ])
+
+export const TODAY_OPENER_SEED_ID = 'seed-today-opener-sleep'
 
 export const DAILIES_MODULE_ICONS = Object.freeze({
   ...Object.fromEntries(
@@ -196,7 +208,73 @@ export function normalizeTodayRandomData(data) {
   return target
 }
 
+/**
+ * Liest die `today-opener`-Konfiguration ohne Mutation.
+ * `title`/`label` sind optional (leer = i18n-Default), `target` fällt bei
+ * unbekannter Art auf den Sleep-Dialog zurück; ungültige/leere Ziele einer
+ * bekannten Art bleiben leer und werden in der UI inert dargestellt.
+ */
+export function resolveTodayOpenerConfig(data) {
+  const title = typeof data?.title === 'string' ? data.title.trim() : ''
+  const label = typeof data?.label === 'string' ? data.label.trim() : ''
+  const target = normalizeTodayOpenerTarget(data?.target)
+
+  return {title, label, target}
+}
+
+/** Sanitisiert ein `today-opener`-Ziel (Whitelist, sichere IDs). */
+export function normalizeTodayOpenerTarget(rawTarget) {
+  const raw = isPlainObject(rawTarget) ? rawTarget : {}
+  const kind = typeof raw.kind === 'string' ? raw.kind.trim() : ''
+
+  if (!TODAY_OPENER_TARGET_KINDS.includes(kind)) {
+    return {
+      kind: DEFAULT_TODAY_OPENER_TARGET.kind,
+      value: DEFAULT_TODAY_OPENER_TARGET.value
+    }
+  }
+
+  const value = typeof raw.value === 'string' ? raw.value.trim() : ''
+  const resolved = resolveTodayOpenerTarget({kind, value})
+
+  if (kind === 'rlg-module') {
+    // Unbekannter Modultyp fällt sicher auf den Sleep-Dialog zurück.
+    return {
+      kind,
+      value: resolved ? resolved.value : DEFAULT_RLG_MODULE_TYPE
+    }
+  }
+
+  return {
+    kind,
+    value: resolved ? resolved.value : ''
+  }
+}
+
+/** Normalisiert `today-opener` in-place (Store-Load und Schreibpfade). */
+export function normalizeTodayOpenerData(data) {
+  const target = isPlainObject(data) ? data : {}
+  const resolved = resolveTodayOpenerConfig(target)
+
+  target.title = resolved.title
+  target.label = resolved.label
+  target.target = resolved.target
+
+  return target
+}
+
 export function createTodayModuleData(type, title = '') {
+  if (type === 'today-opener') {
+    return normalizeTodayOpenerData({
+      title,
+      label: '',
+      target: {
+        kind: DEFAULT_TODAY_OPENER_TARGET.kind,
+        value: DEFAULT_TODAY_OPENER_TARGET.value
+      }
+    })
+  }
+
   if (type === 'today-bars') {
     return normalizeTodayBarsData({title})
   }
@@ -338,6 +416,10 @@ export function normalizeDailiesModule(entry, fallbackId = '') {
       normalizeTodayRandomData(data)
       break
 
+    case 'today-opener':
+      normalizeTodayOpenerData(data)
+      break
+
     default:
       break
   }
@@ -406,6 +488,7 @@ export function createModuleData(type, {title = '', barColor = ''} = {}) {
       return {title, note: ''}
     case 'inventory':
       return {title, items: []}
+    case 'today-opener':
     case 'today-bars':
     case 'today-data':
     case 'today-quote':
@@ -430,12 +513,10 @@ export function createModuleEntry(type, {id, title = '', barColor = ''} = {}) {
 }
 
 /**
- * Seed-Reihenfolge (nur frische Keys): Impuls → Überrasch mich →
- * Schnellzugriff → Tagesdaten → Tagesziele → Dailies → Erfolge.
- * Kein Zählermodul; weitere Heute-Module (z. B. Fokus) nur manuell.
- * Feste IDs halten den Seed über Reloads deterministisch.
+ * Bisherige Seed-Reihenfolge (vor `today-opener`). Dient der einmaligen
+ * Migration unveränderter Alt-Layouts; nicht für neue Seeds verwenden.
  */
-export function createDailiesSeedModules() {
+export function createLegacyDailiesSeedModules() {
   return [
     createModuleEntry('today-quote', {id: 'seed-today-quote'}),
     createModuleEntry('today-random', {id: 'seed-today-random'}),
@@ -445,6 +526,69 @@ export function createDailiesSeedModules() {
     createModuleEntry('dailies', {id: 'seed-dailies', title: 'Dailies'}),
     createModuleEntry('today-achievements', {id: 'seed-today-achievements'})
   ]
+}
+
+/**
+ * Seed-Reihenfolge (nur frische Keys): Schnellstart (Sleep-Opener) →
+ * Impuls → Überrasch mich → Schnellzugriff → Tagesdaten → Tagesziele →
+ * Dailies → Erfolge. Feste IDs halten den Seed über Reloads deterministisch.
+ */
+export function createDailiesSeedModules() {
+  return [
+    createModuleEntry('today-opener', {id: TODAY_OPENER_SEED_ID}),
+    ...createLegacyDailiesSeedModules()
+  ]
+}
+
+function stableStringify(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`
+  }
+
+  if (isPlainObject(value)) {
+    const keys = Object.keys(value).sort()
+
+    return `{${keys.map(key => (
+      `${JSON.stringify(key)}:${stableStringify(value[key])}`
+    )).join(',')}}`
+  }
+
+  return JSON.stringify(value) ?? 'null'
+}
+
+function moduleComparable(entry) {
+  return {
+    id: String(entry?.id ?? ''),
+    type: String(entry?.type ?? ''),
+    data: entry?.data ?? []
+  }
+}
+
+/**
+ * Erkennt ein exakt unverändertes altes Seed-Layout (7 Module in fester
+ * Reihenfolge, ohne `today-opener`). Jede Abweichung (Reihenfolge, Titel,
+ * Einstellungen, zusätzliche/fehlende Module) gilt als Nutzer-Anpassung.
+ */
+export function isLegacyDailiesSeedLayout(modules) {
+  if (!Array.isArray(modules)) {
+    return false
+  }
+
+  if (modules.some(entry => (
+    entry?.type === 'today-opener' ||
+    entry?.id === TODAY_OPENER_SEED_ID
+  ))) {
+    return false
+  }
+
+  const legacy = createLegacyDailiesSeedModules()
+
+  if (modules.length !== legacy.length) {
+    return false
+  }
+
+  return stableStringify(modules.map(moduleComparable)) ===
+    stableStringify(legacy.map(moduleComparable))
 }
 
 // endregion DEFAULTS

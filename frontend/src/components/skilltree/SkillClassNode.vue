@@ -50,7 +50,12 @@
     </div>
 
     <!-- TITEL -->
-    <div v-if="!editMode" class="skill-class-node__title">
+    <div
+      v-if="!editMode"
+      class="skill-class-node__title"
+      :class="{'skill-class-node__title--cyclable': hasTitleVariants}"
+      @click="handleTitleClick"
+    >
       {{ data.title }}
     </div>
 
@@ -183,11 +188,25 @@ const emit = defineEmits([
   'expand-all',
   'expand-keep-folded',
   'expand-tree',
-  'expand-folded'
+  'expand-folded',
+  'cycle-title'
 ])
 
 const {reveal: branchReveal, onPointerenter, onPointerleave} =
   useNodeBranchReveal(computed(() => props.data?.detailSelected))
+
+const hasTitleVariants = computed(
+  () => (Number(props.data?.titleCycleCount) || 0) > 1
+)
+
+function handleTitleClick(event) {
+  if (!hasTitleVariants.value) {
+    return
+  }
+
+  event?.stopPropagation?.()
+  emit('cycle-title', props.data.id)
+}
 
 const rootRef = ref(null)
 
@@ -471,5 +490,8 @@ const isMdiIcon = computed(
   .skill-class-node :deep(.skill-class-node__handle-grab) {
   opacity: 1;
   pointer-events: auto;
+}
+.skill-class-node__title--cyclable {
+  cursor: pointer;
 }
 </style>

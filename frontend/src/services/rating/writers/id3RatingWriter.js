@@ -17,6 +17,7 @@ import {
 } from '@/services/rating/ratingScales'
 
 const MAX_TAG_BYTES = 64 * 1024 * 1024
+const MAX_WAV_CHUNKS = 100000
 const TAG_PADDING_BYTES = 512
 
 function syncSafeToInt(bytes, offset) {
@@ -407,7 +408,13 @@ async function readWavInfo(file) {
   let offset = 12
   let guard = 0
 
-  while (offset + 8 <= file.size && guard < 100000) {
+  while (offset + 8 <= file.size) {
+    if (guard >= MAX_WAV_CHUNKS) {
+      // Chunk-Limit erreicht: nicht still abbrechen, sonst könnte der Writer
+      // später blind einen zweiten `id3 `-Chunk anhängen.
+      return {ok: false, reason: 'malformed'}
+    }
+
     guard += 1
     const header = await readBytes(file, offset, offset + 8)
     const id = String.fromCharCode(header[0], header[1], header[2], header[3])

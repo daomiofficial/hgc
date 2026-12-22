@@ -124,7 +124,8 @@ const slotScopeRootIds = ref([null, null, null])
 const allTrees = computed(() => buildSkillTreeCatalog({
   customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
   skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
-  skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+  skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? [],
+  removedSeedTrees: skillTreeSettingsStore.removedSeedTrees ?? [],
 }))
 
 const hiddenTreeIds = computed(
@@ -134,8 +135,8 @@ const hiddenTreeIds = computed(
 function getTreeNodes(treeId) {
   const savedTree = skillTreeStore.getSkillTree(treeId)
 
-  if (savedTree?.nodes?.length) {
-    return savedTree.nodes
+  if (savedTree) {
+    return savedTree.nodes ?? []
   }
 
   return seedSkillTrees[treeId]?.skills ?? []
@@ -175,7 +176,7 @@ function isScopeRoot(treeId, scopeRootId) {
   return getTreeNodes(treeId).some(node =>
     node.id === scopeRootId &&
     node.type === 'header' &&
-    node.data?.scopeRoot === true
+    (node.data ?? node).scopeRoot === true
   )
 }
 
@@ -194,7 +195,7 @@ const treeEntries = computed(() => {
 
     const headers = getTreeNodes(treeId).filter(node =>
       node.type === 'header' &&
-      node.data?.scopeRoot === true
+      (node.data ?? node).scopeRoot === true
     )
 
     for (const header of headers) {

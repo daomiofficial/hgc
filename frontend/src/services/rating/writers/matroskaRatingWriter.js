@@ -46,6 +46,7 @@ const ID = {
   CHAPTERS: 0x1043A770,
   TAGS: 0x1254C367,
   SEEK: 0x4DBB,
+  SEEK_ID: 0x53AB,
   SEEK_POSITION: 0x53AC,
   TRACK_ENTRY: 0xAE,
   TRACK_UID: 0x73C5,
@@ -432,7 +433,7 @@ async function findUnknownClusterEnd(file, startAbs, limitAbs) {
   return limitAbs
 }
 
-async function scanFile(file) {
+async function readFileStructure(file) {
   if (!file || file.size < 4) {
     fail('malformed')
   }
@@ -510,6 +511,11 @@ async function scanFile(file) {
     fail('malformed')
   }
 
+  return {ebml, segment}
+}
+
+async function scanFile(file) {
+  const {ebml, segment} = await readFileStructure(file)
   const elements = []
   let position = segment.dataStart
 
@@ -558,6 +564,249 @@ async function scanFile(file) {
   }
 
   if (!elements.length) {
+    fail('malformed')
+  }
+
+  return {ebml, segment, elements}
+}
+
+function parseSeekHeadEntries(payload) {
+  const roots = parseElementList(payload, 0, payload.length)
+  const entries = []
+
+  for (const seek of roots) {
+    if (seek.id !== ID.SEEK) {
+      continue
+    }
+
+    const children = childrenOf(payload, seek)
+    let seekId = null
+    let position = null
+
+    for (const child of children) {
+      if (child.id === ID.SEEK_ID || child.id === ID.SEEK_POSITION) {
+        const value = readBigInt(payload, child)
+
+        if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+          return null
+        }
+
+        if (child.id === ID.SEEK_ID) {
+          seekId = Number(value)
+        } else {
+          position = Number(value)
+        }
+      }
+    }
+
+    if (seekId !== null && position !== null) {
+      entries.push({id: seekId, position})
+    }
+  }
+
+  return entries
+}
+
+async function resolveSeekTarget(file, segment, entry) {
+  if (!Number.isFinite(entry?.position) || entry.position < 0) {
+    return null
+  }
+
+  const abs = segment.dataStart + entry.position
+
+  if (abs < segment.dataStart || abs + 2 > segment.dataEnd) {
+    return null
+  }
+
+  let header
+
+  try {
+    header = await readHeaderAt(file, abs, segment.dataEnd)
+  } catch {
+    return null
+  }
+
+  if (!header || header.unknown || header.id !== entry.id) {
+    return null
+  }
+
+  const end = abs + header.headerSize + header.size
+
+  if (end > segment.dataEnd || end <= abs) {
+    return null
+  }
+
+  return {
+    id: header.id,
+    startAbs: abs,
+    endAbs: end,
+    dataStartAbs: abs + header.headerSize,
+    size: header.size,
+    unknown: false,
+    headerBytes: header.headerBytes
+  }
+}
+
+/**
+ * Schneller Scan-Pfad für Metadaten-Reads: navigiert über Top-Level-Größen
+ * bzw. SeekHead zu Tracks/Tags und überspringt Cluster-Payloads. Unklare
+ * Strukturen (unbekannte Größen, ungültige SeekHead-Ziele) liefern
+ * `{fallback: true}`, damit der Aufrufer den vollständigen Pfad nutzt.
+ */
+async function scanFileFast(file) {
+  const {ebml, segment} = await readFileStructure(file)
+  const collected = new Map()
+  const addElement = (element) => {
+    if (element && !collected.has(element.startAbs)) {
+      collected.set(element.startAbs, element)
+    }
+  }
+  const sortedElements = () => [...collected.values()]
+    .sort((a, b) => a.startAbs - b.startAbs)
+
+  let position = segment.dataStart
+  let seekHead = null
+  let probeCount = 0
+  let sawElement = false
+
+  // Erste Top-Level-Elemente bis zum ersten Cluster prüfen (SeekHead/Tracks/Tags).
+  while (position < segment.dataEnd && probeCount < 64) {
+    probeCount += 1
+    const header = await readHeaderAt(file, position, segment.dataEnd)
+
+    if (!header) {
+      fail('malformed')
+    }
+
+    if (header.unknown) {
+      return {fallback: true}
+    }
+
+    const dataStart = position + header.headerSize
+    const end = dataStart + header.size
+
+    if (end > segment.dataEnd || end <= position) {
+      fail('malformed')
+    }
+
+    sawElement = true
+
+    if (header.id === ID.CLUSTER) {
+      break
+    }
+
+    const element = {
+      id: header.id,
+      startAbs: position,
+      endAbs: end,
+      dataStartAbs: dataStart,
+      size: header.size,
+      unknown: false,
+      headerBytes: header.headerBytes
+    }
+
+    if (header.id === ID.SEEK_HEAD && !seekHead) {
+      seekHead = element
+    }
+
+    if (header.id === ID.TRACKS || header.id === ID.TAGS) {
+      addElement(element)
+    }
+
+    position = end
+  }
+
+  if (seekHead && seekHead.size <= MAX_INDEX_BYTES) {
+    let entries = null
+
+    try {
+      const payload = await readPayload(file, seekHead, MAX_INDEX_BYTES)
+      entries = parseSeekHeadEntries(payload) || null
+    } catch {
+      // Beschädigter/zu großer SeekHead: Top-Level-Fallback unten.
+    }
+
+    if (entries) {
+      const tagEntries = entries.filter(entry => entry.id === ID.TAGS)
+      const trackEntries = entries.filter(entry => entry.id === ID.TRACKS)
+
+      if (tagEntries.length) {
+        let valid = true
+
+        for (const entry of [...trackEntries, ...tagEntries]) {
+          const target = await resolveSeekTarget(file, segment, entry)
+
+          if (!target) {
+            valid = false
+            break
+          }
+
+          if (target.id === ID.TRACKS || target.id === ID.TAGS) {
+            addElement(target)
+          }
+        }
+
+        const hasTracks = [...collected.values()].some(
+          element => element.id === ID.TRACKS
+        )
+
+        // Ohne Tracks-Element im Index/Probe lieber den Top-Level-Pfad
+        // nehmen, falls Tracks doch noch zwischen Clustern liegt.
+        if (valid && hasTracks) {
+          return {ebml, segment, elements: sortedElements()}
+        }
+      }
+    }
+  }
+
+  // Top-Level-Elemente über ihre deklarierte Größe ablaufen; Cluster werden
+  // dabei nur anhand ihres Headers übersprungen (keine Payload lesen).
+  const elements = []
+  let scanPosition = segment.dataStart
+  let guard = 0
+
+  while (scanPosition < segment.dataEnd) {
+    guard += 1
+    if (guard > MAX_ELEMENTS) {
+      fail('malformed')
+    }
+
+    const header = await readHeaderAt(file, scanPosition, segment.dataEnd)
+
+    if (!header) {
+      fail('malformed')
+    }
+
+    if (header.unknown) {
+      return {fallback: true}
+    }
+
+    const dataStart = scanPosition + header.headerSize
+    const end = dataStart + header.size
+
+    if (end > segment.dataEnd || end <= scanPosition) {
+      fail('malformed')
+    }
+
+    sawElement = true
+
+    if (header.id === ID.TRACKS || header.id === ID.TAGS) {
+      elements.push({
+        id: header.id,
+        startAbs: scanPosition,
+        endAbs: end,
+        dataStartAbs: dataStart,
+        size: header.size,
+        unknown: false,
+        headerBytes: header.headerBytes
+      })
+    }
+
+    scanPosition = end
+  }
+
+  if (!sawElement) {
+    // Leeres Segment bleibt wie im vollständigen Pfad ein Fehler.
     fail('malformed')
   }
 
@@ -997,12 +1246,23 @@ async function pickSample(file, scan, replacements) {
 }
 
 /**
- * Liest das Matroska/WebM-Rating (TagName RATING).
+ * Liest das Matroska/WebM-Rating (TagName RATING). `scan: true` nutzt den
+ * schnellen Navigationspfad (SeekHead/Top-Level-Größen, Cluster-Payloads
+ * werden übersprungen) und fällt bei unklarer Struktur auf den vollständigen
+ * Scan zurück; Default bleibt der vollständige Scan.
  */
-export async function readRating(file) {
+export async function readRating(file, {scan = false} = {}) {
   try {
-    const scan = await scanFile(file)
-    const {trackUids, tags} = await loadMetadata(file, scan)
+    let structure
+
+    if (scan) {
+      const fast = await scanFileFast(file)
+      structure = fast.fallback ? await scanFile(file) : fast
+    } else {
+      structure = await scanFile(file)
+    }
+
+    const {trackUids, tags} = await loadMetadata(file, structure)
     const analyses = tags.flatMap(tag => analyzeTagsPayload(tag.payload))
     const rating = resolveRating(analyses, trackUids)
 

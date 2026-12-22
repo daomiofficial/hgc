@@ -79,8 +79,12 @@ function normalizeReadResult(result) {
 /**
  * Liest das native Datei-Rating aus einem `File`/`Blob` (nur lesend).
  * Wirft nie; Fehler werden als `{rating: 0, status: 'error'}` gemeldet.
+ * `options.scan` (Default false) aktiviert den schnellen Scan-Pfad der
+ * Writer (OGG/Opus nur Header bis Comment/OpusTags, Matroska/WebM über
+ * Top-Level/SeekHead ohne Cluster-Inhalte); ohne Flag bleibt die volle
+ * Validierung aktiv.
  */
-export async function readFileRating(file, fileName = '', kind = 'any') {
+export async function readFileRating(file, fileName = '', kind = 'any', options = {}) {
   const name = String(fileName || file?.name || '').trim()
   const container = getRatingContainer(name, kind)
 
@@ -102,8 +106,12 @@ export async function readFileRating(file, fileName = '', kind = 'any') {
       return {rating: 0, status: FILE_RATING_STATUS.unsupported}
     }
 
+    const scan = Boolean(options && options.scan)
     const result = await withTimeout(
-      writer.readRating(file, {container: containerArg(container, name)}),
+      writer.readRating(file, {
+        container: containerArg(container, name),
+        scan
+      }),
       READ_TIMEOUT_MS,
       {rating: 0, status: FILE_RATING_STATUS.error}
     )
@@ -116,9 +124,10 @@ export async function readFileRating(file, fileName = '', kind = 'any') {
 
 /**
  * Wie `readFileRating`, aber über ein FileSystemFileHandle (lädt die Datei
- * kurz und liest nur die benötigten Container-Bereiche).
+ * kurz und liest nur die benötigten Container-Bereiche). `options` wird an
+ * `readFileRating` weitergereicht (z. B. `{scan: true}`).
  */
-export async function readHandleFileRating(handle, fileName = '', kind = 'any') {
+export async function readHandleFileRating(handle, fileName = '', kind = 'any', options = {}) {
   const name = String(fileName || handle?.name || '').trim()
   const container = getRatingContainer(name, kind)
 
@@ -141,18 +150,37 @@ export async function readHandleFileRating(handle, fileName = '', kind = 'any') 
       return {rating: 0, status: FILE_RATING_STATUS.error}
     }
 
-    return await readFileRating(file, name || file.name, kind)
+    return await readFileRating(file, name || file.name, kind, options)
   } catch {
     return {rating: 0, status: FILE_RATING_STATUS.error}
   }
 }
 
 function normalizeWriteError(error) {
-  if (error?.reason) {
-    return error.reason
+  const reason = error?.reason
+
+  if (reason === 'NotAllowedError' || reason === 'SecurityError') {
+    return 'permission'
+  }
+
+  if (reason) {
+    return reason
+  }
+
+  const name = error?.name
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'permission'
   }
 
   const code = error?.code
+  if (name === 'NotFoundError') {
+    return 'missing'
+  }
+
+  if (code === 18 || code === 19) {
+    return 'permission'
+  }
+
   if (code === 'permission' || code === 'missing' || code === 'timeout') {
     return code
   }
@@ -160,43 +188,57 @@ function normalizeWriteError(error) {
   return 'write-failed'
 }
 
+// Serielle Schreib-Queue pro Datei: Auto-, Batch-, Dialog- und Video-Store-
+// Writes auf derselben Datei laufen nie parallel. Fehler blockieren nicht.
+const writeQueues = new Map()
+
+function enqueueFileWrite(key, task) {
+  const previous = writeQueues.get(key) || Promise.resolve()
+  const run = previous.catch(() => {}).then(task)
+  const tail = run.then(() => {}, () => {})
+
+  writeQueues.set(key, tail)
+
+  const cleanup = () => {
+    if (writeQueues.get(key) === tail) {
+      writeQueues.delete(key)
+    }
+  }
+
+  tail.then(cleanup, cleanup)
+
+  // Ergebnis läuft über den Caller-Promise; run selbst nie unbeobachtet lassen.
+  run.catch(() => {})
+
+  return run
+}
+
 /**
- * Schreibt das Rating (0–5, 0 entfernt den nativen Tag) auf ausdrückliche
- * Aktion. Prüft Format/Berechtigung, schreibt lazy geladenen Writer und
- * verifiziert das Ergebnis per Re-Read.
- *
- * @returns {Promise<{ok: boolean, rating?: number, status?: string,
- *   removed?: boolean, reason?: string}>}
+ * Führt einen Schreibvorgang samt Lock aus. Der Aufrufer kann per Timeout
+ * vorzeitig `{ok:false, reason:'timeout'}` erhalten; der Datei-Lock bleibt
+ * aber bestehen, bis der Writer-Promise tatsächlich settled ist.
  */
-export async function writeFileRating(handle, rating, {fileName = '', kind = 'any'} = {}) {
-  const name = String(fileName || handle?.name || '').trim()
-  const container = getRatingContainer(name, kind)
+async function performFileWrite(handle, stars, {
+  name,
+  container,
+  kind,
+  resolveCaller,
+  timeoutMs
+}) {
+  let callerSettled = false
+  let timer = null
 
-  if (!container) {
-    return {ok: false, reason: 'unsupported'}
+  function finish(result) {
+    if (!callerSettled) {
+      callerSettled = true
+      resolveCaller(result)
+    }
+
+    return result
   }
-
-  if (!handle) {
-    return {ok: false, reason: 'missing'}
-  }
-
-  const stars = normalizeHygRating(rating)
 
   try {
-    const file = await withTimeout(
-      fileSystemService.readFile(handle),
-      HANDLE_READ_TIMEOUT_MS,
-      null
-    )
-
-    if (!file) {
-      return {ok: false, reason: 'timeout'}
-    }
-
-    if (Number.isFinite(file.size) && file.size > MAX_FILE_BYTES) {
-      return {ok: false, reason: 'too-large'}
-    }
-
+    // Berechtigung zuerst prüfen – ohne Recht wird die Datei nicht gelesen.
     const permitted = await withTimeout(
       fileSystemService.ensurePermission(handle),
       PERMISSION_TIMEOUT_MS,
@@ -204,31 +246,72 @@ export async function writeFileRating(handle, rating, {fileName = '', kind = 'an
     )
 
     if (!permitted) {
-      return {ok: false, reason: 'permission'}
+      return finish({ok: false, reason: 'permission'})
+    }
+
+    let file
+
+    try {
+      file = await withTimeout(
+        fileSystemService.readFile(handle),
+        HANDLE_READ_TIMEOUT_MS,
+        null
+      )
+    } catch (error) {
+      return finish({ok: false, reason: normalizeWriteError(error)})
+    }
+
+    if (!file) {
+      return finish({ok: false, reason: 'timeout'})
+    }
+
+    if (Number.isFinite(file.size) && file.size > MAX_FILE_BYTES) {
+      return finish({ok: false, reason: 'too-large'})
     }
 
     const writer = await loadWriter(container)
     if (!writer) {
-      return {ok: false, reason: 'unsupported'}
+      return finish({ok: false, reason: 'unsupported'})
     }
 
-    const result = await withTimeout(
-      writer.writeRating(handle, {
+    const timeoutSentinel = Symbol('write-timeout')
+    const writerSettled = Promise.resolve()
+      .then(() => writer.writeRating(handle, {
         rating: stars,
         container: containerArg(container, name)
-      }),
-      WRITE_TIMEOUT_MS,
-      {ok: false, reason: 'timeout'}
-    )
+      }))
+      .then(
+        result => ({result}),
+        error => ({error})
+      )
+    const timeoutPromise = new Promise(resolve => {
+      timer = setTimeout(() => resolve(timeoutSentinel), timeoutMs)
+    })
+    const first = await Promise.race([writerSettled, timeoutPromise])
 
+    if (first === timeoutSentinel) {
+      // Aufrufer informieren, Lock aber bis zum echten Writer-Ende halten.
+      finish({ok: false, reason: 'timeout'})
+      await writerSettled
+      return {ok: false, reason: 'timeout'}
+    }
+
+    clearTimeout(timer)
+    timer = null
+
+    if (first.error) {
+      return finish({ok: false, reason: normalizeWriteError(first.error)})
+    }
+
+    const result = first.result
     if (!result?.ok) {
-      return {ok: false, reason: normalizeWriteError(result)}
+      return finish({ok: false, reason: normalizeWriteError(result)})
     }
 
     const readBack = await readHandleFileRating(handle, name, kind)
 
     if (readBack.status === FILE_RATING_STATUS.error) {
-      return {ok: false, reason: 'verify-failed'}
+      return finish({ok: false, reason: 'verify-failed'})
     }
 
     if (stars === 0) {
@@ -236,21 +319,72 @@ export async function writeFileRating(handle, rating, {fileName = '', kind = 'an
       // resultierender Lesefallback ist kein Schreibfehler.
       const fallbackOnly = /^FMPS/i.test(String(readBack.source || ''))
       if (readBack.rating !== 0 && !fallbackOnly) {
-        return {ok: false, reason: 'verify-failed'}
+        return finish({ok: false, reason: 'verify-failed'})
       }
     } else if (readBack.rating !== stars) {
-      return {ok: false, reason: 'verify-failed'}
+      return finish({ok: false, reason: 'verify-failed'})
     }
 
-    return {
+    return finish({
       ok: true,
       rating: readBack.rating,
       status: readBack.status,
       removed: stars === 0
-    }
+    })
   } catch (error) {
-    return {ok: false, reason: normalizeWriteError(error)}
+    return finish({ok: false, reason: normalizeWriteError(error)})
+  } finally {
+    clearTimeout(timer)
   }
+}
+
+/**
+ * Schreibt das Rating (0–5, 0 entfernt den nativen Tag) auf ausdrückliche
+ * Aktion. Prüft Format/Berechtigung, schreibt lazy geladenen Writer und
+ * verifiziert das Ergebnis per Re-Read. Schreibvorgänge auf derselben Datei
+ * werden über `queueKey` (oder `kind` + Dateiname) serialisiert.
+ *
+ * @returns {Promise<{ok: boolean, rating?: number, status?: string,
+ *   removed?: boolean, reason?: string}>}
+ */
+export function writeFileRating(handle, rating, {
+  fileName = '',
+  kind = 'any',
+  queueKey = '',
+  writeTimeoutMs = WRITE_TIMEOUT_MS
+} = {}) {
+  const name = String(fileName || handle?.name || '').trim()
+  const container = getRatingContainer(name, kind)
+
+  if (!container) {
+    return Promise.resolve({ok: false, reason: 'unsupported'})
+  }
+
+  if (!handle) {
+    return Promise.resolve({ok: false, reason: 'missing'})
+  }
+
+  const stars = normalizeHygRating(rating)
+  const keySeed = String(queueKey || name || handle?.name || '').trim()
+  const key = `${kind}:${keySeed}`
+  const timeoutMs = Number.isFinite(writeTimeoutMs) && writeTimeoutMs > 0
+    ? writeTimeoutMs
+    : WRITE_TIMEOUT_MS
+
+  let resolveCaller
+  const callerPromise = new Promise(resolve => {
+    resolveCaller = resolve
+  })
+
+  enqueueFileWrite(key, () => performFileWrite(handle, stars, {
+    name,
+    container,
+    kind,
+    resolveCaller,
+    timeoutMs
+  }))
+
+  return callerPromise
 }
 
 export {
