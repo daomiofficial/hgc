@@ -191,7 +191,9 @@ body.body--dark .skill-header-node {
 
 /* Manuell vergrößerter Node (2×-Bubble): Ring ebenfalls 2× mitwachsen. */
 .skill-tree .vue-flow__node.selected:has(.skill-node--expanded)::after,
-.skill-tree .vue-flow__node.detail-selected:has(.skill-node--expanded)::after {
+.skill-tree .vue-flow__node.detail-selected:has(.skill-node--expanded)::after,
+.skill-tree .vue-flow__node.node-zoom2x--expanded.selected::after,
+.skill-tree .vue-flow__node.node-zoom2x--expanded.detail-selected::after {
   transform: scale(calc(var(--node-growth-scale, 1) * 2));
 }
 
@@ -511,6 +513,18 @@ body.body--dark .skill-header-node {
 
     background: color-mix(in srgb, var(--q-primary) 14%, transparent);
   }
+}
+
+/* 2×-Ansicht per Doppelklick auf alle Node-Typen (außer SkillNode mit
+   eigenem `.skill-node--expanded`): skaliert den inneren Node mittig. */
+.skill-tree .vue-flow__node.node-zoom2x--expanded > :first-child {
+  transition: transform 0.12s ease;
+  transform: scale(2);
+  transform-origin: center;
+}
+
+.skill-tree .vue-flow__node.node-zoom2x--expanded {
+  z-index: 30 !important;
 }
 
 /*

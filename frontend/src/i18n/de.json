@@ -530,10 +530,14 @@
       "orphanWake": "Ohne „Schlafen gehen“ davor – zählt nicht als Schlafdauer.",
       "replacedSleep": "Durch einen neueren „Schlafen gehen“-Eintrag ersetzt.",
       "rangeLabel": "Zeitraum der Statistik",
-      "goalLabel": "Schlafziele",
+      "goalLabel": "Einstellungen",
       "goalWake": "Ziel: Aufstehzeit",
       "goalSleep": "Ziel: Schlafenszeit",
       "goalReset": "Ziel zurücksetzen",
+      "quickRoundLabel": "Vorschlagszeiten runden",
+      "quickRound30": "30 Min",
+      "quickRound15": "15 Min",
+      "quickRoundFree": "Frei",
       "qualityLabel": "Ausgeschlafen",
       "show7Days": "7 Tage anzeigen",
       "show3Days": "3 Tage anzeigen",
@@ -560,7 +564,7 @@
       "presenceToggle": "Präsenzstatistiken automatisch tracken",
       "presenceHint": "Bleibt lokal auf diesem Gerät – kein Sync.",
       "presenceOffTitle": "Präsenzstatistik ist aus",
-      "presenceOffHint": "Aktiviere „Präsenzstatistiken automatisch tracken“ im Ziel-Menü oben rechts.",
+      "presenceOffHint": "Aktiviere „Präsenzstatistiken automatisch tracken“ im Einstellungen-Menü oben rechts.",
       "presenceNoDataTitle": "Noch keine Präsenzdaten in diesem Zeitraum",
       "presenceNoDataHint": "Sobald der Tab sichtbar ist, werden 15-Minuten-Slots lokal erfasst.",
       "presenceToday": "Heute",
@@ -916,6 +920,29 @@
     "pickYear": "Jahr wählen",
     "previous": "Zurück",
     "today": "Heute"
+  },
+  "datePicker": {
+    "views": {
+      "week": "Woche",
+      "threeWeeks": "3 Wochen",
+      "month": "Monat"
+    },
+    "weekShort": "KW {week}",
+    "previousWeek": "Vorherige Woche",
+    "nextWeek": "Nächste Woche",
+    "previousWeeks": "Vorherige Wochen",
+    "nextWeeks": "Nächste Wochen",
+    "today": "Heute"
+  },
+  "timePicker": {
+    "views": {
+      "clock": "Uhr",
+      "scroll": "Scroll"
+    },
+    "hours": "Stunden",
+    "minutes": "Minuten",
+    "now": "Jetzt",
+    "done": "Fertig"
   },
   "focusTriplet": {
     "entries": {

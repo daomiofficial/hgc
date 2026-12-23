@@ -530,10 +530,14 @@
       "orphanWake": "No “Go to sleep” before it – does not count as sleep duration.",
       "replacedSleep": "Replaced by a newer “Go to sleep” entry.",
       "rangeLabel": "Statistics range",
-      "goalLabel": "Sleep goals",
+      "goalLabel": "Settings",
       "goalWake": "Goal: wake-up time",
       "goalSleep": "Goal: bedtime",
       "goalReset": "Reset goal",
+      "quickRoundLabel": "Round suggested times",
+      "quickRound30": "30 min",
+      "quickRound15": "15 min",
+      "quickRoundFree": "Free",
       "qualityLabel": "Rested",
       "show7Days": "Show 7 days",
       "show3Days": "Show 3 days",
@@ -560,7 +564,7 @@
       "presenceToggle": "Track presence statistics automatically",
       "presenceHint": "Stays local on this device – no sync.",
       "presenceOffTitle": "Presence statistics are off",
-      "presenceOffHint": "Enable “Track presence statistics automatically” in the goal menu at the top right.",
+      "presenceOffHint": "Enable “Track presence statistics automatically” in the settings menu at the top right.",
       "presenceNoDataTitle": "No presence data in this range yet",
       "presenceNoDataHint": "As soon as the tab is visible, 15-minute slots are recorded locally.",
       "presenceToday": "Today",
@@ -916,6 +920,29 @@
     "pickYear": "Select year",
     "previous": "Previous",
     "today": "Today"
+  },
+  "datePicker": {
+    "views": {
+      "week": "Week",
+      "threeWeeks": "3 weeks",
+      "month": "Month"
+    },
+    "weekShort": "Week {week}",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "previousWeeks": "Previous weeks",
+    "nextWeeks": "Next weeks",
+    "today": "Today"
+  },
+  "timePicker": {
+    "views": {
+      "clock": "Clock",
+      "scroll": "Scroll"
+    },
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "now": "Now",
+    "done": "Done"
   },
   "focusTriplet": {
     "entries": {

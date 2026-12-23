@@ -27,7 +27,8 @@ Jede UI besteht aus maximal drei Design-Schichten. Nie eine Schicht
 - **Schicht 2 ist überall gleich.** Fläche, Rand, Radius, Schatten, Form,
   Icon/Label-Slots, Default-Padding liegen im Wrapper.
 - **Defaults (verbindlich):** `q-select` → **`QSelectWrapper`**, `q-menu` →
-  **`QMenuWrapper`**, `q-slider` → **`QSliderWrapper`**, `q-dialog` →
+  **`QMenuWrapper`**, `q-slider` → **`QSliderWrapper`**, `q-date`/`q-time` →
+  **`QDatePickerWrapper`/`QTimePickerWrapper`**, `q-dialog` →
   `DialogShell`, `q-btn` → **immer `BtnWrapper`** (`design="default"` oder
   `design="skilltree"`), das automatisch `toolbar-btn` trägt. Rohe
   `q-btn`/Quasar-Bausteine nur mit Grund (z. B. Tabellen-Zellen), dann hier
@@ -123,6 +124,8 @@ Regeln: Panel-Design (Border, Glow, Rarity, Scroll, Mobile) nur im Wrapper.
 | Wrapper | Pfad | Rolle |
 |---|---|---|
 | `QSelectWrapper.vue` | `components/general/` | **Default für jedes `q-select`**: setzt `outlined dense options-dense`, Label inline über `label-slot` (Default an, `labelSlot`-Prop), reicht `modelValue`/`options`/Slots (`option`, `selected`, `label`, `no-option`) und nicht deklarierte Props (`clearable`, `use-input`, `stack-label`, …) an Quasar durch. Props u. a. `label`, `emitValue`, `mapOptions`, `optionLabel`, `optionValue`, `multiple`, `useChips`, `disable`, `hideBottomSpace`. `design`: `default` (normales Feld) \| `chip` (flach, klein, ohne Label, Badge-/Caret-Optik wie der Rarity-Chip im Skill-Detail-Panel) |
+| `QDatePickerWrapper.vue` | `components/general/` | **Default für Datumsfelder** (`YYYY-MM-DD`, Anzeige `DD.MM.YYYY`): `q-input`-Label-Feld öffnet per Klick `QMenuWrapper` mit `BtnTabs` **Woche** (Default, 1 Zeile + Pfeile) \| **3 Wochen** (3 Zeilen) \| **Monat** (volles `QDate`). Zuletzt genutzte Ansicht in `hgc-config.datePickerView` (gerätespezifisch); Props `modelValue`, `label`, `dense`, `outlined`, `hideBottomSpace`, `disable`; „Heute“-Footer |
+| `QTimePickerWrapper.vue` | `components/general/` | **Default für Uhrzeitfelder** (`HH:MM`, 24 h): `q-input`-Label-Feld öffnet `QMenuWrapper` mit `BtnTabs` **Uhr** (Default, `QTime` 24 h) \| **Scroll** (zwei scrollbare Zahlen-Spalten Stunden/Minuten). Zuletzt genutzte Ansicht in `hgc-config.timePickerView` (gerätespezifisch); Props wie Datum; Footer „Jetzt“/„Fertig“ |
 
 Regeln: Auswahlfelder immer über `QSelectWrapper` (Label/Design kommen aus
 der Hülle); Feature-CSS stylt nur Inhalte (Chips, IDs, Badges), nie die

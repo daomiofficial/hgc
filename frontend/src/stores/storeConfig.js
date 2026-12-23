@@ -310,12 +310,21 @@ export const useStoreConfig = defineStore(
       // Sleep-Tracker: Anzeige-Zeitraum in Tagen (3/7/14/30), gerätespezifisch.
       sleepRangeDays: 3,
 
+      // Sleep-Schnellmenü: Vorschlagszeiten auf 30/15 Minuten runden
+      // (0 = frei), gerätespezifisch, kein Sync.
+      sleepQuickRoundMinutes: 30,
+
       // Sleep-Tracker: lokale Präsenz-Statistik (15-Minuten-Slots mit
       // Präsenz-Grad 0/1/2, rollierend 35 Tage). Gerätespezifisch, Default
       // aus, kein Sync; das Ausschalten löscht die gesammelten Tage
       // (services/sleep/sleepPresence.js).
       sleepPresenceEnabled: false,
       sleepPresenceDays: [],
+
+      // Datums-/Zeit-Picker (QDatePickerWrapper/QTimePickerWrapper):
+      // zuletzt genutzte Ansicht, gerätespezifisch, kein Sync.
+      datePickerView: 'week',
+      timePickerView: 'clock',
 
       // Lifestyle-Menü: Dev-Tools (u. a. Questlines) einblenden.
       // Gerätespezifisch, Default = User-View.
@@ -778,12 +787,26 @@ export const useStoreConfig = defineStore(
         ? sleepRange
         : 3
 
+      const quickRound = Number(settings.sleepQuickRoundMinutes)
+
+      settings.sleepQuickRoundMinutes = [0, 15, 30].includes(quickRound)
+        ? quickRound
+        : 30
+
       // Sleep-Präsenz: Default aus; Samples müssen eine Liste sein
       // (Detail-Normalisierung übernimmt der Presence-Service).
       settings.sleepPresenceEnabled = settings.sleepPresenceEnabled === true
       settings.sleepPresenceDays = Array.isArray(settings.sleepPresenceDays)
         ? settings.sleepPresenceDays
         : []
+
+      if (!['week', 'three-weeks', 'month'].includes(settings.datePickerView)) {
+        settings.datePickerView = 'week'
+      }
+
+      if (!['clock', 'scroll'].includes(settings.timePickerView)) {
+        settings.timePickerView = 'clock'
+      }
 
       settings.headerDesign = headerDesignIds.includes(settings.headerDesign)
         ? settings.headerDesign

@@ -16,7 +16,7 @@
       <BtnTabs
         v-model="activeTab"
         :options="tabOptions"
-        class="sleep-tabs q-mr-sm"
+        class="sleep-tabs toolbar-btn q-mr-sm"
       />
 
       <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.settings.moduleTitleSize + 'px'">
@@ -30,11 +30,11 @@
         class="toolbar-btn sleep-goal-btn q-mr-xs"
         flat
         round
-        icon="mdi-target"
+        icon="mdi-cog-outline"
         :style="goalButtonStyle"
-        :aria-label="$t('RLG.sleep.goalLabel')"
+        :aria-label="$t('global.label.settings')"
       >
-        <q-tooltip :delay="500">{{ $t('RLG.sleep.goalLabel') }}</q-tooltip>
+        <q-tooltip :delay="500">{{ $t('global.label.settings') }}</q-tooltip>
 
         <q-menu
           anchor="bottom right"
@@ -43,6 +43,10 @@
         >
           <q-list dense class="sleep-goal-list">
             <q-item class="sleep-goal-row">
+              <q-item-section avatar class="sleep-goal-row__icon">
+                <q-icon name="mdi-target" size="18px"/>
+              </q-item-section>
+
               <q-item-section>
                 <q-item-label>{{ $t('RLG.sleep.goalWake') }}</q-item-label>
               </q-item-section>
@@ -74,6 +78,10 @@
             </q-item>
 
             <q-item class="sleep-goal-row">
+              <q-item-section avatar class="sleep-goal-row__icon">
+                <q-icon name="mdi-target" size="18px"/>
+              </q-item-section>
+
               <q-item-section>
                 <q-item-label>{{ $t('RLG.sleep.goalSleep') }}</q-item-label>
               </q-item-section>
@@ -101,6 +109,24 @@
                     @click.stop="goalSleep = ''"
                   />
                 </div>
+              </q-item-section>
+            </q-item>
+
+            <q-separator/>
+
+            <!-- Schnellmenü-Vorschläge runden (gerätespezifisch) -->
+            <q-item class="sleep-goal-row sleep-round-row">
+              <q-item-section>
+                <q-item-label class="sleep-round-label">
+                  {{ $t('RLG.sleep.quickRoundLabel') }}
+                </q-item-label>
+
+                <BtnTabs
+                  v-model="quickRoundMinutes"
+                  :options="quickRoundOptions"
+                  spread
+                  class="toolbar-btn sleep-round-tabs"
+                />
               </q-item-section>
             </q-item>
 
@@ -166,24 +192,27 @@
         </div>
 
         <div
-          class="sleep-actions row q-gutter-xs"
+          class="sleep-actions row"
           :class="{ 'sleep-actions--narrow': isNarrow }"
         >
-          <!-- Eintrag nachtragen: links neben den beiden Aktions-Buttons,
+          <!-- Eintrag nachtragen: Quadrat wie die beiden Haupt-Buttons,
                soft hervorgehoben, damit er nicht wie eine Hauptaktion wirkt. -->
-          <q-btn
-            class="sleep-add-btn toolbar-btn"
-            round
-            unelevated
-            :dense="rlgSettingsStore.settings.modulesDense"
+          <BtnWrapper
+            class="sleep-add-btn"
             icon="mdi-plus"
+            square
+            :radius="3"
+            :size="rlgSettingsStore.settings.modulesDense ? 32 : 36"
+            color="primary"
+            background="var(--sleep-add-bg)"
+            foreground="var(--q-primary)"
             :aria-label="$t('RLG.sleep.addEntry')"
             @click="openNewEntry()"
           >
             <q-tooltip :delay="300">{{ $t('RLG.sleep.addEntry') }}</q-tooltip>
-          </q-btn>
+          </BtnWrapper>
 
-          <div class="sleep-main-actions row q-gutter-xs">
+          <div class="sleep-main-actions row">
             <!-- Aufwachen steht links; hervorgehoben ist immer der nächste
                  sinnvolle Schritt und der aktuell „aktive" Button ist
                  gesperrt (man kann nicht aufwachen, wenn man wach ist). -->
@@ -240,23 +269,28 @@
                       </q-btn>
                     </q-item-section>
 
-                    <q-item-section side>
-                      <div class="row no-wrap q-gutter-xs sleep-quick-card__shift">
-                        <q-btn
-                          flat
-                          round
-                          dense
-                          size="sm"
+                    <q-item-section
+                      side
+                      class="sleep-quick-card__side"
+                    >
+                      <div class="row no-wrap sleep-quick-card__shift">
+                        <BtnWrapper
+                          class="sleep-quick-card__shift-btn"
                           icon="mdi-minus"
+                          square
+                          :radius="3"
+                          :size="44"
+                          icon-size="20px"
                           :disable="option.baseAt === null"
                           @click.stop="shiftQuickCard('wake', option.key, -1)"
                         />
-                        <q-btn
-                          flat
-                          round
-                          dense
-                          size="sm"
+                        <BtnWrapper
+                          class="sleep-quick-card__shift-btn"
                           icon="mdi-plus"
+                          square
+                          :radius="3"
+                          :size="44"
+                          icon-size="20px"
                           :disable="option.baseAt === null"
                           @click.stop="shiftQuickCard('wake', option.key, 1)"
                         />
@@ -320,23 +354,28 @@
                       </q-btn>
                     </q-item-section>
 
-                    <q-item-section side>
-                      <div class="row no-wrap q-gutter-xs sleep-quick-card__shift">
-                        <q-btn
-                          flat
-                          round
-                          dense
-                          size="sm"
+                    <q-item-section
+                      side
+                      class="sleep-quick-card__side"
+                    >
+                      <div class="row no-wrap sleep-quick-card__shift">
+                        <BtnWrapper
+                          class="sleep-quick-card__shift-btn"
                           icon="mdi-minus"
+                          square
+                          :radius="3"
+                          :size="44"
+                          icon-size="20px"
                           :disable="option.baseAt === null"
                           @click.stop="shiftQuickCard('sleep', option.key, -1)"
                         />
-                        <q-btn
-                          flat
-                          round
-                          dense
-                          size="sm"
+                        <BtnWrapper
+                          class="sleep-quick-card__shift-btn"
                           icon="mdi-plus"
+                          square
+                          :radius="3"
+                          :size="44"
+                          icon-size="20px"
                           :disable="option.baseAt === null"
                           @click.stop="shiftQuickCard('sleep', option.key, 1)"
                         />
@@ -444,22 +483,16 @@
             @pointerdown="handleTimelinePointer"
             @pointerleave="clearTimelineHover"
           >
-            <div
-              ref="timelinePlotRef"
-              class="sleep-timeline__scroll"
-            >
-            <div
-              class="sleep-timeline__track"
-              :style="{ width: `${timelineWidth}px` }"
-            >
-            <svg
-              class="sleep-timeline__svg"
-              :style="{ height: `${TIMELINE_HEIGHT}px`, width: '100%' }"
-              :viewBox="`0 0 ${timelineWidth} ${TIMELINE_HEIGHT}`"
-              preserveAspectRatio="none"
-              role="img"
-              :aria-label="$t('RLG.sleep.timelineTitle')"
-            >
+            <div class="sleep-timeline__scroll">
+              <div class="sleep-timeline__track">
+                <svg
+                  class="sleep-timeline__svg"
+                  :style="{ height: `${TIMELINE_HEIGHT}px`, width: '100%' }"
+                  :viewBox="`0 0 ${TIMELINE_WIDTH} ${TIMELINE_HEIGHT}`"
+                  preserveAspectRatio="none"
+                  role="img"
+                  :aria-label="$t('RLG.sleep.timelineTitle')"
+                >
               <defs>
                 <linearGradient
                   :id="timelineGradientId"
@@ -475,7 +508,7 @@
                 <mask :id="timelineMaskId">
                   <rect
                     x="0" y="0"
-                    :width="timelineWidth" :height="TIMELINE_HEIGHT"
+                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
                     fill="white"
                   />
                   <rect
@@ -498,7 +531,7 @@
                 <mask :id="timelineGapMaskId">
                   <rect
                     x="0" y="0"
-                    :width="timelineWidth" :height="TIMELINE_HEIGHT"
+                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
                     fill="white"
                   />
                   <rect
@@ -514,7 +547,7 @@
                 <mask :id="timelineGapOnlyMaskId">
                   <rect
                     x="0" y="0"
-                    :width="timelineWidth" :height="TIMELINE_HEIGHT"
+                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
                     fill="black"
                   />
                   <rect
@@ -546,12 +579,12 @@
               />
 
               <line
-                x1="0" :x2="timelineWidth"
+                x1="0" :x2="TIMELINE_WIDTH"
                 :y1="TIMELINE_TOP_Y" :y2="TIMELINE_TOP_Y"
                 class="sleep-timeline__guide"
               />
               <line
-                x1="0" :x2="timelineWidth"
+                x1="0" :x2="TIMELINE_WIDTH"
                 :y1="TIMELINE_BOTTOM_Y" :y2="TIMELINE_BOTTOM_Y"
                 class="sleep-timeline__guide"
               />
@@ -989,16 +1022,22 @@
               </span>
             </div>
 
-            <div class="sleep-wake-chart__body">
+            <div
+              ref="wakeChartBodyRef"
+              class="sleep-wake-chart__body"
+            >
               <div
                 ref="wakeChartScrollRef"
                 class="sleep-wake-chart__scroll"
                 :style="{ maxHeight: wakeChartMaxHeight }"
               >
                 <div
-                  v-for="row in wakeRows"
+                  v-for="row in wakeChartRows"
                   :key="row.dateKey"
                   class="sleep-wake-chart__row"
+                  :class="{
+                    'sleep-wake-chart__row--active': wakeHover && wakeHover.dateKey === row.dateKey
+                  }"
                   :style="{ height: `${wakeRowHeight}px` }"
                 >
                   <span class="sleep-wake-chart__day">{{ formatAxisDay(row.date) }}</span>
@@ -1043,25 +1082,31 @@
 
               <div
                 v-if="wakeHover"
-                class="sleep-wake-chart__overlay"
+                ref="wakeTooltipRef"
+                class="sleep-wake-tooltip"
+                :style="wakeHoverTooltipStyle"
               >
-                <div
-                  class="sleep-timeline__time"
-                  :style="{ left: wakeHoverChipLeft }"
-                >
-                  {{ wakeHover.time }}
+                <div class="sleep-wake-tooltip__head">
+                  <span
+                    class="sleep-wake-tooltip__dot"
+                    :class="`sleep-wake-tooltip__dot--${wakeHover.levelClass}`"
+                  />
+                  <span class="sleep-wake-tooltip__date">
+                    {{ wakeHover.dateLabel }}
+                  </span>
                 </div>
 
-                <div
-                  class="sleep-timeline__tooltip sleep-wake-chart__tooltip"
-                  :style="{ left: wakeHoverTooltipLeft }"
-                >
-                  <div class="sleep-timeline__tooltip-label">{{ wakeHover.dateLabel }}</div>
-                  <div class="sleep-timeline__tooltip-line">{{ wakeHover.timeRange }}</div>
-                  <div class="sleep-timeline__tooltip-line">{{ wakeHover.label }}</div>
-                  <div class="sleep-timeline__tooltip-line sleep-timeline__tooltip-duration">
-                    {{ wakeHover.dayTotal }}
-                  </div>
+                <div class="sleep-wake-tooltip__line">
+                  <span class="sleep-wake-tooltip__time">
+                    {{ wakeHover.timeRange }}
+                  </span>
+                  <span class="sleep-wake-tooltip__state">
+                    {{ wakeHover.label }}
+                  </span>
+                </div>
+
+                <div class="sleep-wake-tooltip__meta">
+                  {{ wakeHover.dayTotal }}
                 </div>
               </div>
             </div>
@@ -1100,20 +1145,16 @@
 
         <!-- Datum + Uhrzeit -->
         <div class="row q-gutter-sm">
-          <q-input
+          <QDatePickerWrapper
             v-model="entryDialog.date"
             class="col"
-            outlined dense
-            type="date"
             :label="$t('RLG.sleep.date')"
             hide-bottom-space
           />
 
-          <q-input
+          <QTimePickerWrapper
             v-model="entryDialog.time"
             class="col"
-            outlined dense
-            type="time"
             :label="$t('RLG.sleep.time')"
             hide-bottom-space
           />
@@ -1206,15 +1247,17 @@ import {useModulePageStore} from '@/composables/useModuleInstance'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
 
 import GlowWrapper from '@/components/general/GlowWrapper.vue'
+import QDatePickerWrapper from '@/components/general/QDatePickerWrapper.vue'
+import QTimePickerWrapper from '@/components/general/QTimePickerWrapper.vue'
 import BtnTabs from '@/components/button/BtnTabs.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
 
 import {
   PRESENCE_SLOTS_PER_DAY,
   buildPresenceSummary,
   formatMinutesOfDay,
   formatSlotRange,
-  formatSlotSpan,
-  formatSlotStartTime
+  formatSlotSpan
 } from '@/services/sleep/sleepPresence'
 
 import {contentMaxWidth} from '@/utils/layoutUtils'
@@ -1258,7 +1301,6 @@ const isNarrow = computed(() => windowWidth.value < 600)
 // Schnell-Einträge je Hauptbutton: erste Karte übernimmt die letzte Zeit
 // derselben Art (Schlafen bzw. Aufwachen), danach feste Platzhalter-Presets.
 const MINUTE_MS = 60 * 1000
-const QUICK_STEP_MS = 30 * MINUTE_MS
 
 /**
  * Letzter Eintrag einer Art (chronologisch letzter Treffer).
@@ -1325,8 +1367,33 @@ function closeQuickSession(kind) {
 }
 
 /**
+ * Rundet einen Zeitstempel lokal auf die nächste 30-/15-Minuten-Grenze.
+ * 0/ungültig = unverändert (komplett frei).
+ * @param {number} timestamp
+ * @param {number} stepMinutes
+ * @returns {number}
+ */
+function roundQuickTimestamp(timestamp, stepMinutes) {
+  const step = Number(stepMinutes)
+
+  if (!Number.isFinite(step) || step <= 0) {
+    return timestamp
+  }
+
+  const stepMs = step * MINUTE_MS
+  const date = new Date(timestamp)
+  const midnight = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  ).getTime()
+
+  return midnight + Math.round((timestamp - midnight) / stepMs) * stepMs
+}
+
+/**
  * Karten für das Schnellmenü des jeweiligen Hauptbuttons.
- * `baseAt` ist die Ursprungszeit, `at` die aktuell angezeigte.
+ * `baseAt` ist die Ursprungszeit, `at` die aktuell angezeigte (gerundet).
  * @param {'sleep'|'wake'} kind
  * @returns {Array<{key: string, label: string, baseAt: number|null, at: number|null}>}
  */
@@ -1362,24 +1429,35 @@ function quickCards(kind) {
     }
   ]
 
-  return options.map(option => ({
-    ...option,
-    at: option.baseAt === null
+  const roundStep = quickRoundMinutes.value
+
+  return options.map(option => {
+    const rawAt = option.baseAt === null
       ? null
       : option.baseAt + (session.offsets[option.key] ?? 0)
-  }))
+
+    return {
+      ...option,
+      at: rawAt === null
+        ? null
+        : roundQuickTimestamp(rawAt, roundStep)
+    }
+  })
 }
 
 /**
- * Verschiebt eine Karte temporär um 30 Minuten (nur für dieses Menü).
+ * Verschiebt eine Karte temporär um die Rundungsstufe (30/15 Min; frei 30).
  * @param {'sleep'|'wake'} kind
  * @param {string} key
  * @param {1|-1} direction
  */
 function shiftQuickCard(kind, key, direction) {
   const {offsets} = quickSession[kind]
+  const stepMinutes = quickRoundMinutes.value > 0
+    ? quickRoundMinutes.value
+    : 30
 
-  offsets[key] = (offsets[key] ?? 0) + (direction * QUICK_STEP_MS)
+  offsets[key] = (offsets[key] ?? 0) + (direction * stepMinutes * MINUTE_MS)
 }
 
 // "Jetzt" für die laufende Dauer (Sleep/Wach). Wird im Minutentakt
@@ -1452,6 +1530,30 @@ const rangeOptions = computed(() =>
     label: t('RLG.sleep.rangeShort', {count: value})
   }))
 )
+
+// Schnellmenü: Vorschlagszeiten auf 30/15 Minuten runden (0 = frei).
+const QUICK_ROUND_MINUTES = [30, 15, 0]
+
+const quickRoundMinutes = computed({
+  get: () => {
+    const value = Number(storeConfig.settings.sleepQuickRoundMinutes)
+
+    return QUICK_ROUND_MINUTES.includes(value) ? value : 30
+  },
+  set: (value) => {
+    const next = Number(value)
+    const safe = QUICK_ROUND_MINUTES.includes(next) ? next : 30
+
+    storeConfig.settings.sleepQuickRoundMinutes = safe
+    storeConfig.saveStore()
+  }
+})
+
+const quickRoundOptions = computed(() => [
+  {label: t('RLG.sleep.quickRound30'), value: 30},
+  {label: t('RLG.sleep.quickRound15'), value: 15},
+  {label: t('RLG.sleep.quickRoundFree'), value: 0}
+])
 
 // Tabs oben im Modul-Header: Sleep (bisheriger Inhalt) | Wake (Präsenz).
 const activeTab = ref('sleep')
@@ -1814,6 +1916,9 @@ function formatPresenceDuration(minutes) {
 
 const wakeRows = computed(() => presenceSummary.value.rows)
 
+// Anzeige: jüngster Tag oben, ältester unten (Daten bleiben chronologisch).
+const wakeChartRows = computed(() => [...wakeRows.value].reverse())
+
 const wakeChartStartDate = computed(() => (
   wakeRows.value.length
     ? wakeRows.value[0].date
@@ -1878,14 +1983,15 @@ const wakeChartMaxHeight = computed(() => {
 })
 
 const wakeChartScrollRef = ref(null)
+const wakeChartBodyRef = ref(null)
 
-async function scrollWakeChartToEnd() {
+async function scrollWakeChartToTop() {
   await nextTick()
 
   const element = wakeChartScrollRef.value
 
   if (element) {
-    element.scrollTop = element.scrollHeight
+    element.scrollTop = 0
   }
 }
 
@@ -1893,7 +1999,7 @@ watch(
   () => [rangeDays.value, activeTab.value, wakeRows.value.length],
   () => {
     if (activeTab.value === 'wake') {
-      scrollWakeChartToEnd()
+      scrollWakeChartToTop()
     }
   }
 )
@@ -1939,10 +2045,24 @@ function handleWakePointer(event, row) {
       ? t('RLG.sleep.presenceTooltipActive')
       : t('RLG.sleep.presenceTooltipInactive'))
 
+  const bodyRect = wakeChartBodyRef.value?.getBoundingClientRect()
+  const pointerX = bodyRect
+    ? Math.min(bodyRect.width, Math.max(0, event.clientX - bodyRect.left))
+    : 0
+  const pointerY = bodyRect
+    ? Math.min(bodyRect.height, Math.max(0, event.clientY - bodyRect.top))
+    : 0
+
   wakeHover.value = {
     dateKey: row.dateKey,
     ratio,
-    time: formatSlotStartTime(slot),
+    pointerX,
+    pointerY,
+    bodyWidth: bodyRect?.width ?? 0,
+    bodyHeight: bodyRect?.height ?? 0,
+    levelClass: level >= 2
+      ? 'interaction'
+      : (level >= 1 ? 'active' : 'inactive'),
     timeRange: formatSlotRange(slot),
     label,
     dateLabel: formatDayLabel(row.date),
@@ -1971,17 +2091,93 @@ function clearWakeHover(event) {
   wakeHover.value = null
 }
 
-// Tooltip/Chip an den Rändern der Track-Spalte klemmen.
-const wakeHoverTooltipLeft = computed(() => {
-  const ratio = wakeHover.value?.ratio ?? 0
+// Einzelner Tooltip direkt am Mauszeiger (kleiner Abstand, an Chart-Rändern
+// eingeklemmt). Größe wird nach Inhaltswechsel gemessen, damit die Position
+// auch bei langen Datums-/Dauertexten exakt bleibt.
+const WAKE_TOOLTIP_GAP = 8
+const WAKE_TOOLTIP_MARGIN = 4
+const wakeTooltipRef = ref(null)
+const wakeTooltipSize = reactive({width: 170, height: 72})
 
-  return `${Math.min(0.86, Math.max(0.14, ratio)) * 100}%`
-})
+watch(
+  () => wakeHover.value
+    ? [
+      wakeHover.value.dateKey,
+      wakeHover.value.timeRange,
+      wakeHover.value.label,
+      wakeHover.value.dayTotal
+    ]
+    : null,
+  value => {
+    if (!value) {
+      return
+    }
 
-const wakeHoverChipLeft = computed(() => {
-  const ratio = wakeHover.value?.ratio ?? 0
+    nextTick(() => {
+      const element = wakeTooltipRef.value
 
-  return `clamp(40px, ${ratio * 100}%, calc(100% - 40px))`
+      if (!element) {
+        return
+      }
+
+      const width = Math.ceil(element.offsetWidth)
+      const height = Math.ceil(element.offsetHeight)
+
+      if (width > 0 && height > 0) {
+        wakeTooltipSize.width = width
+        wakeTooltipSize.height = height
+      }
+    })
+  },
+  {flush: 'post'}
+)
+
+const wakeHoverTooltipStyle = computed(() => {
+  const hover = wakeHover.value
+
+  if (!hover) {
+    return {}
+  }
+
+  const bodyWidth = Number(hover.bodyWidth) || 0
+  const bodyHeight = Number(hover.bodyHeight) || 0
+  const tooltipWidth = wakeTooltipSize.width || 170
+  const tooltipHeight = wakeTooltipSize.height || 72
+  const maxLeft = Math.max(
+    WAKE_TOOLTIP_MARGIN,
+    bodyWidth - tooltipWidth - WAKE_TOOLTIP_MARGIN
+  )
+  const maxTop = Math.max(
+    WAKE_TOOLTIP_MARGIN,
+    bodyHeight - tooltipHeight - WAKE_TOOLTIP_MARGIN
+  )
+  const rightLeft = hover.pointerX + WAKE_TOOLTIP_GAP
+  const leftLeft = hover.pointerX - WAKE_TOOLTIP_GAP - tooltipWidth
+  let left
+
+  if (rightLeft + tooltipWidth <= bodyWidth - WAKE_TOOLTIP_MARGIN) {
+    left = rightLeft
+  } else if (leftLeft >= WAKE_TOOLTIP_MARGIN) {
+    left = leftLeft
+  } else {
+    // Weder rechts noch links genug Platz: mittig über/unter dem Zeiger.
+    left = hover.pointerX - (tooltipWidth / 2)
+  }
+
+  left = Math.max(WAKE_TOOLTIP_MARGIN, Math.min(left, maxLeft))
+
+  let top = hover.pointerY + WAKE_TOOLTIP_GAP
+
+  if (bodyHeight && top + tooltipHeight > bodyHeight - WAKE_TOOLTIP_MARGIN) {
+    top = hover.pointerY - WAKE_TOOLTIP_GAP - tooltipHeight
+  }
+
+  top = Math.max(WAKE_TOOLTIP_MARGIN, Math.min(top, maxTop))
+
+  return {
+    left: `${Math.round(left)}px`,
+    top: `${Math.round(top)}px`
+  }
 })
 
 // Schlafrhythmus-Chart: Wach = obere Linie, Schlaf = untere Linie.
@@ -1991,40 +2187,9 @@ const TIMELINE_HEIGHT = 112
 const TIMELINE_TOP_Y = 24
 const TIMELINE_BOTTOM_Y = 88
 
-// Chart lädt immer 30 Tage; die Auswahl (3/7/14/30) bestimmt nur die
-// sichtbare Breite. Bei kleiner Auswahl wird nach links gescrollt.
-const TIMELINE_CHART_DAYS = 30
-
-const timelineWidth = computed(() => (
-  (TIMELINE_WIDTH / rangeDays.value) * TIMELINE_CHART_DAYS
-))
-
-// Fester Datenstart des Charts: Mitternacht vor 29 Tagen.
-const chartStart = computed(() => {
-  const start = new Date()
-  start.setHours(0, 0, 0, 0)
-  start.setDate(start.getDate() - (TIMELINE_CHART_DAYS - 1))
-
-  return start.getTime()
-})
-
-// Scroll-Container: startet immer am rechten Rand („jetzt").
-const timelinePlotRef = ref(null)
-
-async function scrollTimelineToEnd() {
-  await nextTick()
-
-  const element = timelinePlotRef.value
-
-  if (element) {
-    element.scrollLeft = element.scrollWidth
-  }
-}
-
-watch(
-  () => [rangeDays.value, timelineWidth.value],
-  () => scrollTimelineToEnd()
-)
+// Volle Breite der sichtbaren Auswahl: Chart zeigt immer genau die xT
+// aus dem Header (3/7/14/30), ohne versteckte 30-Tage-Historie.
+const chartStart = computed(() => rangeStart.value)
 
 // Übergänge Wach↔Schlaf sollen ca. 60 min abbilden (30 min je Flanke).
 // Mindestbreite in Chart-Einheiten, damit die Flanke bei 30 Tagen nicht
@@ -2065,12 +2230,12 @@ const timelinePath = computed(() => {
     ? TIMELINE_BOTTOM_Y
     : TIMELINE_TOP_Y
 
-  const xOf = at => ((at - start) / span) * timelineWidth.value
+  const xOf = at => ((at - start) / span) * TIMELINE_WIDTH
 
   // 30 min je Flanke in Chart-Einheiten (gesamt ~60 min), mit Mindestbreite
   const transitionRadius = Math.max(
     TIMELINE_TRANSITION_MIN_RADIUS,
-    ((TIMELINE_TRANSITION_MS / 2) / span) * timelineWidth.value
+    ((TIMELINE_TRANSITION_MS / 2) / span) * TIMELINE_WIDTH
   )
 
   // Nur tatsächlich vorhandene Ereignisse zeichnen: vor dem ersten
@@ -2084,7 +2249,7 @@ const timelinePath = computed(() => {
   }
 
   let state = events[0].kind
-  let currentX = Math.max(0, Math.min(timelineWidth.value, xOf(events[0].at)))
+  let currentX = Math.max(0, Math.min(TIMELINE_WIDTH, xOf(events[0].at)))
 
   const parts = [`M ${round(currentX)} ${yOf(state)}`]
 
@@ -2094,7 +2259,7 @@ const timelinePath = computed(() => {
     }
 
     const x = Math.min(
-      timelineWidth.value,
+      TIMELINE_WIDTH,
       Math.max(currentX, xOf(entry.at))
     )
 
@@ -2102,7 +2267,7 @@ const timelinePath = computed(() => {
     const radius = Math.max(0, Math.min(
       transitionRadius,
       (x - currentX) / 2,
-      (timelineWidth.value - x) / 2
+      (TIMELINE_WIDTH - x) / 2
     ))
 
     if (x - radius > currentX) {
@@ -2122,7 +2287,7 @@ const timelinePath = computed(() => {
     currentX = x + radius
   }
 
-  parts.push(`L ${timelineWidth.value} ${yOf(state)}`)
+  parts.push(`L ${TIMELINE_WIDTH} ${yOf(state)}`)
 
   return parts.join(' ')
 })
@@ -2133,8 +2298,8 @@ const timelineGaps = computed(() => {
   const end = Math.max(now.value, start + 60000)
   const span = end - start
   const xOf = at => Math.min(
-    timelineWidth.value,
-    Math.max(0, ((at - start) / span) * timelineWidth.value)
+    TIMELINE_WIDTH,
+    Math.max(0, ((at - start) / span) * TIMELINE_WIDTH)
   )
 
   const events = sleepStore.entries.filter(
@@ -2167,7 +2332,7 @@ const timelineGaps = computed(() => {
 
     gaps.push({
       x1,
-      width: Math.max(0, timelineWidth.value - x1)
+      width: Math.max(0, TIMELINE_WIDTH - x1)
     })
   }
 
@@ -2185,9 +2350,9 @@ const timelineDayTicks = computed(() => {
   cursor.setHours(24, 0, 0, 0)
 
   while (cursor.getTime() <= end) {
-    const x = ((cursor.getTime() - start) / span) * timelineWidth.value
+    const x = ((cursor.getTime() - start) / span) * TIMELINE_WIDTH
 
-    if (x > 0 && x < timelineWidth.value) {
+    if (x > 0 && x < TIMELINE_WIDTH) {
       ticks.push(round(x))
     }
 
@@ -2248,9 +2413,9 @@ const timelineGoalLines = computed(() => {
       const at = new Date(cursor)
       at.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
 
-      const x = ((at.getTime() - start) / span) * timelineWidth.value
+      const x = ((at.getTime() - start) / span) * TIMELINE_WIDTH
 
-      if (x > 0 && x < timelineWidth.value) {
+      if (x > 0 && x < TIMELINE_WIDTH) {
         lines.push({x: round(x), kind})
       }
     }
@@ -2292,7 +2457,7 @@ const timelineDayLabels = computed(() => {
   // Labels an die sichtbare Auswahl anpassen: 3/7 Tage → jeder Tag,
   // 14 → jeder 2., 30 → jeder 5.
   const step = Math.max(1, Math.ceil(rangeDays.value / 7))
-  const filterEdges = rangeDays.value === TIMELINE_CHART_DAYS
+  const filterEdges = rangeDays.value === 30
 
   return days
   .filter((day, index) => index % step === 0)
@@ -2308,8 +2473,8 @@ const timelineDashedZones = computed(() => {
   const end = Math.max(now.value, start + 60000)
   const span = end - start
   const xOf = at => Math.min(
-    timelineWidth.value,
-    Math.max(0, ((at - start) / span) * timelineWidth.value)
+    TIMELINE_WIDTH,
+    Math.max(0, ((at - start) / span) * TIMELINE_WIDTH)
   )
 
   const events = sleepStore.entries.filter(
@@ -2405,15 +2570,6 @@ onMounted(async () => {
   clockTimer = setInterval(() => {
     now.value = Date.now()
   }, 30000)
-
-  scrollTimelineToEnd()
-})
-
-// Sobald der Chart zum ersten Mal Daten hat (nach dem Laden), rechts starten.
-watch(timelinePath, (value) => {
-  if (value) {
-    scrollTimelineToEnd()
-  }
 })
 
 onUnmounted(() => {
@@ -2577,16 +2733,11 @@ function handleTimelinePointer(event) {
   }
 
   const offsetX = event.clientX - rect.left
-  const scrollLeft = timelinePlotRef.value?.scrollLeft ?? 0
   const ratio = Math.min(1, Math.max(0, offsetX / rect.width))
-  const contentRatio = Math.min(
-    1,
-    Math.max(0, (offsetX + scrollLeft) / timelineWidth.value)
-  )
 
   const start = chartStart.value
   const end = Math.max(now.value, start + 60000)
-  const at = start + contentRatio * (end - start)
+  const at = start + ratio * (end - start)
 
   let current = null
   let next = null
@@ -3059,12 +3210,19 @@ function dayBarStyle(row) {
 
 .sleep-actions {
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 4px;
   margin-left: auto;
 }
 
-// Unter 600 px: Aufwachen oben, Schlafen darunter; der "+"-Button bleibt
-// links daneben.
+.sleep-main-actions {
+  align-items: center;
+  gap: 4px;
+}
+
+// Unter 600 px: Aufwachen oben, Schlafen darunter; der "+"-Button sitzt
+// links daneben auf gleicher oberer Kante wie der erste Haupt-Button.
 .sleep-actions--narrow {
   width: 100%;
   align-items: flex-start;
@@ -3089,13 +3247,21 @@ function dayBarStyle(row) {
 
 .sleep-quick-card {
   min-height: 44px;
-  padding: 4px 6px;
+  padding: 0 0 0 6px;
 }
 
-.sleep-quick-card__shift .q-btn {
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0;
+.sleep-quick-card__side {
+  align-items: center;
+  padding: 0 0 0 4px !important;
+}
+
+.sleep-quick-card__shift {
+  align-items: center;
+  gap: 4px;
+}
+
+.sleep-quick-card__shift-btn {
+  flex: none;
 }
 
 // Der gesamte linke Bereich (Zeit + Datum + Label) ist der Buchen-Button.
@@ -3142,28 +3308,25 @@ function dayBarStyle(row) {
   opacity: 0.7;
 }
 
-// Eintrag nachtragen: soft hervorgehoben (Tint + feiner Primär-Rand),
-// bewusst kein `toolbar-btn`, damit der Rahmen sichtbar bleibt.
+// Eintrag nachtragen: Quadrat in Button-Höhe, soft hervorgehoben (Tint).
 .sleep-add-btn {
-  background: color-mix(in srgb, var(--q-primary) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--q-primary) 32%, transparent);
-  color: var(--q-primary) !important;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  --sleep-add-bg: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  flex: none;
+  transition: background-color 0.15s ease;
 }
 
 .sleep-add-btn:hover,
 .sleep-add-btn:focus-visible {
-  background: color-mix(in srgb, var(--q-primary) 26%, transparent);
-  border-color: color-mix(in srgb, var(--q-primary) 48%, transparent);
+  --sleep-add-bg: color-mix(in srgb, var(--q-primary) 26%, transparent);
 }
 
 body.body--light .sleep-add-btn {
-  background: color-mix(in srgb, var(--q-primary) 10%, transparent);
+  --sleep-add-bg: color-mix(in srgb, var(--q-primary) 10%, transparent);
 }
 
 body.body--light .sleep-add-btn:hover,
 body.body--light .sleep-add-btn:focus-visible {
-  background: color-mix(in srgb, var(--q-primary) 18%, transparent);
+  --sleep-add-bg: color-mix(in srgb, var(--q-primary) 18%, transparent);
 }
 
 .sleep-range {
@@ -3176,12 +3339,12 @@ body.body--light .sleep-add-btn:focus-visible {
   background: rgba(255, 255, 255, 0.06);
 }
 
-/* Ziel-Button: Größe kommt dynamisch aus `goalButtonStyle` (Select-Höhe). */
+/* Einstellungen-Button: Größe kommt dynamisch aus `goalButtonStyle` (Select-Höhe). */
 .sleep-goal-btn {
   flex: none;
 }
 
-/* Ziel-Panel im Header: zwei kompakte Zeilen mit Zeit + Reset. */
+/* Einstellungen-Panel im Header: Ziel-Zeilen, Rundung, Präsenz-Toggle. */
 .sleep-goal-menu {
   min-width: 300px;
 }
@@ -3194,6 +3357,12 @@ body.body--light .sleep-add-btn:focus-visible {
   padding: 4px 12px;
 }
 
+.sleep-goal-row__icon {
+  min-width: 0;
+  padding-right: 6px;
+  opacity: 0.7;
+}
+
 .sleep-goal-menu .q-separator {
   margin: 4px 0;
 }
@@ -3201,6 +3370,21 @@ body.body--light .sleep-add-btn:focus-visible {
 .sleep-presence-row {
   padding-top: 8px;
   padding-bottom: 8px;
+}
+
+.sleep-round-row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.sleep-round-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.sleep-round-tabs {
+  width: 100%;
+  margin-top: 4px;
 }
 
 .sleep-presence-toggle {
@@ -3355,11 +3539,9 @@ body.body--light .sleep-implausible {
   min-width: 0;
 }
 
-/* Nur der Chart-Bereich scrollt; Tooltip/Cursor bleiben außerhalb. */
+/* Kein verstecktes Scrollen: Chart zeigt genau die gewählte Range. */
 .sleep-timeline__scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
+  overflow: hidden;
 }
 
 .sleep-timeline__track {
@@ -4073,6 +4255,12 @@ body.body--light .sleep-history__warning {
   grid-template-columns: var(--sleep-wake-label-w) minmax(0, 1fr);
   column-gap: 6px;
   align-items: center;
+  border-radius: 5px;
+  transition: background-color 0.12s ease;
+}
+
+.sleep-wake-chart__row--active {
+  background: color-mix(in srgb, var(--q-primary) 7%, transparent);
 }
 
 .sleep-wake-chart__day {
@@ -4080,6 +4268,12 @@ body.body--light .sleep-history__warning {
   line-height: 1;
   white-space: nowrap;
   opacity: 0.55;
+  transition: color 0.12s ease, opacity 0.12s ease;
+}
+
+.sleep-wake-chart__row--active .sleep-wake-chart__day {
+  color: var(--q-primary);
+  opacity: 1;
 }
 
 .sleep-wake-chart__track {
@@ -4150,19 +4344,85 @@ body.body--light .sleep-history__warning {
   transform: translateX(-100%);
 }
 
-/* Overlay liegt nur über der Track-Spalte (Label-Spalte links bleibt frei). */
-.sleep-wake-chart__overlay {
+/* Einzelner Cursor-Tooltip direkt am Mauszeiger (8 px Abstand, 4 px Rand). */
+.sleep-wake-tooltip {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: calc(var(--sleep-wake-label-w) + 6px);
+  z-index: 5;
+
+  max-width: 220px;
+  padding: 7px 9px;
+
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+
+  background: #1f1f1f;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+
+  font-size: 0.68rem;
+  line-height: 1.3;
+  white-space: nowrap;
   pointer-events: none;
 }
 
-.sleep-wake-chart__tooltip {
-  top: 26px;
-  bottom: auto;
+body.body--light .sleep-wake-tooltip {
+  border-color: rgba(0, 0, 0, 0.08);
+
+  background: #fff;
+  color: #222;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+.sleep-wake-tooltip__head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.sleep-wake-tooltip__dot {
+  flex: none;
+
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.sleep-wake-tooltip__dot--active {
+  background: var(--q-primary);
+  opacity: 0.75;
+}
+
+.sleep-wake-tooltip__dot--interaction {
+  background: var(--q-primary);
+  opacity: 1;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--q-primary) 65%, transparent);
+}
+
+.sleep-wake-tooltip__line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.sleep-wake-tooltip__time {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.sleep-wake-tooltip__state {
+  opacity: 0.65;
+}
+
+.sleep-wake-tooltip__meta {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  opacity: 0.7;
 }
 
 @media (max-width: 600px) {

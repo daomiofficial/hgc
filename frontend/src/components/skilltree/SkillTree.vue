@@ -51,6 +51,7 @@
     @pointerup="handleVueFlowPointerUp"
     @pointercancel="handleVueFlowPointerCancel"
     @pointermove.passive="handleEdgeHover"
+    @pointerleave="handleTreePointerLeave"
     @pointerdown.capture="handleSelectionPointerDown"
     @contextmenu.capture="handleSelectionExitContextMenu"
     @wheel.passive="startZoomInteraction"
@@ -1816,6 +1817,24 @@
                 </q-item-section>
               </q-item>
 
+              <q-item
+                v-if="hasSkillClipboard"
+                clickable
+                :disable="skillClipboardTeleportCount === 0"
+                @click="runAddMenuAction(pasteTeleportSkills)"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-door-open"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>{{ pasteTeleportMenuLabel }}</q-item-label>
+                </q-item-section>
+              </q-item>
+
               <q-separator/>
 
               <q-item
@@ -2709,6 +2728,9 @@
         }"
       >
         <q-menu
+          anchor="bottom middle"
+          self="top middle"
+          :offset="[0, 0]"
           @show="onEdgeMenuShow"
           @hide="onEdgeMenuHide"
         >
@@ -2797,7 +2819,7 @@
       @node-mouse-enter="handleNodeMouseEnter"
       @node-mouse-leave="handleNodeMouseLeave"
       @node-drag="handleSubtreeCardDrag"
-      @node-drag-stop="[handleSubtreeCardDragStop, handleLayoutNodeDragStop]"
+      @node-drag-stop="handleNodeDragStop"
       @selection-drag-stop="handleSelectedNodesDragStop"
       @pane-click="onPaneClick"
       @nodes-change="handleNodesChange"
@@ -6651,6 +6673,7 @@ const layoutSubtreeOrigins = ref({})
 // Nutzerdokument (kein Backup, kein Sync).
 const hasSkillClipboard = ref(false)
 const skillClipboardCount = ref(0)
+const skillClipboardTeleportCount = ref(0)
 
 // Eintrag im „+“-Menü: Anzahl statt eines einzelnen Skill-Titels.
 const pasteMenuLabel = computed(() => {
@@ -6659,6 +6682,14 @@ const pasteMenuLabel = computed(() => {
   }
 
   return 'Einfügen'
+})
+
+const pasteTeleportMenuLabel = computed(() => {
+  if (skillClipboardTeleportCount.value > 1) {
+    return `${skillClipboardTeleportCount.value} Teleports einfügen`
+  }
+
+  return 'Teleport einfügen'
 })
 
 // Ansicht vs. Bearbeiten: In der Ansicht ist der Graph nur lesbar
@@ -7542,8 +7573,12 @@ let zoomInteractionTimer = null
 // nach dem Loslassen übernommen (siehe adoptExternalTreeState).
 let pendingExternalTreeReload = false
 
+const isVueFlowNodeDragging = ref(false)
+
 const isVueFlowInteracting = computed(
-  () => isVueFlowPanning.value || isVueFlowZooming.value
+  () => isVueFlowPanning.value ||
+    isVueFlowZooming.value ||
+    isVueFlowNodeDragging.value
 )
 
 // VIRTUELLES SCROLLEN (Header-Auto-Hide)
@@ -10147,6 +10182,30 @@ const zoomSelectedNodeIds = computed(() => {
   return focusedId ? new Set([focusedId]) : new Set()
 })
 
+// 2×-Ansicht per Doppelklick für alle Node-Typen (SkillNode schaltet lokal
+// über `.skill-node--expanded`; alle übrigen über die Wrapper-Klasse).
+const expandedZoomNodeIds = ref(new Set())
+
+function toggleNodeZoom(nodeId) {
+  if (!nodeId) {
+    return
+  }
+
+  const next = new Set(expandedZoomNodeIds.value)
+
+  if (next.has(nodeId)) {
+    next.delete(nodeId)
+  } else {
+    next.add(nodeId)
+  }
+
+  expandedZoomNodeIds.value = next
+}
+
+watch(loadedTreeId, () => {
+  expandedZoomNodeIds.value = new Set()
+})
+
 const flowNodes = computed(() => {
   const heatMap = skillHighlightHeat.value
   const heatStyle = skillTreeSettingsStore.skillHighlightStyle
@@ -10287,12 +10346,31 @@ const flowNodes = computed(() => {
     }
   })
 
-  return [
+  const allNodes = [
     ...subtreeFrameNodes.value,
     ...skillNodes,
     ...embeddedSubtreeNodes.value,
     ...subtreeCardNodes.value
   ]
+
+  if (expandedZoomNodeIds.value.size === 0) {
+    return allNodes
+  }
+
+  return allNodes.map(node => {
+    if (!expandedZoomNodeIds.value.has(node.id)) {
+      return node
+    }
+
+    const currentClass = typeof node.class === 'string'
+      ? node.class
+      : (Array.isArray(node.class) ? node.class.join(' ') : '')
+
+    return {
+      ...node,
+      class: [currentClass, 'node-zoom2x--expanded'].filter(Boolean).join(' ')
+    }
+  })
 })
 
 
@@ -10473,7 +10551,14 @@ const flowEdges = computed(() => {
 
   // Karten/Frames können gelöscht/umgeschaltet werden; Kanten zu nicht
   // (mehr) existierenden Nodes würden sonst als Geisterkanten hängen.
-  const validNodeIds = new Set(flowNodes.value.map(node => node.id))
+  // Bewusst nicht ueber `flowNodes` (Positionen): So loest ein Node-Drag
+  // keine Neuberechnung aller Kanten aus.
+  const validNodeIds = new Set([
+    ...nodes.value.map(node => node.id),
+    ...embeddedSubtreeNodes.value.map(node => node.id),
+    ...subtreeFrameNodes.value.map(node => node.id),
+    ...subtreeCardNodes.value.map(node => node.id)
+  ])
 
   const allEdges = [...edges.value, ...embeddedSubtreeEdges.value].filter(
     edge => validNodeIds.has(edge.source) && validNodeIds.has(edge.target)
@@ -11057,14 +11142,52 @@ watch(
 )
 
 // Toolbar-Auswahlmodus ist einmalig: Sobald die ausgewählten Skills
-// tatsächlich verschoben werden, fällt der Modus automatisch aus.
-// Bis dahin dürfen beliebig viele Auswahlversuche stattfinden.
+// tatsächlich verschoben werden, fällt er automatisch aus. Erst beim
+// Drag-Stop umschalten, damit mitten im Drag keine Vue-Flow-Props wechseln.
+let selectionModeDisablePending = false
+
 function handleNodeDragStart() {
-  if (!isSelectionMode.value) {
+  isVueFlowNodeDragging.value = true
+
+  if (isSelectionMode.value) {
+    selectionModeDisablePending = true
+  }
+}
+
+function handleNodeDragStop(payload) {
+  isVueFlowNodeDragging.value = false
+  handleSubtreeCardDragStop(payload)
+  handleLayoutNodeDragStop()
+
+  if (selectionModeDisablePending) {
+    selectionModeDisablePending = false
+
+    if (isSelectionMode.value) {
+      isSelectionMode.value = false
+    }
+  }
+
+  flushScheduledSkillTreeSave()
+}
+
+// Falls Drag-Stop ausbleibt (Pointer-Cancel, Fensterfokus weg), darf der
+// Drag-Zustand nicht haengen bleiben (wuerde Animationen dauerhaft pausieren
+// und externe Sync-Reloads zurueckhalten).
+function abortVueFlowNodeDrag() {
+  if (!isVueFlowNodeDragging.value) {
     return
   }
 
-  isSelectionMode.value = false
+  handleNodeDragStop({})
+}
+
+function handleWindowBlur() {
+  handleTreePointerLeave()
+  abortVueFlowNodeDrag()
+}
+
+function handleBeforeUnload() {
+  flushScheduledSkillTreeSave()
 }
 
 // Auswahlmodus aus → Space-Pan zurücksetzen (sonst bliebe der Zustand
@@ -11085,6 +11208,7 @@ watch(showTreeMenu, open => {
 })
 
 onUnmounted(() => {
+  flushScheduledSkillTreeSave()
   cancelSelectionExitHold()
   clearTimeout(layoutLayerSaveTimer)
   clearTimeout(layoutLayerCommitTimer)
@@ -11112,7 +11236,9 @@ onUnmounted(() => {
   clearTimeout(treeHistoryTimer)
   window.removeEventListener('pointermove', syncMultiSelectModifier)
   window.removeEventListener('blur', resetMultiSelectModifier)
+  window.removeEventListener('blur', handleWindowBlur)
   window.removeEventListener('blur', resetSelectionPanning)
+  window.removeEventListener('beforeunload', handleBeforeUnload)
   window.removeEventListener('resize', updateViewportWidth)
   window.removeEventListener('resize', handleSettingsMenuResize)
   window.removeEventListener('keydown', handleLearningTourKeydown)
@@ -11433,6 +11559,7 @@ function handleVueFlowPointerCancel() {
   isVueFlowPanning.value = false
   virtualScrollTracking = false
   resetVirtualScroll()
+  abortVueFlowNodeDrag()
 }
 
 // Gemessene Node-Größen übernehmen, sobald Vue Flow die Nodes initialisiert
@@ -11472,7 +11599,9 @@ onMounted(async () => {
   window.addEventListener('keydown', handleHistoryKeydown)
   window.addEventListener('pointermove', syncMultiSelectModifier)
   window.addEventListener('blur', resetMultiSelectModifier)
+  window.addEventListener('blur', handleWindowBlur)
   window.addEventListener('blur', resetSelectionPanning)
+  window.addEventListener('beforeunload', handleBeforeUnload)
   window.addEventListener('resize', updateViewportWidth)
   window.addEventListener('resize', handleSettingsMenuResize)
   window.addEventListener('keydown', handleLearningTourKeydown)
@@ -11517,11 +11646,13 @@ onMounted(async () => {
 
 // region WATCHERS
 
-// Persist skill tree state automatically.
+// Persist skill tree state automatically. Gebuendelt, damit ein Node-Drag
+// nicht pro Pointermove klont, hasht und den Store schreibt; beim Drag-Stop
+// und Unmount wird sofort geflusht.
 watch(
   [nodes, edges, edgeOverrides, collapsedNodeIds, collapsedSnapshots, selfCollapsedNodeIds],
   () => {
-    saveSkillTree()
+    scheduleSkillTreeSave()
   },
   {
     deep: true
@@ -12123,7 +12254,40 @@ function layoutLayersPayload() {
   }
 }
 
+const SAVE_SKILL_TREE_DEBOUNCE_MS = 180
+let saveSkillTreeTimer = null
+
+function cancelScheduledSkillTreeSave() {
+  if (saveSkillTreeTimer !== null) {
+    clearTimeout(saveSkillTreeTimer)
+    saveSkillTreeTimer = null
+  }
+}
+
+function scheduleSkillTreeSave() {
+  if (isHydrating.value) {
+    return
+  }
+
+  cancelScheduledSkillTreeSave()
+
+  saveSkillTreeTimer = setTimeout(() => {
+    saveSkillTreeTimer = null
+    saveSkillTree()
+  }, SAVE_SKILL_TREE_DEBOUNCE_MS)
+}
+
+function flushScheduledSkillTreeSave() {
+  cancelScheduledSkillTreeSave()
+
+  if (!isHydrating.value) {
+    saveSkillTree()
+  }
+}
+
 function saveSkillTree() {
+  cancelScheduledSkillTreeSave()
+
   if (isHydrating.value) {
     return
   }
@@ -15263,9 +15427,14 @@ function replaceNodeType(payload) {
  */
 function refreshSkillClipboard() {
   const payload = skillClipboardService.read()
-  const count = payload?.nodes.length ?? 0
+  const nodes = payload?.nodes ?? []
+  const count = nodes.length
+  const teleportCount = nodes.filter(
+    node => node?.type === 'skill' && Boolean(node?.data)
+  ).length
 
   skillClipboardCount.value = count
+  skillClipboardTeleportCount.value = teleportCount
   hasSkillClipboard.value = count > 0
 }
 
@@ -15442,6 +15611,107 @@ function pasteSkill() {
     message: clones.length === 1
       ? `„${clones[0]?.data?.title || 'Node'}“ eingefügt.`
       : `${clones.length} Nodes eingefügt.`
+  })
+}
+
+/**
+ * Fügt die kopierten Skill-Nodes als Teleport-Referenzen ein (gleicher
+ * Copy-State, keine Kopie der Skill-Daten). Die Referenz zeigt auf den
+ * Quell-Tree aus der Zwischenablage und funktioniert deshalb auch nach
+ * Tree-Wechsel/Reload; mehrere Skills behalten ihre relative Anordnung.
+ */
+function pasteTeleportSkills() {
+  if (!isEditMode.value) {
+    return
+  }
+
+  const payload = skillClipboardService.read()
+
+  if (!payload?.nodes.length) {
+    refreshSkillClipboard()
+
+    Notify.create({
+      type: 'warning',
+      message: 'Kein kopierter Inhalt vorhanden.'
+    })
+
+    return
+  }
+
+  const sourceTreeId = payload.sourceTreeId || loadedTreeId.value
+  const sourceTree = sourceTreeId
+    ? allSkillTrees.value[sourceTreeId]
+    : null
+
+  if (!sourceTreeId || !sourceTree) {
+    Notify.create({
+      type: 'warning',
+      message: 'Quell-Tree der kopierten Skills ist nicht verfügbar.'
+    })
+
+    return
+  }
+
+  const sources = payload.nodes.filter(
+    node => node?.type === 'skill' && Boolean(node?.data)
+  )
+
+  if (!sources.length) {
+    Notify.create({
+      type: 'warning',
+      message: 'Keine kopierten Skills für Teleport vorhanden.'
+    })
+
+    return
+  }
+
+  const target = getViewportCenterPosition()
+  const xs = sources.map(node => Number(node.position?.x) || 0)
+  const ys = sources.map(node => Number(node.position?.y) || 0)
+  const offset = {
+    x: target.x - (Math.min(...xs) + Math.max(...xs)) / 2,
+    y: target.y - (Math.min(...ys) + Math.max(...ys)) / 2
+  }
+  const sourceTitle = sourceTree.title || sourceTreeId
+  const masteryMax = skillTreeStore.getMasteryMax(sourceTreeId)
+
+  const teleports = sources.map(source => {
+    const id = crypto.randomUUID()
+    const sourceData = source.data ?? {}
+
+    return {
+      id,
+      type: 'teleport',
+      position: {
+        x: (Number(source.position?.x) || 0) + offset.x,
+        y: (Number(source.position?.y) || 0) + offset.y
+      },
+      data: {
+        id,
+        treeId: sourceTreeId,
+        nodeId: String(sourceData.id ?? source.id),
+        title: String(sourceData.title || 'Skill'),
+        icon: sourceData.icon || '?',
+        rarity: sourceData.rarity || 'common',
+        state: sourceData.state || 'available',
+        mastery: Number(sourceData.mastery) || 0,
+        masteryMax,
+        sourceTitle
+      }
+    }
+  })
+
+  nodes.value = [...nodes.value, ...teleports]
+
+  // Alte Auswahl lösen; Teleport-Nodes haben kein Detail-Panel.
+  removeSelectedNodes([...(getSelectedNodes.value ?? [])])
+  selectedNode.value = null
+
+  Notify.create({
+    type: 'positive',
+    message: teleports.length === 1
+      ? `Teleport für „${sources[0]?.data?.title || 'Skill'}“ eingefügt.`
+      : `${teleports.length} Teleports eingefügt.`
   })
 }
 
@@ -15901,21 +16171,26 @@ function handleNodesChange(changes) {
     }
 
     // Vue Flow liefert die obere linke Ecke – wir speichern den Mittelpunkt.
+    // In-place mutieren (Array-Identität bleibt), damit flowEdges nicht bei
+    // jedem Drag-Frame alle Kanten neu aufbaut.
     const size = nodeDimensions.value[change.id] || DEFAULT_NODE_SIZE
+    const targetNode = nodes.value.find(node => node.id === change.id)
 
-    nodes.value = nodes.value.map(node => {
-      if (node.id !== change.id) {
-        return node
-      }
+    if (!targetNode) {
+      return
+    }
 
-      return {
-        ...node,
-        position: {
-          x: change.position.x + size.width / 2,
-          y: change.position.y + size.height / 2
-        }
-      }
-    })
+    const nextPosition = {
+      x: change.position.x + size.width / 2,
+      y: change.position.y + size.height / 2
+    }
+
+    if (targetNode.position) {
+      targetNode.position.x = nextPosition.x
+      targetNode.position.y = nextPosition.y
+    } else {
+      targetNode.position = nextPosition
+    }
   })
 }
 
@@ -18665,46 +18940,25 @@ function collectNodeDescendantIds(rootId) {
 }
 
 /**
- * Doppelklick auf einen Node: alles darunter aufklappen und Node samt
- * Nachfahren mitselektieren (auch mehrere Ebenen und willentliche Fold-Tags).
- * Karten/Frames/Links bleiben außen vor – die öffnen selbst etwas.
+ * Doppelklick auf einen Node: 2×-Ansicht toggeln. SkillNodes schalten ihre
+ * lokale Vergrößerung selbst; alle anderen Node-Typen (Header, Klasse, Text,
+ * Inhalt, External Link, Teleport, Subtree-Karten/-Frames) laufen über die
+ * Wrapper-Klasse `node-zoom2x--expanded`. Controls/Eingaben bleiben außen vor.
  */
-function handleNodeDoubleClick({node}) {
-  if (
-    !node ||
-    node.type === 'subtreeCard' ||
-    node.type === 'subtreeFrame' ||
-    node.type === 'externalLink'
-  ) {
+function isNodeDoubleClickControl(target) {
+  return Boolean(target?.closest?.(
+    'button, .q-btn, input, textarea, select, [contenteditable="true"], ' +
+    '.q-menu, .q-dialog, .skill-node__menu, .node-resize-handle, ' +
+    '.vue-flow__handle, .nodrag'
+  ))
+}
+
+function handleNodeDoubleClick({node, event}) {
+  if (!node || node.type === 'skill' || isNodeDoubleClickControl(event?.target)) {
     return
   }
 
-  // 1) Ausgeblendete Unterknoten sichtbar machen, inkl. verschachtelter
-  //    Zweig- und Selbst-Einklappungen.
-  expandAllBelow(node.id)
-
-  // 2) Node + alle Nachfahren als Gruppe selektieren.
-  const descendantIds = collectNodeDescendantIds(node.id)
-  const selection = [
-    node,
-    ...nodes.value.filter(item => descendantIds.has(item.id))
-  ]
-
-  const previousMultiState = multiSelectionActive.value
-
-  clearNodeSelection()
-  multiSelectionActive.value = false
-  addSelectedNodes(selection)
-  multiSelectionActive.value = previousMultiState
-
-  selectedNode.value = node
-
-  if (isEditMode.value) {
-    detailEditMode.value = true
-  }
-
-  mobileSheetHeight.value = 55
-  activeSkillVideoId.value = null
+  toggleNodeZoom(node.id)
 }
 
 // ─────────────────────────────────────────
@@ -20452,9 +20706,10 @@ let edgeBubbleHideTimer = null
 let isEdgeMenuOpen = false
 
 // Beim Zoomen die sichtbare Bubble mit derselben Regel nachziehen, damit
-// sie nicht nur beim ersten Hover korrekt groß ist.
+// sie nicht nur beim ersten Hover korrekt groß ist. Bei offenem Menü bleibt
+// die Bubble samt Anker eingefroren.
 watch(viewportZoom, zoom => {
-  if (!hoveredEdge.value) {
+  if (!hoveredEdge.value || isEdgeMenuOpen) {
     return
   }
 
@@ -20518,7 +20773,7 @@ const hoveredEdgeTypeOptions = computed(() =>
 )
 
 function showEdgeBubble (id, x, y) {
-  if (!isEditMode.value) {
+  if (!isEditMode.value || isEdgeMenuOpen) {
     return
   }
 
@@ -20560,6 +20815,14 @@ function scheduleEdgeBubbleHide () {
 
 function onEdgeMenuShow () {
   isEdgeMenuOpen = true
+  pendingEdgePoint = null
+  pendingEdgeOverBubble = false
+
+  if (edgeHoverFrame) {
+    cancelAnimationFrame(edgeHoverFrame)
+    edgeHoverFrame = 0
+  }
+
   cancelEdgeBubbleHide()
 }
 
@@ -20669,6 +20932,11 @@ const EDGE_BUBBLE_OCCLUDER_SELECTOR = [
 ].join(', ')
 
 function updateEdgeBubbleAt(x, y, overBubble = false) {
+  if (isEdgeMenuOpen) {
+    cancelEdgeBubbleHide()
+    return
+  }
+
   const elementsById = new Map()
 
   // Stack unter dem Zeiger (topmost zuerst) – deckt überlappende Linien ab.
@@ -20714,6 +20982,25 @@ function updateEdgeBubbleAt(x, y, overBubble = false) {
     return
   }
 
+  // Über der Bubble selbst nie auf eine darunterliegende (parallele) Kante
+  // umschalten; nur auf der aktuellen Linie mitsliden.
+  if (overBubble && hoveredEdge.value?.id) {
+    const currentId = hoveredEdge.value.id
+    const currentEdgeEl = elementsById.get(currentId)
+
+    if (currentEdgeEl) {
+      const point = nearestPointOnEdge(currentEdgeEl, x, y)
+
+      showEdgeBubble(currentId, point?.x ?? x, point?.y ?? y)
+      return
+    }
+
+    if (edges.value.some(edge => edge.id === currentId)) {
+      cancelEdgeBubbleHide()
+      return
+    }
+  }
+
   if (!elementsById.size) {
     // Über der Bubble (deren Mitte auf der Linie liegt) bleibt sie stehen.
     if (overBubble) {
@@ -20742,6 +21029,13 @@ function updateEdgeBubbleAt(x, y, overBubble = false) {
  * kosten.
  */
 function handleEdgeHover (event) {
+  if (isEdgeMenuOpen) {
+    pendingEdgePoint = null
+    pendingEdgeOverBubble = false
+    cancelEdgeBubbleHide()
+    return
+  }
+
   if (!isEditMode.value || isVueFlowInteracting.value) {
     scheduleEdgeBubbleHide()
     return
@@ -20761,6 +21055,12 @@ function handleEdgeHover (event) {
   edgeHoverFrame = requestAnimationFrame(() => {
     edgeHoverFrame = 0
 
+    if (isEdgeMenuOpen) {
+      pendingEdgePoint = null
+      pendingEdgeOverBubble = false
+      return
+    }
+
     const point = pendingEdgePoint
     const overBubble = pendingEdgeOverBubble
 
@@ -20771,6 +21071,23 @@ function handleEdgeHover (event) {
       updateEdgeBubbleAt(point.x, point.y, overBubble)
     }
   })
+}
+
+/**
+ * Verlässt der Zeiger die Seite/den Canvas oder geht das Fenster in den
+ * Hintergrund, darf die Hover-Bubble nicht mit dem letzten Frame stehen
+ * bleiben. Ein offenes Menü bleibt dabei bewusst eingefroren.
+ */
+function handleTreePointerLeave () {
+  pendingEdgePoint = null
+  pendingEdgeOverBubble = false
+
+  if (edgeHoverFrame) {
+    cancelAnimationFrame(edgeHoverFrame)
+    edgeHoverFrame = 0
+  }
+
+  scheduleEdgeBubbleHide()
 }
 
 /**
