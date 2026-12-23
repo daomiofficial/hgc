@@ -345,6 +345,57 @@
 
                         <q-separator />
 
+                        <q-item-label header>{{ $t('musicLibrary.toPlaylist') }}</q-item-label>
+
+                        <template v-if="localQueueTrack(track)">
+                          <q-item
+                            v-for="playlist in recentPlaylists"
+                            :key="playlist.id"
+                            clickable
+                            v-close-popup
+                            @click.stop="addQueueTrackToPlaylist(track, playlist)"
+                          >
+                            <q-item-section avatar>
+                              <q-icon name="mdi-playlist-music" />
+                            </q-item-section>
+                            <q-item-section>
+                              <q-item-label lines="1">{{ playlist.name }}</q-item-label>
+                            </q-item-section>
+                          </q-item>
+
+                          <q-item
+                            clickable
+                            v-close-popup
+                            @click.stop="addQueueTrackToNewPlaylist(track)"
+                          >
+                            <q-item-section avatar>
+                              <q-icon name="mdi-plus" />
+                            </q-item-section>
+                            <q-item-section>{{ $t('musicLibrary.newPlaylistDots') }}</q-item-section>
+                          </q-item>
+                        </template>
+
+                        <q-item v-else>
+                          <q-item-section class="text-caption text-grey-6">
+                            {{ $t('audioPlayer.playlistLocalOnly') }}
+                          </q-item-section>
+                        </q-item>
+
+                        <q-separator />
+
+                        <q-item
+                          clickable
+                          v-close-popup
+                          @click.stop="openQueueTrackInLibrary(track)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-folder-open-outline" />
+                          </q-item-section>
+                          <q-item-section>{{ $t('audioPlayer.openInLibrary') }}</q-item-section>
+                        </q-item>
+
+                        <q-separator />
+
                         <q-item
                           clickable
                           v-close-popup
@@ -398,6 +449,7 @@
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {AppFullscreen, Notify} from 'quasar'
 import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -412,6 +464,7 @@ import {useMusicStage} from '@/composables/useMusicStage'
 import {useMusicCover} from '@/composables/useMusicCover'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {useMusicPlaylistActions} from '@/composables/useMusicPlaylistActions'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
@@ -423,12 +476,14 @@ import {
 } from '@/data/musicCoverAspects'
 
 const {t} = useI18n()
+const router = useRouter()
 
 const {
   currentTrack,
   queue,
   queueIndex,
   queueLabel,
+  queueOrigin,
   isPlaying,
   playQueue,
   loadQueue,
@@ -733,6 +788,29 @@ const {
 
 const storeConfig = useStoreConfig()
 const musicStore = useStoreMusicLibrary()
+
+const {
+  recentPlaylists,
+  localTrack: localQueueTrack,
+  addTrackToPlaylist: addTrackToQueuePlaylist,
+  addTrackToNewPlaylist: addTrackToNewQueuePlaylist,
+  libraryLocationForTrack
+} = useMusicPlaylistActions()
+
+function addQueueTrackToPlaylist(track, playlist) {
+  addTrackToQueuePlaylist(track, playlist)
+}
+
+function addQueueTrackToNewPlaylist(track) {
+  addTrackToNewQueuePlaylist(track)
+}
+
+function openQueueTrackInLibrary(track) {
+  void router.push(libraryLocationForTrack(track, {
+    origin: queueOrigin.value,
+    label: queueLabel.value
+  }))
+}
 
 /*
  * Bevorzugte Bühne (Gerät): Die Music-Seite merkt sich Cover/Video und

@@ -44,6 +44,11 @@ import {
   DEFAULT_PRIMARY_DARK,
   defaultPrimaryLight
 } from '@/data/themeColors'
+import {
+  normalizeSleepCustomPhases,
+  normalizeSleepPhaseOverrides
+} from '@/services/sleep/sleepPresencePhases'
+import {normalizeDayDataLocation} from '@/services/sky/dayDataService'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -310,6 +315,22 @@ export const useStoreConfig = defineStore(
       // Sleep-Tracker: Anzeige-Zeitraum in Tagen (3/7/14/30), gerätespezifisch.
       sleepRangeDays: 3,
 
+      // Sleep-Modul: zuletzt aktiver Tab (Sleep/Wake), gerätespezifisch.
+      sleepActiveTab: 'sleep',
+
+      // Tagesdaten im Sleep-Modul: Expansion-Zustand + Standort (nur lokal,
+      // kein Sync/Server). dayDataLocation = {latitude, longitude} | null.
+      dayDataOpen: false,
+      dayDataLocation: null,
+
+      // Sleep-Statistiken: alte Kachel-Chips zusätzlich oberhalb der
+      // aufklappbaren Liste anzeigen (Referenz-UI, Default aus).
+      sleepShowStatChips: false,
+
+      // Sleep-Statistiken: Einklapp-Zustand je Tab (Default zu), Gerät.
+      sleepStatsSleepOpen: false,
+      sleepStatsWakeOpen: false,
+
       // Sleep-Schnellmenü: Vorschlagszeiten auf 30/15 Minuten runden
       // (0 = frei), gerätespezifisch, kein Sync.
       sleepQuickRoundMinutes: 30,
@@ -320,6 +341,12 @@ export const useStoreConfig = defineStore(
       // (services/sleep/sleepPresence.js).
       sleepPresenceEnabled: false,
       sleepPresenceDays: [],
+
+      // Präsenzrhythmus: lokale Schlafphasen-Vorschläge (nur Gerät, kein
+      // Sync). Overrides = verschobene Lücken-Vorschläge (`gap:<start>`),
+      // CustomPhases = per Doppel-Tap ins Leere erzeugte 1,5-h-Fenster.
+      sleepPresencePhaseOverrides: {},
+      sleepPresenceCustomPhases: [],
 
       // Datums-/Zeit-Picker (QDatePickerWrapper/QTimePickerWrapper):
       // zuletzt genutzte Ansicht, gerätespezifisch, kein Sync.
@@ -787,6 +814,17 @@ export const useStoreConfig = defineStore(
         ? sleepRange
         : 3
 
+      settings.sleepShowStatChips = settings.sleepShowStatChips === true
+      settings.sleepActiveTab = settings.sleepActiveTab === 'wake'
+        ? 'wake'
+        : 'sleep'
+      settings.dayDataOpen = settings.dayDataOpen === true
+      settings.dayDataLocation = normalizeDayDataLocation(
+        settings.dayDataLocation
+      )
+      settings.sleepStatsSleepOpen = settings.sleepStatsSleepOpen === true
+      settings.sleepStatsWakeOpen = settings.sleepStatsWakeOpen === true
+
       const quickRound = Number(settings.sleepQuickRoundMinutes)
 
       settings.sleepQuickRoundMinutes = [0, 15, 30].includes(quickRound)
@@ -799,6 +837,12 @@ export const useStoreConfig = defineStore(
       settings.sleepPresenceDays = Array.isArray(settings.sleepPresenceDays)
         ? settings.sleepPresenceDays
         : []
+      settings.sleepPresencePhaseOverrides = normalizeSleepPhaseOverrides(
+        settings.sleepPresencePhaseOverrides
+      )
+      settings.sleepPresenceCustomPhases = normalizeSleepCustomPhases(
+        settings.sleepPresenceCustomPhases
+      )
 
       if (!['week', 'three-weeks', 'month'].includes(settings.datePickerView)) {
         settings.datePickerView = 'week'
@@ -828,6 +872,8 @@ export const useStoreConfig = defineStore(
     function resetStore() {
       Object.assign(settings, defaults)
       settings.sleepPresenceDays = []
+      settings.sleepPresencePhaseOverrides = {}
+      settings.sleepPresenceCustomPhases = []
       fullscreen.value = false
       applyColors()
       saveStore()

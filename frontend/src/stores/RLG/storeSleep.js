@@ -71,7 +71,22 @@ function normalizeEntry(entry) {
     updatedBy: typeof entry.updatedBy === 'string' ? entry.updatedBy : ''
   }
 
-  // Optionale Selbsteinschätzung „ausgeschlafen“ (0–100, nur Aufwachen).
+  // Herkunft: per Präsenzrhythmus bestätigte Paare (bleiben in hgc-sleep,
+  // damit Sync/Statistik sie wie echte Einträge behandeln). Manuelle
+  // Einträge tragen keinen Marker.
+  if (entry.createdBy === 'presence') {
+    normalized.createdBy = 'presence'
+  }
+
+  if (
+    entry.createdBy === 'presence' &&
+    typeof entry.presenceProposalId === 'string' &&
+    entry.presenceProposalId.trim()
+  ) {
+    normalized.presenceProposalId = entry.presenceProposalId.trim().slice(0, 160)
+  }
+
+  // Optionale Selbsteinschätzung „ausgeschlafen" (0–100, nur Aufwachen).
   const quality = Number(entry.quality)
 
   if (entry.kind === 'wake' && Number.isFinite(quality)) {
@@ -115,6 +130,14 @@ function pairEntries(entries) {
       const duration = entry.at - openEntry.at
       const valid = duration <= MAX_VALID_SESSION_MS
 
+      const bothPresence = openEntry.createdBy === 'presence' &&
+        entry.createdBy === 'presence'
+      const proposalId = bothPresence &&
+        openEntry.presenceProposalId &&
+        openEntry.presenceProposalId === entry.presenceProposalId
+        ? openEntry.presenceProposalId
+        : ''
+
       sessions.push({
         start: openEntry.at,
         end: entry.at,
@@ -125,7 +148,9 @@ function pairEntries(entries) {
         valid,
         quality: Number.isFinite(Number(entry.quality))
           ? Number(entry.quality)
-          : null
+          : null,
+        createdBy: bothPresence ? 'presence' : '',
+        presenceProposalId: proposalId
       })
 
       pairedIds.add(openEntry.id)
@@ -380,6 +405,118 @@ export const useStoreSleep = defineStore(
     }
 
     /**
+     * Legt ein bestätigtes Sleep/Wake-Paar aus dem Präsenzrhythmus an
+     * (ein Speichervorgang, Markierung `createdBy: 'presence'` + Vorschlags-ID).
+     *
+     * @param {number} startAt
+     * @param {number} endAt
+     * @param {string} proposalId
+     * @returns {{sleepId: string, wakeId: string}|null}
+     */
+    function createPresencePhaseEntries(startAt, endAt, proposalId = '') {
+      const start = Number(startAt)
+      const end = Number(endAt)
+
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+        return null
+      }
+
+      const updatedAt = Date.now()
+      const updatedBy = storageService.getDeviceId()
+      const proposal = typeof proposalId === 'string'
+        ? proposalId.trim().slice(0, 160)
+        : ''
+      const sleepEntry = {
+        id: crypto.randomUUID(),
+        kind: 'sleep',
+        at: start,
+        updatedAt,
+        updatedBy,
+        createdBy: 'presence'
+      }
+      const wakeEntry = {
+        id: crypto.randomUUID(),
+        kind: 'wake',
+        at: end,
+        updatedAt,
+        updatedBy,
+        createdBy: 'presence'
+      }
+
+      if (proposal) {
+        sleepEntry.presenceProposalId = proposal
+        wakeEntry.presenceProposalId = proposal
+      }
+
+      entries.value = [...entries.value, sleepEntry, wakeEntry]
+      .sort((a, b) => a.at - b.at)
+
+      saveStore()
+
+      return {sleepId: sleepEntry.id, wakeId: wakeEntry.id}
+    }
+
+    /**
+     * Verschiebt/justiert ein bestehendes Sleep/Wake-Paar (Drag im Chart)
+     * in einem Speichervorgang. IDs und Marker bleiben erhalten.
+     *
+     * @param {string} sleepId
+     * @param {string} wakeId
+     * @param {{start?: number, end?: number}} changes
+     * @returns {boolean}
+     */
+    function updateSessionEntries(sleepId, wakeId, changes = {}) {
+      const sleepIndex = entries.value.findIndex(entry => entry.id === sleepId)
+      const wakeIndex = entries.value.findIndex(entry => entry.id === wakeId)
+
+      if (sleepIndex === -1 || wakeIndex === -1) {
+        return false
+      }
+
+      const sleepEntry = entries.value[sleepIndex]
+      const wakeEntry = entries.value[wakeIndex]
+
+      if (sleepEntry.kind !== 'sleep' || wakeEntry.kind !== 'wake') {
+        return false
+      }
+
+      const start = changes.start === undefined
+        ? sleepEntry.at
+        : Number(changes.start)
+      const end = changes.end === undefined
+        ? wakeEntry.at
+        : Number(changes.end)
+
+      if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        start <= 0 ||
+        end <= start
+      ) {
+        return false
+      }
+
+      const updatedAt = Date.now()
+      const updatedBy = storageService.getDeviceId()
+      const nextEntries = entries.value.map(entry => {
+        if (entry.id === sleepId) {
+          return {...entry, at: start, updatedAt, updatedBy}
+        }
+
+        if (entry.id === wakeId) {
+          return {...entry, at: end, updatedAt, updatedBy}
+        }
+
+        return entry
+      })
+
+      entries.value = nextEntries.sort((a, b) => a.at - b.at)
+      saveStore()
+
+      return true
+    }
+
+    /**
      * Entfernt einen Eintrag (z. B. den versehentlich letzten).
      *
      * @param {string} id Eintrags-ID
@@ -414,7 +551,9 @@ export const useStoreSleep = defineStore(
       resetStore,
       addEntry,
       trackEntry,
+      createPresencePhaseEntries,
       updateEntry,
+      updateSessionEntries,
       removeEntry,
       removeEntries
     }

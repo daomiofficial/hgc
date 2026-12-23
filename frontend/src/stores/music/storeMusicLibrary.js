@@ -1684,6 +1684,23 @@ export const useStoreMusicLibrary = defineStore(
       () => playlists.value.filter(playlist => playlist.type === 'manual')
     )
 
+    /*
+     * Menü-Reihenfolge für „Zu Playlist“: zuletzt gepflegte/manuelle Playlist
+     * oben (`updatedAt` steigt bei Song hinzufügen/entfernen/umbenennen/
+     * sortieren); Fallback `createdAt`, Gleichstand alphabetisch.
+     */
+    const manualPlaylistsRecent = computed(() => [...manualPlaylists.value]
+      .sort((a, b) => {
+        const aTime = Number(a.updatedAt) || Number(a.createdAt) || 0
+        const bTime = Number(b.updatedAt) || Number(b.createdAt) || 0
+
+        if (aTime !== bTime) {
+          return bTime - aTime
+        }
+
+        return String(a.name || '').localeCompare(String(b.name || ''))
+      }))
+
     // endregion COMPUTED
 
 
@@ -1748,6 +1765,7 @@ export const useStoreMusicLibrary = defineStore(
       allGenres,
       allTags,
       manualPlaylists,
+      manualPlaylistsRecent,
 
       loadStore,
       saveStore,

@@ -50,9 +50,10 @@
           <BtnWrapper
             v-if="searchable"
             class="library-filter-head-action toolbar-btn"
-            icon="search"
+            :class="{'library-filter-head-action--active-search': searchActive}"
+            :icon="searchActive ? 'mdi-text-search' : 'search'"
             icon-size="24px"
-            :color="searchOpen || search ? 'primary' : 'grey-7'"
+            :color="searchActive || searchOpen ? 'primary' : 'grey-7'"
             :aria-label="$t('libraryFilter.search')"
             @click="toggleSearch"
           >
@@ -191,6 +192,10 @@ const emit = defineEmits([
 const controlsRef = ref(null)
 const searchInputRef = ref(null)
 
+const searchActive = computed(
+  () => Boolean(String(props.search || '').trim())
+)
+
 const searchValue = computed({
   get: () => props.search ?? '',
   set: value => emit('update:search', value ?? '')
@@ -208,8 +213,12 @@ const searchMenuOpen = computed({
   }
 })
 
+/*
+ * Popup schließen nur ausblenden – die Eingabe bleibt erhalten und filtert
+ * weiter. Geleert wird ausschließlich über das native `clearable`-X im Input
+ * oder den Filter-Reset.
+ */
 function closeSearch() {
-  emit('update:search', '')
   emit('update:searchOpen', false)
 }
 
@@ -368,6 +377,11 @@ body.body--dark .library-filter-section {
 
 .library-filter-head-action :deep(.q-icon) {
   font-size: 24px;
+}
+
+/* Aktive Suche (Text filtert gerade): Primary-Tint hinter dem Such-Icon. */
+.library-filter-head-action--active-search {
+  background: color-mix(in srgb, var(--q-primary) 14%, transparent) !important;
 }
 
 .library-filter-active-summary {

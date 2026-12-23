@@ -5,6 +5,7 @@
     outlined
     dense
     clearable
+    clear-icon="mdi-close"
     :hide-bottom-space="hideBottomSpace"
     :placeholder="placeholder"
     :label="label"

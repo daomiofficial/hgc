@@ -49,15 +49,22 @@ export function useSleepPresenceTracker() {
    * Löscht gesammelte Samples nur, wenn wirklich welche da sind.
    */
   function clearSamples() {
-    const current = storeConfig.settings.sleepPresenceDays
+    const currentDays = Array.isArray(storeConfig.settings.sleepPresenceDays)
+      ? storeConfig.settings.sleepPresenceDays
+      : []
+    const rawOverrides = storeConfig.settings.sleepPresencePhaseOverrides
+    const hasOverrides = rawOverrides &&
+      typeof rawOverrides === 'object' &&
+      !Array.isArray(rawOverrides) &&
+      Object.keys(rawOverrides).length > 0
+    const hasCustom = Array.isArray(
+      storeConfig.settings.sleepPresenceCustomPhases
+    ) && storeConfig.settings.sleepPresenceCustomPhases.length > 0
 
-    if (!Array.isArray(current)) {
+    if (currentDays.length > 0 || hasOverrides || hasCustom) {
       storeConfig.settings.sleepPresenceDays = []
-      return
-    }
-
-    if (current.length > 0) {
-      storeConfig.settings.sleepPresenceDays = []
+      storeConfig.settings.sleepPresencePhaseOverrides = {}
+      storeConfig.settings.sleepPresenceCustomPhases = []
       storeConfig.saveStore()
     }
   }

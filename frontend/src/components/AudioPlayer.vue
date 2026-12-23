@@ -320,6 +320,80 @@
                       {{ trackThirdLine(track) }}
                     </q-item-label>
                   </q-item-section>
+
+                  <q-item-section side>
+                    <q-btn
+                      dense
+                      round
+                      flat
+                      :ripple="false"
+                      icon="mdi-dots-vertical"
+                      class="btn--no-hover toolbar-btn audio-player__queue-more"
+                      :aria-label="$t('audioPlayer.queueTrackActions')"
+                      @click.stop="toggleQueueTrackMenu(track, index)"
+                    >
+                      <QMenuWrapper
+                        :model-value="openQueueTrackMenuKey === queueTrackMenuKey(track, index)"
+                        no-parent-event
+                        :show-header="false"
+                        anchor="bottom right"
+                        self="top right"
+                        @update:model-value="value => setQueueTrackMenuOpen(track, index, value)"
+                      >
+                        <q-list dense style="min-width: 220px">
+                          <q-item-label header>{{ $t('musicLibrary.toPlaylist') }}</q-item-label>
+
+                          <template v-if="localQueueTrack(track)">
+                            <q-item
+                              v-for="playlist in recentPlaylists"
+                              :key="playlist.id"
+                              clickable
+                              @click.stop="addQueueTrackToPlaylist(track, playlist)"
+                            >
+                              <q-item-section avatar>
+                                <q-icon name="mdi-playlist-music" />
+                              </q-item-section>
+                              <q-item-section>
+                                <q-item-label lines="1">{{ playlist.name }}</q-item-label>
+                              </q-item-section>
+                            </q-item>
+
+                            <q-item
+                              clickable
+                              @click.stop="addQueueTrackToNewPlaylist(track)"
+                            >
+                              <q-item-section avatar>
+                                <q-icon name="mdi-plus" />
+                              </q-item-section>
+                              <q-item-section>
+                                <q-item-label>{{ $t('musicLibrary.newPlaylistDots') }}</q-item-label>
+                              </q-item-section>
+                            </q-item>
+                          </template>
+
+                          <q-item v-else>
+                            <q-item-section class="text-caption text-grey-6">
+                              {{ $t('audioPlayer.playlistLocalOnly') }}
+                            </q-item-section>
+                          </q-item>
+
+                          <q-separator />
+
+                          <q-item
+                            clickable
+                            @click.stop="openQueueTrackInLibrary(track)"
+                          >
+                            <q-item-section avatar>
+                              <q-icon name="mdi-folder-open-outline" />
+                            </q-item-section>
+                            <q-item-section>
+                              <q-item-label>{{ $t('audioPlayer.openInLibrary') }}</q-item-label>
+                            </q-item-section>
+                          </q-item>
+                        </q-list>
+                      </QMenuWrapper>
+                    </q-btn>
+                  </q-item-section>
                 </q-item>
 
                 <q-item v-if="!queue.length">
@@ -699,6 +773,7 @@ import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {useMusicStage} from '@/composables/useMusicStage'
 import BtnTabs from '@/components/button/BtnTabs.vue'
 import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QSliderWrapper from '@/components/general/QSliderWrapper.vue'
 import {formatTimestamp} from '@/utils/timeUtils'
 import AudioPlayerCloseButton from '@/components/music/AudioPlayerCloseButton.vue'
@@ -707,6 +782,7 @@ import {
   MUSIC_PAGE_PATH,
   useMusicNavigation
 } from '@/composables/useMusicNavigation'
+import {useMusicPlaylistActions} from '@/composables/useMusicPlaylistActions'
 
 const $q = useQuasar()
 const {t} = useI18n()
@@ -799,6 +875,7 @@ const formatVolume = value => `${Math.round((Number(value) || 0) * 100)} %`
 
 const playlistSearch = ref('')
 const playlistMenuOpen = ref(false)
+const openQueueTrackMenuKey = ref('')
 const settingsMenuOpen = ref(false)
 const volumeMenuOpen = ref(false)
 const queueList = ref(null)
@@ -1642,6 +1719,63 @@ function playFirstPlaylistMatch() {
   }
 }
 
+const {
+  recentPlaylists,
+  localTrack: localQueueTrack,
+  addTrackToPlaylist,
+  addTrackToNewPlaylist,
+  libraryLocationForTrack
+} = useMusicPlaylistActions()
+
+function queueTrackMenuKey(track, index) {
+  return String(track?.id || track?.path || `queue-${index}`)
+}
+
+function toggleQueueTrackMenu(track, index) {
+  const key = queueTrackMenuKey(track, index)
+
+  openQueueTrackMenuKey.value = openQueueTrackMenuKey.value === key
+    ? ''
+    : key
+}
+
+function setQueueTrackMenuOpen(track, index, open) {
+  const key = queueTrackMenuKey(track, index)
+
+  if (open) {
+    openQueueTrackMenuKey.value = key
+    return
+  }
+
+  if (openQueueTrackMenuKey.value === key) {
+    openQueueTrackMenuKey.value = ''
+  }
+}
+
+/*
+ * „In Bibliothek öffnen“: Playlist-Herkunft → Playlist-Detail; sonst den
+ * Ordner/Online-Bereich des Titels in der Bibliothek auswählen. Die Library
+ * verarbeitet `playlist`/`track` als einmalige Query-Ziele.
+ */
+function openQueueTrackInLibrary(track) {
+  openQueueTrackMenuKey.value = ''
+  playlistMenuOpen.value = false
+  void router.push(libraryLocationForTrack(track, {
+    origin: queueOrigin.value,
+    label: queueLabel.value
+  }))
+}
+
+function addQueueTrackToPlaylist(track, playlist) {
+  openQueueTrackMenuKey.value = ''
+  addTrackToPlaylist(track, playlist)
+}
+
+function addQueueTrackToNewPlaylist(track) {
+  openQueueTrackMenuKey.value = ''
+  addTrackToNewPlaylist(track)
+}
+
 const {remember, getReturnPath} = useMusicNavigation()
 
 const onMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
@@ -1663,11 +1797,42 @@ const onMusicLibraryPlaylists = computed(
  */
 const libraryTarget = computed(() => {
   if (queueOrigin.value === 'playlists') {
-    return {path: MUSIC_LIBRARY_PATH, query: {tab: 'playlists'}}
+    const query = {tab: 'playlists'}
+    const label = String(queueLabel.value || '').trim()
+    const current = currentTrack.value
+    const candidates = (musicStore.playlists || []).filter(
+      playlist => !label || playlist.name === label
+    )
+    const playlist = candidates.find(item => {
+      if (!current) {
+        return false
+      }
+
+      if (item.type === 'manual') {
+        return (item.trackIds || []).includes(current.id)
+      }
+
+      return musicStore.getPlaylistTracks(item)
+        .some(track => track.id === current.id)
+    }) || candidates[0] || null
+
+    if (playlist) {
+      query.playlist = playlist.id
+    }
+
+    return {path: MUSIC_LIBRARY_PATH, query}
   }
 
   if (queueOrigin.value === 'tracks') {
-    return {path: MUSIC_LIBRARY_PATH, query: {tab: 'tracks'}}
+    const query = {tab: 'tracks'}
+    const current = currentTrack.value
+    const rawId = current?.id || current?.sourceId || current?.youtubeId
+
+    if (rawId && !String(rawId).startsWith('file:')) {
+      query.track = rawId
+    }
+
+    return {path: MUSIC_LIBRARY_PATH, query}
   }
 
   return MUSIC_LIBRARY_PATH
@@ -1808,7 +1973,10 @@ async function scrollQueueToCurrent() {
 watch(playlistMenuOpen, open => {
   if (open) {
     void scrollQueueToCurrent()
+    return
   }
+
+  openQueueTrackMenuKey.value = ''
 })
 
 /**
@@ -2350,6 +2518,20 @@ body.body--dark .audio-player-overlay .wrapper {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+.audio-player__queue-more {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  opacity: 0.6;
+}
+
+.audio-player__queue-more:hover,
+.audio-player__queue-more:focus-visible,
+.audio-player__queue-more.q-btn--active {
+  opacity: 1;
 }
 
 .audio-player__playlist-results {

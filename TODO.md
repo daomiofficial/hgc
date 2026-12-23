@@ -770,6 +770,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Charakter-XP für Schlaf-Einträge (Entscheidung offen; aktuell bewusst keine XP).
 - [ ] Zeitzonen-/Reise-Verhalten prüfen (`at` ist ein fester Zeitstempel, Sessions werden lokal gepaart).
 - [ ] **Sleep-Buttons – Quick-Menü (Rest):** weitere Presets festlegen, Feedback nach dem Check (Toast), Wiederholungs-Einträge auf doppelte Zeiten prüfen.
+- [ ] **`B` 🟩 🟡 · 23.12.2026:** `astronomy-engine` prüfen: anschauen, ob sich eine Erweiterung/Ersatz für `suncalc` bei den Tagesdaten lohnt (Genauigkeit, Bundle-Größe, Pflege) – erst nach dem ersten `suncalc`-Konzept/Test.
 - [ ] `track-sleep` als Muster für weitere Direkt-Tracks (z. B. Nutrition) prüfen; optionales Nachtragen mit Zeitpunkt (`at`) im Trigger.
 
 ## Storyline-Verlauf (offen, 28.11.2026)

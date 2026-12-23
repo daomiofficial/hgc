@@ -102,6 +102,7 @@ DateNavigation, DatePeriodPicker
 
 ``QTimePickerWrapper.vue``
 ``QDatePickerWrapper.vue``
+``GeolocationButton``               location
 
 #### UI DATEN-SPEFICIC
 Daten-Components:
@@ -419,7 +420,9 @@ store: ``hgc-events`` (globaler history store für statistiken & punkte)
 (Statistik / Charakter-XP	rechnet aus den Zeilen)
 
 ###### Modul: Sleep
-Toggle: 
+
+Tagesdaten über ``suncalc``
+Geodaten über ``Open-Meteo-Geocoding``
 
 #### Gedanken
 

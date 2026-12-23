@@ -586,7 +586,7 @@
                         <q-item-label header>{{ $t('musicLibrary.toPlaylist') }}</q-item-label>
 
                         <q-item
-                          v-for="playlist in store.manualPlaylists"
+                          v-for="playlist in store.manualPlaylistsRecent"
                           :key="playlist.id"
                           clickable
                           v-close-popup
@@ -2560,8 +2560,8 @@ async function scrollMusicListToTop({playlist = activeTab.value === 'playlists'}
   return scrollLibraryListToTop(musicListScrollElement(playlist))
 }
 
-async function scrollMusicTrackRow(trackId, {playlist = false} = {}) {
-  if (!autoJumpEnabled()) {
+async function scrollMusicTrackRow(trackId, {playlist = false, force = false} = {}) {
+  if (!force && !autoJumpEnabled()) {
     return scrollMusicListToTop({playlist})
   }
 
@@ -2702,6 +2702,101 @@ async function focusActiveMusicPlayer({entry = false} = {}) {
   }
 
   return scrollMusicTrackRow(trackId)
+}
+
+function findLibraryRouteTrack(refId) {
+  if (!refId) {
+    return null
+  }
+
+  const wantedPath = normalizePlayerPath(refId)
+  const local = store.tracks.find(track => (
+    track.id === refId ||
+    (track.path && normalizePlayerPath(track.path) === wantedPath)
+  ))
+
+  if (local) {
+    return {kind: 'local', track: local}
+  }
+
+  const online = onlineTracks.value.find(track => (
+    [track.id, track.sourceId, track.youtubeId]
+      .filter(Boolean)
+      .includes(refId)
+  ))
+
+  return online ? {kind: 'online', track: online} : null
+}
+
+let routeTargetOpenedAt = 0
+
+/*
+ * Einmalige Query-Ziele aus dem Player („In Bibliothek öffnen“):
+ *   ?tab=playlists&playlist=<id> → Playlist-Detail öffnen
+ *   ?track=<id> → Tracks-Tab, passenden Ordner/Online-Bereich wählen und
+ *                 die Zeile in der ganzen Liste zeigen
+ * Query wird danach entfernt, damit ein erneuter Klick wieder auslöst und
+ * die URL sauber bleibt. Filter, die die Liste verstecken würden, fallen.
+ */
+async function applyLibraryRouteTarget() {
+  const playlistId = typeof route.query.playlist === 'string'
+    ? route.query.playlist
+    : ''
+  const trackRef = typeof route.query.track === 'string'
+    ? route.query.track
+    : ''
+
+  if (!playlistId && !trackRef) {
+    return
+  }
+
+  if (!store.isLoaded) {
+    return
+  }
+
+  const playlist = playlistId
+    ? store.playlists.find(item => item.id === playlistId) || null
+    : null
+  const target = trackRef ? findLibraryRouteTrack(trackRef) : null
+
+  // Online-Quellen evtl. noch nicht geladen → Query stehen lassen.
+  if (trackRef && !playlist && !target && !sourcesStore.sources.length) {
+    return
+  }
+
+  const query = {...route.query}
+  delete query.playlist
+  delete query.track
+  void router.replace({path: route.path, query})
+
+  search.value = ''
+  genreFilter.value = null
+  tagFilter.value = null
+  ratingFilter.value = 0
+
+  if (store.localOnly) {
+    store.setLocalOnly(false)
+  }
+
+  if (playlist) {
+    routeTargetOpenedAt = Date.now()
+    activeTab.value = 'playlists'
+    selectedPlaylistId.value = playlist.id
+    await nextTick()
+    await nextTick()
+    await scrollMusicListToTop({playlist: true})
+    return
+  }
+
+  if (!target) {
+    return
+  }
+
+  routeTargetOpenedAt = Date.now()
+  activeTab.value = 'tracks'
+  await nextTick()
+  await selectMusicTreeForTrack(target)
+  await scrollMusicTrackRow(target.track.id, {force: true})
 }
 
 // region LIFECYCLE
@@ -3152,6 +3247,24 @@ watch(
   {immediate: true}
 )
 
+watch(
+  [
+    () => props.active,
+    () => store.isLoaded,
+    () => sourcesStore.sources.length,
+    () => route.query.playlist,
+    () => route.query.track
+  ],
+  () => {
+    if (!props.active) {
+      return
+    }
+
+    void applyLibraryRouteTarget()
+  },
+  {immediate: true}
+)
+
 function requestClose() {
   emit('close')
 }
@@ -3169,7 +3282,15 @@ async function refreshOnOpen() {
 
   await nextTick()
 
-  if (props.active) {
+  await applyLibraryRouteTarget()
+
+  const openedFromRouteTarget = (
+    routeTargetOpenedAt > 0 && Date.now() - routeTargetOpenedAt < 1500
+  )
+
+  if (openedFromRouteTarget) {
+    routeTargetOpenedAt = 0
+  } else if (props.active) {
     await focusActiveMusicPlayer({entry: true})
   }
 

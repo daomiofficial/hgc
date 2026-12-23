@@ -42,6 +42,7 @@
         v-for="item in visibleItems"
         :key="item.key"
         class="quick-access-toolbar__btn"
+        :class="{'quick-access-toolbar__btn--labeled': showLabels}"
         design="default"
         color="primary"
         :icon="item.icon"
@@ -239,17 +240,18 @@ function setItemEnabled(key, value) {
   flex: 0 0 auto;
 }
 
-/* Lifestyle-Optik: 4/8-px-Padding, 6-px-Abstand zwischen Icon und Label,
-   Label in der Quasar-Dense-Größe (14 px). Icon-Only (rund) bleibt unberührt. */
-.quick-access-toolbar__btn:not(.btn-wrapper--round) {
+/* Lifestyle-Optik nur mit Label: 4/8-px-Padding, 6-px-Abstand zwischen
+   Icon und Label, Quasar-Dense-Schriftgröße (14 px). Icon-Only bleibt
+   randlos quadratisch (BtnWrapper-Inline-Style, Icon exakt zentriert). */
+.quick-access-toolbar__btn--labeled {
   padding: 0 8px 0 4px !important;
 }
 
-.quick-access-toolbar__btn :deep(.btn-wrapper__content) {
+.quick-access-toolbar__btn--labeled :deep(.btn-wrapper__content) {
   gap: 6px;
 }
 
-.quick-access-toolbar__btn :deep(.btn-wrapper__label) {
+.quick-access-toolbar__btn--labeled :deep(.btn-wrapper__label) {
   font-size: 14px;
 }
 

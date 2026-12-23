@@ -132,6 +132,24 @@
 
             <q-separator/>
 
+            <!-- Legacy-Statistik-Kacheln zusätzlich anzeigen (Default aus) -->
+            <q-item class="sleep-goal-row sleep-chips-row">
+              <q-item-section>
+                <q-toggle
+                  v-model="showStatChips"
+                  class="sleep-presence-toggle"
+                  dense
+                  :label="$t('RLG.sleep.showStatChips')"
+                />
+
+                <q-item-label caption class="sleep-presence-hint">
+                  {{ $t('RLG.sleep.showStatChipsHint') }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-separator/>
+
             <!-- Lokale Präsenz-Statistik (Default aus, nur auf diesem Gerät) -->
             <q-item class="sleep-goal-row sleep-presence-row">
               <q-item-section>
@@ -409,46 +427,559 @@
 
       <q-separator class="sleep-separator"/>
 
-      <!-- Live-Werte: letzte Schlaflänge + aktuelle Wachzeit -->
-      <div class="sleep-summary row q-gutter-sm">
-        <div class="col sleep-tile">
-          <div class="sleep-tile__label">{{ $t('RLG.sleep.lastSleep') }}</div>
-          <div class="sleep-tile__value">{{ live.sleepDuration }}</div>
-          <div class="sleep-tile__caption">{{ live.sleepRange }}</div>
-        </div>
+      <!-- Tagesdaten: Uhrzeit + Sonne/Mond (lokal, suncalc) -->
+      <q-expansion-item
+        v-model="dayDataOpen"
+        class="sleep-stats sleep-day-data q-mt-sm"
+        dense
+        icon="mdi-weather-partly-cloudy"
+        :label="$t('RLG.sleep.dayData.title')"
+        header-class="sleep-stats__header"
+      >
+        <div class="sleep-stats__body">
+          <q-separator class="sleep-day-data__separator"/>
 
-        <div class="col sleep-tile">
-          <div class="sleep-tile__label">{{ $t('RLG.sleep.currentAwake') }}</div>
-          <div class="sleep-tile__value">{{ live.awakeDuration }}</div>
-          <div class="sleep-tile__caption">{{ live.awakeCaption }}</div>
+          <div
+            v-if="!dayDataSky"
+            class="sleep-day-data__time-only"
+          >
+            <q-icon
+              name="mdi-clock-outline"
+              size="14px"
+              class="sleep-day-data__time-icon"
+            />
+            <span class="sleep-day-data__time-label">
+              {{ $t('RLG.sleep.dayData.currentTime') }}
+            </span>
+            <strong class="sleep-day-data__time-value">
+              {{ formatTime(now) }}
+            </strong>
+          </div>
+
+          <template v-else>
+            <div class="sleep-day-data__sky">
+              <div class="sleep-day-data__sky-now-row">
+                <span
+                  class="sleep-day-data__sky-now-bubble"
+                  :style="{
+                    left: `clamp(22px, ${dayDataSky.nowPercent}%, calc(100% - 22px))`
+                  }"
+                >{{ formatTime(now) }}</span>
+              </div>
+
+              <div class="sleep-day-data__sky-body">
+                <div class="sleep-day-data__sky-lane-labels">
+                  <div
+                    class="sleep-day-data__sky-lane-label sleep-day-data__sky-lane-label--sun"
+                    role="button"
+                    tabindex="0"
+                    :aria-label="$t('RLG.sleep.dayData.sunLane')"
+                    @click.stop="toggleSkyLaneMenu('sun')"
+                    @keydown.enter.stop.prevent="toggleSkyLaneMenu('sun')"
+                    @keydown.space.stop.prevent="toggleSkyLaneMenu('sun')"
+                  >
+                    <q-icon name="mdi-weather-sunny" size="12px"/>
+                    <span>{{ $t('RLG.sleep.dayData.sunLane') }}</span>
+
+                    <QMenuWrapper
+                      :model-value="skyLaneMenuKey === 'sun'"
+                      no-parent-event
+                      anchor="bottom left"
+                      self="top left"
+                      @update:model-value="value => { if (!value) clearSkyLaneMenu('sun') }"
+                    >
+                      <div class="sleep-lane-detail sleep-lane-detail--sun">
+                        <div class="sleep-lane-detail__title">
+                          <q-icon name="mdi-weather-sunny" size="14px"/>
+                          <span>{{ $t('RLG.sleep.dayData.sunLane') }}</span>
+                        </div>
+
+                        <div class="sleep-lane-detail__rows">
+                          <div
+                            v-for="row in skySunDetailRows"
+                            :key="`sun-detail-${row.key}`"
+                            class="sleep-lane-detail__row"
+                          >
+                            <span class="sleep-lane-detail__label">
+                              <q-icon :name="row.icon" size="12px"/>
+                              <span>{{ row.label }}</span>
+                            </span>
+
+                            <span class="sleep-lane-detail__value-wrap">
+                              <span class="sleep-lane-detail__value">{{ row.value }}</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </QMenuWrapper>
+                  </div>
+                  <span aria-hidden="true"/>
+
+                  <div
+                    class="sleep-day-data__sky-lane-label sleep-day-data__sky-lane-label--moon"
+                    role="button"
+                    tabindex="0"
+                    :aria-label="$t('RLG.sleep.dayData.moonLane')"
+                    @click.stop="toggleSkyLaneMenu('moon')"
+                    @keydown.enter.stop.prevent="toggleSkyLaneMenu('moon')"
+                    @keydown.space.stop.prevent="toggleSkyLaneMenu('moon')"
+                  >
+                    <q-icon name="mdi-weather-night" size="12px"/>
+                    <span>{{ $t('RLG.sleep.dayData.moonLane') }}</span>
+
+                    <QMenuWrapper
+                      :model-value="skyLaneMenuKey === 'moon'"
+                      no-parent-event
+                      anchor="bottom left"
+                      self="top left"
+                      @update:model-value="value => { if (!value) clearSkyLaneMenu('moon') }"
+                    >
+                      <div class="sleep-lane-detail sleep-lane-detail--moon">
+                        <div class="sleep-lane-detail__title">
+                          <q-icon name="mdi-weather-night" size="14px"/>
+                          <span>{{ $t('RLG.sleep.dayData.moonLane') }}</span>
+                        </div>
+
+                        <div class="sleep-lane-detail__rows">
+                          <div
+                            v-for="row in skyMoonDetailRows"
+                            :key="`moon-detail-${row.key}`"
+                            class="sleep-lane-detail__row"
+                          >
+                            <span class="sleep-lane-detail__label">
+                              <q-icon :name="row.icon" size="12px"/>
+                              <span>{{ row.label }}</span>
+                            </span>
+
+                            <span class="sleep-lane-detail__value-wrap">
+                              <span class="sleep-lane-detail__value">{{ row.value }}</span>
+                              <span
+                                v-if="row.caption"
+                                class="sleep-lane-detail__caption"
+                              >{{ row.caption }}</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </QMenuWrapper>
+                  </div>
+                  <span aria-hidden="true"/>
+                </div>
+
+                <div
+                  class="sleep-day-data__sky-tracks"
+                  :style="{ '--sky-now-percent': `${dayDataSky.nowPercent}%` }"
+                >
+                  <div class="sleep-day-data__sky-lane sleep-day-data__sky-lane--sun">
+                    <div
+                      v-for="band in dayDataSky.sunBands"
+                      :key="band.key"
+                      class="sleep-day-data__sky-band sleep-day-data__sky-band--sun"
+                      :style="{
+                        left: `${band.leftPercent}%`,
+                        width: `${band.widthPercent}%`
+                      }"
+                    />
+                  </div>
+
+                  <div class="sleep-day-data__sky-lane-times sleep-day-data__sky-lane-times--sun">
+                    <div
+                      v-for="event in dayDataSky.sunLabels"
+                      :key="`sun-label-${event.key}`"
+                      class="sleep-day-data__sky-lane-time sleep-day-data__sky-lane-time--sun"
+                      :style="{
+                        left: `clamp(16px, ${event.percent}%, calc(100% - 16px))`
+                      }"
+                      role="button"
+                      tabindex="0"
+                      :aria-label="`${event.label}: ${event.time}`"
+                      @click.stop="toggleSkyEventDetail(event.key)"
+                      @keydown.enter.stop.prevent="toggleSkyEventDetail(event.key)"
+                      @keydown.space.stop.prevent="toggleSkyEventDetail(event.key)"
+                    >
+                      <q-icon :name="event.icon" size="9px"/>
+                      <span>{{ event.time }}</span>
+                      <q-tooltip :delay="300" max-width="220px">
+                        {{ event.label }} · {{ event.time }}
+                      </q-tooltip>
+                      <QMenuWrapper
+                        :model-value="skyEventDetailKey === event.key"
+                        no-parent-event
+                        anchor="bottom middle"
+                        self="top middle"
+                        @update:model-value="value => { if (!value) clearSkyEventDetail(event.key) }"
+                      >
+                        <div class="sleep-sky-detail sleep-sky-detail--sun">
+                          <q-icon
+                            :name="event.icon"
+                            size="16px"
+                            class="sleep-sky-detail__icon"
+                          />
+                          <div class="sleep-sky-detail__text">
+                            <div class="sleep-sky-detail__label">{{ event.label }}</div>
+                            <div class="sleep-sky-detail__time">{{ event.time }}</div>
+                          </div>
+                        </div>
+                      </QMenuWrapper>
+                    </div>
+                  </div>
+
+                  <div class="sleep-day-data__sky-lane sleep-day-data__sky-lane--moon">
+                    <div
+                      v-for="band in dayDataSky.moonBands"
+                      :key="band.key"
+                      class="sleep-day-data__sky-band sleep-day-data__sky-band--moon"
+                      :class="{
+                        'sleep-day-data__sky-band--full': band.full,
+                        'sleep-day-data__sky-band--continues-left': band.continuesLeft,
+                        'sleep-day-data__sky-band--continues-right': band.continuesRight
+                      }"
+                      :style="{
+                        left: `${band.leftPercent}%`,
+                        width: `${band.widthPercent}%`
+                      }"
+                    >
+                      <q-icon
+                        v-if="band.continuesLeft"
+                        name="mdi-chevron-left"
+                        size="10px"
+                        class="sleep-day-data__sky-band-arrow"
+                        aria-hidden="true"
+                      />
+                      <q-icon
+                        v-if="band.continuesRight"
+                        name="mdi-chevron-right"
+                        size="10px"
+                        class="sleep-day-data__sky-band-arrow"
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    <span
+                      v-if="dayDataSky.moonAlwaysDown"
+                      class="sleep-day-data__sky-lane-empty"
+                    >{{ $t('RLG.sleep.dayData.moonNotVisible') }}</span>
+
+                    <span
+                      v-else-if="dayDataSky.moonAlwaysUp"
+                      class="sleep-day-data__sky-lane-empty"
+                    >{{ $t('RLG.sleep.dayData.moonAllDay') }}</span>
+                  </div>
+
+                  <div class="sleep-day-data__sky-lane-times sleep-day-data__sky-lane-times--moon">
+                    <div
+                      v-for="event in dayDataSky.moonLabels"
+                      :key="`moon-label-${event.key}`"
+                      class="sleep-day-data__sky-lane-time sleep-day-data__sky-lane-time--moon"
+                      :style="{
+                        left: `clamp(16px, ${event.percent}%, calc(100% - 16px))`
+                      }"
+                      role="button"
+                      tabindex="0"
+                      :aria-label="`${event.label}: ${event.time}`"
+                      @click.stop="toggleSkyEventDetail(event.key)"
+                      @keydown.enter.stop.prevent="toggleSkyEventDetail(event.key)"
+                      @keydown.space.stop.prevent="toggleSkyEventDetail(event.key)"
+                    >
+                      <q-icon :name="event.icon" size="9px"/>
+                      <span>{{ event.time }}</span>
+                      <q-tooltip :delay="300" max-width="220px">
+                        {{ event.label }} · {{ event.time }}
+                      </q-tooltip>
+                      <QMenuWrapper
+                        :model-value="skyEventDetailKey === event.key"
+                        no-parent-event
+                        anchor="bottom middle"
+                        self="top middle"
+                        @update:model-value="value => { if (!value) clearSkyEventDetail(event.key) }"
+                      >
+                        <div class="sleep-sky-detail sleep-sky-detail--moon">
+                          <q-icon
+                            :name="event.icon"
+                            size="16px"
+                            class="sleep-sky-detail__icon"
+                          />
+                          <div class="sleep-sky-detail__text">
+                            <div class="sleep-sky-detail__label">{{ event.label }}</div>
+                            <div class="sleep-sky-detail__time">{{ event.time }}</div>
+                          </div>
+                        </div>
+                      </QMenuWrapper>
+                    </div>
+                  </div>
+
+                  <div
+                    class="sleep-day-data__sky-now-line"
+                    :style="{ left: `${dayDataSky.nowPercent}%` }"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              <div class="sleep-day-data__sky-axis">
+                <span
+                  v-for="hour in DAY_AXIS_HOURS"
+                  :key="`hour-${hour}`"
+                  :style="{ left: `${(hour / 24) * 100}%` }"
+                >{{ hour }}</span>
+              </div>
+            </div>
+          </template>
+
+          <div class="sleep-day-data__location">
+            <div class="sleep-day-data__location-bar">
+              <BtnWrapper
+                v-if="!dayDataLocation"
+                class="sleep-day-data__add-location"
+                icon="mdi-map-marker-plus-outline"
+                icon-size="15px"
+                :size="28"
+                :label="$t('RLG.sleep.dayData.addLocation')"
+                color="primary"
+                @click="locationMenuOpen = true"
+              />
+
+              <div
+                v-else
+                class="sleep-day-data__location-current"
+              >
+                <q-icon name="mdi-map-marker-outline" size="14px"/>
+                <span>{{ dayDataLocationLabel }}</span>
+              </div>
+
+              <BtnWrapper
+                class="sleep-day-data__location-settings"
+                icon="mdi-cog-outline"
+                icon-size="15px"
+                square
+                :radius="4"
+                :size="28"
+                color="primary"
+                :aria-label="$t('RLG.sleep.dayData.locationSettings')"
+                @click="locationMenuOpen = !locationMenuOpen"
+              >
+                <q-tooltip :delay="350">
+                  {{ $t('RLG.sleep.dayData.locationSettings') }}
+                </q-tooltip>
+
+                <QMenuWrapper
+                  v-model="locationMenuOpen"
+                  no-parent-event
+                  anchor="bottom right"
+                  self="top right"
+                >
+                  <template #header>
+                    <div class="sleep-location-menu__title">
+                      {{ $t('RLG.sleep.dayData.locationSettings') }}
+                    </div>
+                  </template>
+
+                  <div class="sleep-location-menu">
+                    <GeolocationButton
+                      :model-value="dayDataLocation"
+                      :request-label="$t('RLG.sleep.dayData.geoRequest')"
+                      @update:model-value="handleGeolocationLocation"
+                    />
+
+                    <div class="sleep-location-menu__search">
+                      <div class="sleep-location-menu__search-row">
+                        <q-input
+                          v-model="placeSearchQuery"
+                          class="sleep-location-menu__search-input"
+                          dense
+                          outlined
+                          hide-bottom-space
+                          :label="$t('RLG.sleep.dayData.placeSearchLabel')"
+                          @keyup.enter.stop.prevent="searchDayDataPlaces"
+                        />
+
+                        <BtnWrapper
+                          icon="mdi-magnify"
+                          square
+                          :radius="4"
+                          :size="36"
+                          icon-size="18px"
+                          :loading="placeSearchLoading"
+                          :disable="placeSearchQuery.trim().length < 2 || placeSearchLoading"
+                          :aria-label="$t('RLG.sleep.dayData.placeSearchAction')"
+                          @click="searchDayDataPlaces"
+                        >
+                          <q-tooltip :delay="350">
+                            {{ $t('RLG.sleep.dayData.placeSearchAction') }}
+                          </q-tooltip>
+                        </BtnWrapper>
+                      </div>
+
+                      <div class="sleep-location-menu__hint">
+                        {{ $t('RLG.sleep.dayData.placeSearchHint') }}
+                      </div>
+
+                      <div
+                        v-if="placeSearchError"
+                        class="sleep-location-menu__error"
+                        role="alert"
+                      >
+                        {{ placeSearchError }}
+                      </div>
+
+                      <div
+                        v-else-if="placeSearchPerformed && !placeSearchLoading && !placeSearchResults.length"
+                        class="sleep-location-menu__hint"
+                      >
+                        {{ $t('RLG.sleep.dayData.placeSearchEmpty') }}
+                      </div>
+
+                      <q-list
+                        v-else-if="placeSearchResults.length"
+                        dense
+                        class="sleep-location-menu__results"
+                      >
+                        <q-item
+                          v-for="place in placeSearchResults"
+                          :key="place.id"
+                          clickable
+                          dense
+                          class="sleep-location-menu__result"
+                          @click="selectGeocodedPlace(place)"
+                        >
+                          <q-item-section>
+                            <q-item-label>{{ place.name }}</q-item-label>
+                            <q-item-label
+                              v-if="place.region"
+                              caption
+                            >
+                              {{ place.region }}
+                            </q-item-label>
+                          </q-item-section>
+                        </q-item>
+                      </q-list>
+                    </div>
+
+                    <div class="sleep-location-menu__manual">
+                      <q-input
+                        v-model="manualLatitudeInput"
+                        class="sleep-location-menu__coord"
+                        dense
+                        outlined
+                        hide-bottom-space
+                        type="number"
+                        step="0.0001"
+                        :label="$t('RLG.sleep.dayData.latitude')"
+                        @keyup.enter.stop.prevent="applyManualLocation"
+                      />
+
+                      <q-input
+                        v-model="manualLongitudeInput"
+                        class="sleep-location-menu__coord"
+                        dense
+                        outlined
+                        hide-bottom-space
+                        type="number"
+                        step="0.0001"
+                        :label="$t('RLG.sleep.dayData.longitude')"
+                        @keyup.enter.stop.prevent="applyManualLocation"
+                      />
+
+                      <BtnWrapper
+                        icon="mdi-check"
+                        square
+                        :radius="4"
+                        :size="30"
+                        icon-size="16px"
+                        :disable="!manualLocationValid"
+                        :aria-label="$t('RLG.sleep.dayData.applyLocation')"
+                        @click="applyManualLocation"
+                      >
+                        <q-tooltip :delay="350">
+                          {{ $t('RLG.sleep.dayData.applyLocation') }}
+                        </q-tooltip>
+                      </BtnWrapper>
+                    </div>
+                  </div>
+                </QMenuWrapper>
+              </BtnWrapper>
+            </div>
+
+            <div
+              v-if="!dayDataLocation"
+              class="sleep-day-data__hint"
+            >
+              {{ $t('RLG.sleep.dayData.locationHint') }}
+            </div>
+          </div>
         </div>
-      </div>
+      </q-expansion-item>
+
+      <!-- Statistiken: feste dünne Liste; alte Chips optional als Referenz -->
+      <q-expansion-item
+        v-model="sleepStatsOpen"
+        class="sleep-stats q-mt-sm"
+        dense
+        icon="mdi-chart-box-outline"
+        :label="$t('RLG.sleep.statsTitle')"
+        header-class="sleep-stats__header"
+      >
+        <div class="sleep-stats__body">
+          <div v-if="showStatChips" class="sleep-stats__chips">
+            <!-- Legacy-Chips: letzte Schlaflänge + aktuelle Wachzeit -->
+            <div class="sleep-summary row q-gutter-sm">
+              <div class="col sleep-tile">
+                <div class="sleep-tile__label">{{ $t('RLG.sleep.lastSleep') }}</div>
+                <div class="sleep-tile__value">{{ live.sleepDuration }}</div>
+                <div class="sleep-tile__caption">{{ live.sleepRange }}</div>
+              </div>
+
+              <div class="col sleep-tile">
+                <div class="sleep-tile__label">{{ $t('RLG.sleep.currentAwake') }}</div>
+                <div class="sleep-tile__value">{{ live.awakeDuration }}</div>
+                <div class="sleep-tile__caption">{{ live.awakeCaption }}</div>
+              </div>
+            </div>
+
+            <!-- Legacy-Chips: Durchschnitte des Zeitraums -->
+            <div class="sleep-summary row q-gutter-sm q-mt-sm">
+              <div class="col sleep-tile">
+                <div class="sleep-tile__label">{{ $t('RLG.sleep.averageSleep') }}</div>
+                <div class="sleep-tile__value">{{ averages.duration }}</div>
+              </div>
+
+              <div class="col sleep-tile">
+                <div class="sleep-tile__label">{{ $t('RLG.sleep.averageTimes') }}</div>
+                <div class="sleep-tile__value sleep-tile__value--small">{{ averages.times }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sleep-stats__list">
+            <div
+              v-for="row in sleepStatRows"
+              :key="`sleep-stat-${row.key}`"
+              class="sleep-stats__row"
+              tabindex="0"
+            >
+              <div class="sleep-stats__label">
+                <span class="sleep-stats__name">{{ row.label }}</span>
+              </div>
+
+              <div class="sleep-stats__value-wrap">
+                <span class="sleep-stats__value">{{ row.value }}</span>
+                <span
+                  v-if="row.caption"
+                  class="sleep-stats__caption"
+                >{{ row.caption }}</span>
+              </div>
+
+              <q-tooltip :delay="350" max-width="260px">
+                {{ row.hint }}
+              </q-tooltip>
+            </div>
+          </div>
+        </div>
+      </q-expansion-item>
 
       <div v-if="currentAwakeTooLong" class="sleep-implausible">
         <q-icon name="mdi-alert-circle-outline" size="14px"/>
         <span>{{ $t('RLG.sleep.longAwakeHint') }}</span>
-      </div>
-
-      <!-- Averages of the selected range -->
-      <div class="sleep-summary row q-gutter-sm q-mt-sm">
-        <div class="col sleep-tile">
-          <div class="sleep-tile__label">{{ $t('RLG.sleep.averageSleep') }}</div>
-          <div class="sleep-tile__value">{{ averages.duration }}</div>
-        </div>
-
-        <div class="col sleep-tile">
-          <div class="sleep-tile__label">{{ $t('RLG.sleep.averageTimes') }}</div>
-          <div class="sleep-tile__value sleep-tile__value--small">{{ averages.times }}</div>
-        </div>
-      </div>
-
-      <!-- Abdeckung: Lücken sind erlaubt, werden aber transparent gezeigt -->
-      <div v-if="dayRows.length" class="sleep-coverage">
-        {{ $t('RLG.sleep.coverage', {
-          recorded: coverage.recorded,
-          total: coverage.total,
-          percent: coverage.percent
-        }) }}
       </div>
 
       <div v-if="implausibleCount" class="sleep-implausible">
@@ -973,45 +1504,76 @@
           <div class="sleep-wake-empty__hint">{{ $t('RLG.sleep.presenceOffHint') }}</div>
         </div>
 
-        <div v-else-if="!presenceSummary.hasPresence" class="sleep-wake-empty">
+        <div v-else-if="!presenceSummary.hasPresence && !hasVisibleSleepPhases" class="sleep-wake-empty">
           <q-icon name="mdi-chart-timeline-variant" size="28px" class="sleep-wake-empty__icon"/>
           <div class="sleep-wake-empty__title">{{ $t('RLG.sleep.presenceNoDataTitle') }}</div>
           <div class="sleep-wake-empty__hint">{{ $t('RLG.sleep.presenceNoDataHint') }}</div>
         </div>
 
         <template v-else>
-          <!-- Kennzahlen aus den Präsenz-Slots -->
-          <div class="sleep-summary sleep-wake-summary row q-gutter-sm">
-            <div class="col-12 col-sm sleep-tile">
-              <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceToday') }}</div>
-              <div class="sleep-tile__value sleep-tile__value--small">{{ wakeTodayRange }}</div>
-              <div class="sleep-tile__caption">{{ wakeTodayCaption }}</div>
-            </div>
+          <!-- Statistiken: feste dünne Liste; alte Chips optional als Referenz -->
+          <q-expansion-item
+            v-model="wakeStatsOpen"
+            class="sleep-stats sleep-wake-stats"
+            dense
+            icon="mdi-chart-box-outline"
+            :label="$t('RLG.sleep.statsTitle')"
+            header-class="sleep-stats__header"
+          >
+            <div class="sleep-stats__body">
+              <div v-if="showStatChips" class="sleep-stats__chips">
+                <!-- Legacy-Chips: Kennzahlen aus den Präsenz-Slots -->
+                <div class="sleep-summary sleep-wake-summary row q-gutter-sm">
+                  <div class="col-12 col-sm sleep-tile">
+                    <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceToday') }}</div>
+                    <div class="sleep-tile__value sleep-tile__value--small">{{ wakeTodayRange }}</div>
+                    <div class="sleep-tile__caption">{{ wakeTodayCaption }}</div>
+                  </div>
 
-            <div class="col-12 col-sm sleep-tile">
-              <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceWakeStart') }}</div>
-              <div class="sleep-tile__value">{{ wakeMedianLabel }}</div>
-              <div class="sleep-tile__caption">
-                {{ $t('RLG.sleep.presenceWakeStartCaption', {count: presenceSummary.recordedCount}) }}
+                  <div class="col-12 col-sm sleep-tile">
+                    <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceWakeStart') }}</div>
+                    <div class="sleep-tile__value">{{ wakeMedianLabel }}</div>
+                    <div class="sleep-tile__caption">
+                      {{ $t('RLG.sleep.presenceWakeStartCaption', {count: presenceSummary.recordedCount}) }}
+                    </div>
+                  </div>
+
+                  <div class="col-12 col-sm sleep-tile">
+                    <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceAverageDay') }}</div>
+                    <div class="sleep-tile__value">{{ wakeAverageDayLabel }}</div>
+                    <div class="sleep-tile__caption">
+                      {{ $t('RLG.sleep.presenceDaysRecorded', {count: presenceSummary.recordedCount}) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sleep-stats__list">
+                <div
+                  v-for="row in wakeStatRows"
+                  :key="`wake-stat-${row.key}`"
+                  class="sleep-stats__row"
+                  tabindex="0"
+                >
+                  <div class="sleep-stats__label">
+                    <span class="sleep-stats__name">{{ row.label }}</span>
+                  </div>
+
+                  <div class="sleep-stats__value-wrap">
+                    <span class="sleep-stats__value">{{ row.value }}</span>
+                    <span
+                      v-if="row.caption"
+                      class="sleep-stats__caption"
+                    >{{ row.caption }}</span>
+                  </div>
+
+                  <q-tooltip :delay="350" max-width="260px">
+                    {{ row.hint }}
+                  </q-tooltip>
+                </div>
               </div>
             </div>
-
-            <div class="col-12 col-sm sleep-tile">
-              <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceAverageDay') }}</div>
-              <div class="sleep-tile__value">{{ wakeAverageDayLabel }}</div>
-              <div class="sleep-tile__caption">
-                {{ $t('RLG.sleep.presenceDaysRecorded', {count: presenceSummary.recordedCount}) }}
-              </div>
-            </div>
-          </div>
-
-          <div class="sleep-coverage">
-            {{ $t('RLG.sleep.presenceCoverage', {
-              recorded: presenceSummary.recordedCount,
-              total: presenceSummary.totalDays,
-              percent: presenceSummary.recordedPercent
-            }) }}
-          </div>
+          </q-expansion-item>
 
           <!-- Präsenzrhythmus: 24-h-Tageszeilen à 96 Slots (15 min) -->
           <div class="sleep-timeline sleep-wake-chart q-mt-sm">
@@ -1019,6 +1581,24 @@
               <span class="sleep-timeline__title">{{ $t('RLG.sleep.presenceChartTitle') }}</span>
               <span class="sleep-timeline__range">
                 {{ formatShortDate(wakeChartStartDate) }} – {{ formatShortDate(wakeChartEndDate) }}
+              </span>
+            </div>
+
+            <div class="sleep-wake-chart__legend">
+              <span class="sleep-wake-chart__legend-item">
+                <span class="sleep-wake-chart__swatch sleep-wake-chart__swatch--awake"/>
+                {{ $t('RLG.sleep.presenceLegendAwake') }}
+              </span>
+              <span class="sleep-wake-chart__legend-item">
+                <span class="sleep-wake-chart__swatch sleep-wake-chart__swatch--confirmed"/>
+                {{ $t('RLG.sleep.presenceLegendSleepConfirmed') }}
+              </span>
+              <span class="sleep-wake-chart__legend-item">
+                <span class="sleep-wake-chart__swatch sleep-wake-chart__swatch--proposal"/>
+                {{ $t('RLG.sleep.presenceLegendSleepProposal') }}
+              </span>
+              <span class="sleep-wake-chart__legend-hint">
+                {{ $t('RLG.sleep.presencePhaseHint') }}
               </span>
             </div>
 
@@ -1036,7 +1616,7 @@
                   :key="row.dateKey"
                   class="sleep-wake-chart__row"
                   :class="{
-                    'sleep-wake-chart__row--active': wakeHover && wakeHover.dateKey === row.dateKey
+                    'sleep-wake-chart__row--active': wakeHover && wakeHover.kind !== 'sleep' && wakeHover.dateKey === row.dateKey
                   }"
                   :style="{ height: `${wakeRowHeight}px` }"
                 >
@@ -1047,6 +1627,7 @@
                     @pointermove="handleWakePointer($event, row)"
                     @pointerdown="handleWakePointer($event, row)"
                     @pointerleave="clearWakeHover($event)"
+                    @click="handleWakeTrackClick($event, row)"
                   >
                     <span
                       v-for="(run, runIndex) in row.runs"
@@ -1058,8 +1639,66 @@
                       :style="wakeRunStyle(run)"
                     />
 
+                    <div
+                      v-for="segment in row.sleepSegments"
+                      :key="`sleep-${segment.phaseId}-${row.dateKey}`"
+                      class="sleep-phase-seg"
+                      :class="{
+                        'sleep-phase-seg--confirmed': segment.phase.confirmed,
+                        'sleep-phase-seg--proposal': !segment.phase.confirmed,
+                        'sleep-phase-seg--manual': segment.phase.origin === 'manual',
+                        'sleep-phase-seg--dragging': sleepDrag.active && sleepDrag.phaseId === segment.phaseId
+                      }"
+                      :style="wakeSleepSegmentStyle(segment)"
+                      role="button"
+                      tabindex="0"
+                      :aria-label="formatSleepPhaseAria(segment.phase)"
+                      @pointerdown="startSleepPhasePointer($event, segment.phaseId)"
+                      @pointermove="handleSleepPhaseHover($event, segment.phase)"
+                      @pointerleave="clearSleepPhaseHover($event, segment.phase)"
+                      @click.stop
+                      @keydown.enter.prevent="toggleSleepPhaseConfirmed(segment.phase)"
+                      @keydown.space.prevent="toggleSleepPhaseConfirmed(segment.phase)"
+                    >
+                      <q-icon
+                        v-if="segment.continuesLeft"
+                        name="mdi-chevron-left"
+                        size="11px"
+                        class="sleep-phase-seg__continue sleep-phase-seg__continue--left"
+                        aria-hidden="true"
+                      />
+                      <q-icon
+                        v-if="segment.continuesRight"
+                        name="mdi-chevron-right"
+                        size="11px"
+                        class="sleep-phase-seg__continue sleep-phase-seg__continue--right"
+                        aria-hidden="true"
+                      />
+
+                      <q-icon
+                        v-if="segment.phase.confirmed && segment.widthPercent >= 5"
+                        :name="segment.phase.origin === 'manual' ? 'mdi-lock-outline' : 'mdi-check'"
+                        size="11px"
+                        class="sleep-phase-seg__check"
+                        aria-hidden="true"
+                      />
+
+                      <span
+                        v-if="segment.isPhaseStart"
+                        class="sleep-phase-seg__handle sleep-phase-seg__handle--start"
+                        data-sleep-handle="start"
+                        aria-hidden="true"
+                      />
+                      <span
+                        v-if="segment.isPhaseEnd"
+                        class="sleep-phase-seg__handle sleep-phase-seg__handle--end"
+                        data-sleep-handle="end"
+                        aria-hidden="true"
+                      />
+                    </div>
+
                     <span
-                      v-if="wakeHover && wakeHover.dateKey === row.dateKey"
+                      v-if="wakeHover && wakeHover.kind !== 'sleep' && wakeHover.dateKey === row.dateKey"
                       class="sleep-wake-chart__cursor"
                       :style="{ left: `${wakeHover.ratio * 100}%` }"
                     />
@@ -1100,7 +1739,10 @@
                   <span class="sleep-wake-tooltip__time">
                     {{ wakeHover.timeRange }}
                   </span>
-                  <span class="sleep-wake-tooltip__state">
+                  <span
+                    v-if="wakeHover.label"
+                    class="sleep-wake-tooltip__state"
+                  >
                     {{ wakeHover.label }}
                   </span>
                 </div>
@@ -1247,18 +1889,35 @@ import {useModulePageStore} from '@/composables/useModuleInstance'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
 
 import GlowWrapper from '@/components/general/GlowWrapper.vue'
+import GeolocationButton from '@/components/general/GeolocationButton.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QDatePickerWrapper from '@/components/general/QDatePickerWrapper.vue'
 import QTimePickerWrapper from '@/components/general/QTimePickerWrapper.vue'
 import BtnTabs from '@/components/button/BtnTabs.vue'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
 
 import {
+  PRESENCE_RETENTION_DAYS,
   PRESENCE_SLOTS_PER_DAY,
   buildPresenceSummary,
   formatMinutesOfDay,
   formatSlotRange,
   formatSlotSpan
 } from '@/services/sleep/sleepPresence'
+import {
+  PRESENCE_PHASE_EMPTY_MS,
+  PRESENCE_PHASE_MIN_DURATION_MS,
+  derivePresenceSleepPhases,
+  normalizeSleepCustomPhases,
+  normalizeSleepPhaseOverrides,
+  snapPresenceTimestamp,
+  splitSleepPhasesByDay
+} from '@/services/sleep/sleepPresencePhases'
+import {
+  buildDayData,
+  normalizeDayDataLocation
+} from '@/services/sky/dayDataService'
+import {searchPlaces as searchGeocodingPlaces} from '@/services/sky/geocodingService'
 
 import {contentMaxWidth} from '@/utils/layoutUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
@@ -1464,6 +2123,358 @@ function shiftQuickCard(kind, key, direction) {
 // aktualisiert, damit die Anzeige ohne eigenen Eingriff mitläuft.
 const now = ref(Date.now())
 
+const MOON_PHASE_KEYS = [
+  'new',
+  'waxingCrescent',
+  'firstQuarter',
+  'waxingGibbous',
+  'full',
+  'waningGibbous',
+  'lastQuarter',
+  'waningCrescent'
+]
+
+const MOON_PHASE_ICONS = [
+  'mdi-moon-new',
+  'mdi-moon-waxing-crescent',
+  'mdi-moon-first-quarter',
+  'mdi-moon-waxing-gibbous',
+  'mdi-moon-full',
+  'mdi-moon-waning-gibbous',
+  'mdi-moon-last-quarter',
+  'mdi-moon-waning-crescent'
+]
+
+// Tagesdaten aus lokaler suncalc-Berechnung (nur mit gesetztem Standort).
+const dayData = computed(() => {
+  const location = dayDataLocation.value
+
+  if (!location) {
+    return null
+  }
+
+  return buildDayData({
+    now: now.value,
+    latitude: location.latitude,
+    longitude: location.longitude
+  })
+})
+
+const SKY_DAY_MS = 24 * 60 * 60 * 1000
+const SKY_LABEL_MIN_DISTANCE = 12
+
+function skyPercent(timestamp, dayStart) {
+  return Math.max(
+    0,
+    Math.min(100, ((timestamp - dayStart) / SKY_DAY_MS) * 100)
+  )
+}
+
+function clampSkyToDay(timestamp, dayStart) {
+  return Math.max(dayStart, Math.min(dayStart + SKY_DAY_MS, timestamp))
+}
+
+// SKY-Leiste für die Tagesdaten (eine 24-h-Timeline für Sonne + Mond).
+const dayDataSky = computed(() => {
+  const data = dayData.value
+
+  if (!data) {
+    return null
+  }
+
+  const dayDate = new Date(now.value)
+
+  dayDate.setHours(0, 0, 0, 0)
+
+  const dayStart = dayDate.getTime()
+  const dayEnd = dayStart + SKY_DAY_MS
+  const isValidEvent = timestamp => (
+    Number.isFinite(Number(timestamp)) &&
+    Number(timestamp) >= dayStart &&
+    Number(timestamp) < dayEnd
+  )
+  const makeEvent = (key, tone, icon, label, timestamp) => {
+    if (!isValidEvent(timestamp)) {
+      return null
+    }
+
+    return {
+      key,
+      tone,
+      icon,
+      label,
+      time: formatTime(Number(timestamp)),
+      timestamp: Number(timestamp),
+      percent: skyPercent(Number(timestamp), dayStart)
+    }
+  }
+  const events = [
+    makeEvent(
+      'sunrise',
+      'sun',
+      'mdi-weather-sunset-up',
+      t('RLG.sleep.dayData.sunrise'),
+      data.sunrise
+    ),
+    makeEvent(
+      'sunset',
+      'sun',
+      'mdi-weather-sunset-down',
+      t('RLG.sleep.dayData.sunset'),
+      data.sunset
+    ),
+    makeEvent(
+      'moonrise',
+      'moon',
+      'mdi-moon-waxing-crescent',
+      t('RLG.sleep.dayData.moonrise'),
+      data.moonrise
+    ),
+    makeEvent(
+      'moonset',
+      'moon',
+      'mdi-moon-waning-crescent',
+      t('RLG.sleep.dayData.moonset'),
+      data.moonset
+    )
+  ].filter(Boolean)
+  const makeBand = (key, start, end, options = {}) => {
+    const clampedStart = clampSkyToDay(start, dayStart)
+    const clampedEnd = clampSkyToDay(end, dayStart)
+
+    if (clampedEnd <= clampedStart) {
+      return null
+    }
+
+    return {
+      key,
+      leftPercent: skyPercent(clampedStart, dayStart),
+      widthPercent: skyPercent(clampedEnd, dayStart) - skyPercent(clampedStart, dayStart),
+      continuesLeft: options.continuesLeft === true,
+      continuesRight: options.continuesRight === true,
+      full: options.full === true
+    }
+  }
+  const sunBands = []
+
+  if (
+    Number.isFinite(Number(data.sunrise)) &&
+    Number.isFinite(Number(data.sunset)) &&
+    Number(data.sunrise) < Number(data.sunset)
+  ) {
+    const band = makeBand('sun', Number(data.sunrise), Number(data.sunset))
+
+    if (band) {
+      sunBands.push(band)
+    }
+  }
+
+  const moonBands = []
+
+  if (data.moonAlwaysUp) {
+    moonBands.push(makeBand('moon-all', dayStart, dayEnd, {full: true}))
+  } else if (!data.moonAlwaysDown) {
+    const rise = Number.isFinite(Number(data.moonrise))
+      ? Number(data.moonrise)
+      : null
+    const set = Number.isFinite(Number(data.moonset))
+      ? Number(data.moonset)
+      : null
+
+    if (rise !== null && set !== null) {
+      if (rise < set) {
+        const band = makeBand('moon-today', rise, set, {
+          continuesLeft: rise < dayStart,
+          continuesRight: set > dayEnd
+        })
+
+        if (band) {
+          moonBands.push(band)
+        }
+      } else {
+        const early = makeBand('moon-early', dayStart, set, {
+          continuesLeft: true
+        })
+        const late = makeBand('moon-late', rise, dayEnd, {
+          continuesRight: true
+        })
+
+        if (early) {
+          moonBands.push(early)
+        }
+
+        if (late) {
+          moonBands.push(late)
+        }
+      }
+    } else if (rise !== null) {
+      const band = makeBand('moon-rise', rise, dayEnd, {
+        continuesRight: true
+      })
+
+      if (band) {
+        moonBands.push(band)
+      }
+    } else if (set !== null) {
+      const band = makeBand('moon-set', dayStart, set, {
+        continuesLeft: true
+      })
+
+      if (band) {
+        moonBands.push(band)
+      }
+    }
+  }
+
+  const sortedEvents = [...events].sort((a, b) => a.percent - b.percent)
+  const cullLabels = list => {
+    const visible = []
+    let lastPercent = -Infinity
+
+    for (const event of list) {
+      if (event.percent - lastPercent >= SKY_LABEL_MIN_DISTANCE) {
+        visible.push(event)
+        lastPercent = event.percent
+      }
+    }
+
+    return visible
+  }
+  const dayLengthMs = (
+    Number.isFinite(Number(data.sunrise)) &&
+    Number.isFinite(Number(data.sunset)) &&
+    Number(data.sunset) > Number(data.sunrise)
+  )
+    ? Number(data.sunset) - Number(data.sunrise)
+    : null
+  const phaseKey = MOON_PHASE_KEYS[data.moonPhaseIndex] ?? MOON_PHASE_KEYS[0]
+  const phaseIcon = MOON_PHASE_ICONS[data.moonPhaseIndex] ?? 'mdi-moon-full'
+
+  return {
+    dayStart,
+    sunrise: data.sunrise,
+    sunset: data.sunset,
+    moonrise: data.moonrise,
+    moonset: data.moonset,
+    dayLengthMs,
+    sunBands: sunBands.filter(Boolean),
+    moonBands: moonBands.filter(Boolean),
+    events: sortedEvents,
+    sunLabels: cullLabels(sortedEvents.filter(event => event.tone === 'sun')),
+    moonLabels: cullLabels(sortedEvents.filter(event => event.tone === 'moon')),
+    nowPercent: skyPercent(now.value, dayStart),
+    moonPhaseKey: phaseKey,
+    moonPhaseIcon: phaseIcon,
+    moonAlwaysUp: data.moonAlwaysUp === true,
+    moonAlwaysDown: data.moonAlwaysDown === true,
+    moonIlluminationPercent: data.moonIlluminationPercent
+  }
+})
+
+const DAY_AXIS_HOURS = [0, 6, 12, 18, 24]
+const skyEventDetailKey = ref('')
+const skyLaneMenuKey = ref('')
+
+function formatSkyDetailTime(timestamp) {
+  return Number.isFinite(Number(timestamp)) && Number(timestamp) > 0
+    ? formatTime(Number(timestamp))
+    : '—'
+}
+
+const skySunDetailRows = computed(() => {
+  const sky = dayDataSky.value
+
+  if (!sky) {
+    return []
+  }
+
+  return [
+    {
+      key: 'sunrise',
+      icon: 'mdi-weather-sunset-up',
+      label: t('RLG.sleep.dayData.sunrise'),
+      value: formatSkyDetailTime(sky.sunrise)
+    },
+    {
+      key: 'sunset',
+      icon: 'mdi-weather-sunset-down',
+      label: t('RLG.sleep.dayData.sunset'),
+      value: formatSkyDetailTime(sky.sunset)
+    },
+    {
+      key: 'dayLength',
+      icon: 'mdi-timer-outline',
+      label: t('RLG.sleep.dayData.dayLength'),
+      value: sky.dayLengthMs !== null
+        ? formatDuration(sky.dayLengthMs / 1000)
+        : '—'
+    }
+  ]
+})
+
+const skyMoonDetailRows = computed(() => {
+  const sky = dayDataSky.value
+
+  if (!sky) {
+    return []
+  }
+
+  const phaseLabel = t(`RLG.sleep.dayData.moonPhases.${sky.moonPhaseKey}`)
+  const rows = [
+    {
+      key: 'moonrise',
+      icon: 'mdi-moon-waxing-crescent',
+      label: t('RLG.sleep.dayData.moonrise'),
+      value: sky.moonAlwaysUp
+        ? t('RLG.sleep.dayData.moonAllDay')
+        : (sky.moonAlwaysDown
+          ? t('RLG.sleep.dayData.moonNotVisible')
+          : formatSkyDetailTime(sky.moonrise))
+    },
+    {
+      key: 'moonset',
+      icon: 'mdi-moon-waning-crescent',
+      label: t('RLG.sleep.dayData.moonset'),
+      value: sky.moonAlwaysUp
+        ? t('RLG.sleep.dayData.moonAllDay')
+        : (sky.moonAlwaysDown
+          ? t('RLG.sleep.dayData.moonNotVisible')
+          : formatSkyDetailTime(sky.moonset))
+    },
+    {
+      key: 'moonPhase',
+      icon: sky.moonPhaseIcon,
+      label: t('RLG.sleep.dayData.moonPhase'),
+      value: phaseLabel,
+      caption: t('RLG.sleep.dayData.illumination', {
+        percent: sky.moonIlluminationPercent
+      })
+    }
+  ]
+
+  return rows
+})
+
+function toggleSkyLaneMenu(key) {
+  skyLaneMenuKey.value = skyLaneMenuKey.value === key ? '' : key
+}
+
+function clearSkyLaneMenu(key) {
+  if (skyLaneMenuKey.value === key) {
+    skyLaneMenuKey.value = ''
+  }
+}
+
+function toggleSkyEventDetail(key) {
+  skyEventDetailKey.value = skyEventDetailKey.value === key ? '' : key
+}
+
+function clearSkyEventDetail(key) {
+  if (skyEventDetailKey.value === key) {
+    skyEventDetailKey.value = ''
+  }
+}
+
 // Dialog „Eintrag nachtragen/bearbeiten" (id null = neu)
 const entryDialog = reactive({
   open: false,
@@ -1505,6 +2516,206 @@ const modelData = computed(() => {
   }
 
   return modulePageStore.findModule(props.id)?.data?.[0] ?? localModelData
+})
+
+// Legacy-Statistik-Kacheln zusätzlich zur Liste anzeigen (gerätespezifisch).
+const showStatChips = computed({
+  get: () => storeConfig.settings.sleepShowStatChips === true,
+  set: (value) => {
+    storeConfig.settings.sleepShowStatChips = value === true
+    storeConfig.saveStore()
+  }
+})
+
+// Einklapp-Zustand der Statistik-Expansionen je Tab (Default zu, Gerät).
+const dayDataOpen = computed({
+  get: () => storeConfig.settings.dayDataOpen === true,
+  set: (value) => {
+    storeConfig.settings.dayDataOpen = value === true
+    storeConfig.saveStore()
+  }
+})
+
+const dayDataLocation = computed(() => (
+  normalizeDayDataLocation(storeConfig.settings.dayDataLocation)
+))
+
+const manualLatitudeInput = ref('')
+const manualLongitudeInput = ref('')
+const locationMenuOpen = ref(false)
+const placeSearchQuery = ref('')
+const placeSearchResults = ref([])
+const placeSearchLoading = ref(false)
+const placeSearchError = ref('')
+const placeSearchPerformed = ref(false)
+let placeSearchController = null
+
+const dayDataLocationLabel = computed(() => {
+  const location = dayDataLocation.value
+
+  if (!location) {
+    return ''
+  }
+
+  if (location.label) {
+    return location.label
+  }
+
+  return `${location.latitude.toFixed(4)}°, ${location.longitude.toFixed(4)}°`
+})
+
+function parseCoordinateInput(value) {
+  const raw = String(value ?? '').trim().replace(',', '.')
+
+  if (!raw) {
+    return null
+  }
+
+  const number = Number(raw)
+
+  return Number.isFinite(number) ? number : null
+}
+
+const manualLocationValid = computed(() => {
+  const latitude = parseCoordinateInput(manualLatitudeInput.value)
+  const longitude = parseCoordinateInput(manualLongitudeInput.value)
+
+  return latitude !== null &&
+    longitude !== null &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+})
+
+function setDayDataLocation(value) {
+  const normalized = normalizeDayDataLocation(value)
+
+  storeConfig.settings.dayDataLocation = normalized
+  storeConfig.saveStore()
+  return normalized
+}
+
+function handleGeolocationLocation(value) {
+  if (setDayDataLocation(value)) {
+    locationMenuOpen.value = false
+  }
+}
+
+function applyManualLocation() {
+  if (!manualLocationValid.value) {
+    return
+  }
+
+  setDayDataLocation({
+    latitude: parseCoordinateInput(manualLatitudeInput.value),
+    longitude: parseCoordinateInput(manualLongitudeInput.value)
+  })
+  locationMenuOpen.value = false
+}
+
+async function searchDayDataPlaces() {
+  const query = String(placeSearchQuery.value ?? '').trim()
+
+  if (query.length < 2) {
+    return
+  }
+
+  if (placeSearchController) {
+    placeSearchController.abort()
+  }
+
+  const controller = new AbortController()
+
+  placeSearchController = controller
+  placeSearchLoading.value = true
+  placeSearchError.value = ''
+  placeSearchPerformed.value = false
+
+  try {
+    const results = await searchGeocodingPlaces(query, {
+      language: locale.value,
+      signal: controller.signal
+    })
+
+    if (controller.signal.aborted || placeSearchController !== controller) {
+      return
+    }
+
+    placeSearchResults.value = results
+    placeSearchPerformed.value = true
+  } catch {
+    if (controller.signal.aborted || placeSearchController !== controller) {
+      return
+    }
+
+    placeSearchResults.value = []
+    placeSearchPerformed.value = true
+    placeSearchError.value = t('RLG.sleep.dayData.placeSearchError')
+  } finally {
+    if (placeSearchController === controller) {
+      placeSearchController = null
+      placeSearchLoading.value = false
+    }
+  }
+}
+
+function selectGeocodedPlace(place) {
+  if (!place) {
+    return
+  }
+
+  setDayDataLocation({
+    latitude: place.latitude,
+    longitude: place.longitude,
+    label: place.label
+  })
+  placeSearchQuery.value = ''
+  placeSearchResults.value = []
+  placeSearchPerformed.value = false
+  placeSearchError.value = ''
+  locationMenuOpen.value = false
+}
+
+watch(locationMenuOpen, isOpen => {
+  if (isOpen) {
+    return
+  }
+
+  if (placeSearchController) {
+    placeSearchController.abort()
+    placeSearchController = null
+  }
+
+  placeSearchLoading.value = false
+  placeSearchError.value = ''
+  placeSearchResults.value = []
+  placeSearchPerformed.value = false
+})
+
+watch(
+  dayDataLocation,
+  location => {
+    manualLatitudeInput.value = location ? String(location.latitude) : ''
+    manualLongitudeInput.value = location ? String(location.longitude) : ''
+  },
+  {immediate: true}
+)
+
+const sleepStatsOpen = computed({
+  get: () => storeConfig.settings.sleepStatsSleepOpen === true,
+  set: (value) => {
+    storeConfig.settings.sleepStatsSleepOpen = value === true
+    storeConfig.saveStore()
+  }
+})
+
+const wakeStatsOpen = computed({
+  get: () => storeConfig.settings.sleepStatsWakeOpen === true,
+  set: (value) => {
+    storeConfig.settings.sleepStatsWakeOpen = value === true
+    storeConfig.saveStore()
+  }
 })
 
 // Zeitraum der Statistik (im Modul gespeichert, nicht in den RLG-Settings)
@@ -1556,7 +2767,18 @@ const quickRoundOptions = computed(() => [
 ])
 
 // Tabs oben im Modul-Header: Sleep (bisheriger Inhalt) | Wake (Präsenz).
-const activeTab = ref('sleep')
+// Zuletzt aktiver Tab wird gerätespezifisch in hgc-config gemerkt.
+const activeTab = computed({
+  get: () => (
+    storeConfig.settings.sleepActiveTab === 'wake' ? 'wake' : 'sleep'
+  ),
+  set: (value) => {
+    const next = value === 'wake' ? 'wake' : 'sleep'
+
+    storeConfig.settings.sleepActiveTab = next
+    storeConfig.saveStore()
+  }
+})
 
 const tabOptions = computed(() => [
   {label: t('RLG.sleep.tabSleep'), value: 'sleep'},
@@ -1599,8 +2821,11 @@ const presenceEnabled = computed({
     storeConfig.settings.sleepPresenceEnabled = next
 
     if (!next) {
-      // Datenschutz: Ausschalten löscht gesammelte Samples sofort.
+      // Datenschutz: Ausschalten löscht gesammelte Samples und lokale
+      // Schlafphasen-Vorschläge sofort.
       storeConfig.settings.sleepPresenceDays = []
+      storeConfig.settings.sleepPresencePhaseOverrides = {}
+      storeConfig.settings.sleepPresenceCustomPhases = []
     }
 
     storeConfig.saveStore()
@@ -1860,6 +3085,77 @@ const live = computed(() => {
   }
 })
 
+// Schlafmenge der letzten 24 h (rollierend, nur plausible Sessions).
+const sleepLast24hMs = computed(() => {
+  const end = now.value
+  const start = end - (24 * 60 * 60 * 1000)
+
+  return statsSessions.value.reduce((sum, session) => {
+    const overlap = Math.max(
+      0,
+      Math.min(session.end, end) - Math.max(session.start, start)
+    )
+
+    return sum + (Number.isFinite(overlap) ? overlap : 0)
+  }, 0)
+})
+
+// Feste, dünne Statistikliste der Sleep-Ansicht (ersetzt die Kacheln).
+const sleepStatRows = computed(() => {
+  const stats = live.value
+  const avg = averages.value
+  const cover = coverage.value
+
+  return [
+    {
+      key: 'sleep24h',
+      label: t('RLG.sleep.last24hSleep'),
+      value: formatDuration(sleepLast24hMs.value / 1000),
+      caption: '',
+      hint: t('RLG.sleep.statsHintLast24h')
+    },
+    {
+      key: 'lastSleep',
+      label: t('RLG.sleep.lastSleep'),
+      value: stats.sleepDuration,
+      caption: stats.sleepRange,
+      hint: t('RLG.sleep.statsHintLastSleep')
+    },
+    {
+      key: 'currentAwake',
+      label: t('RLG.sleep.currentAwake'),
+      value: stats.awakeDuration,
+      caption: stats.awakeCaption,
+      hint: t('RLG.sleep.statsHintCurrentAwake')
+    },
+    {
+      key: 'averageSleep',
+      label: t('RLG.sleep.averageSleep'),
+      value: avg.duration,
+      caption: '',
+      hint: t('RLG.sleep.statsHintAverageSleep')
+    },
+    {
+      key: 'averageTimes',
+      label: t('RLG.sleep.averageTimes'),
+      value: avg.times,
+      caption: '',
+      hint: t('RLG.sleep.statsHintAverageTimes')
+    },
+    {
+      key: 'coverage',
+      label: t('RLG.sleep.coverageLabel'),
+      value: t('RLG.sleep.coverageShort', {
+        recorded: cover.recorded,
+        total: cover.total,
+        percent: cover.percent
+      }),
+      caption: '',
+      hint: t('RLG.sleep.statsHintSleepCoverage')
+    }
+  ]
+})
+
 // Aufwachen-Einträge, nach denen länger als 2 Tage keine Schlafphase folgt
 const longAwakeIds = computed(() => {
   const ids = new Set()
@@ -1916,8 +3212,59 @@ function formatPresenceDuration(minutes) {
 
 const wakeRows = computed(() => presenceSummary.value.rows)
 
+// Hybrid-Schlafphasen: bestätigte hgc-sleep-Sessions + lokale Vorschläge aus
+// Präsenzlücken/Custom-Fenstern. Drag-Vorschau überschreibt nur die Anzeige.
+const sleepPhases = computed(() => derivePresenceSleepPhases({
+  presenceDays: storeConfig.settings.sleepPresenceDays,
+  sessions: sleepStore.sessions,
+  overrides: storeConfig.settings.sleepPresencePhaseOverrides,
+  customPhases: storeConfig.settings.sleepPresenceCustomPhases,
+  now: now.value
+}))
+
+const sleepDrag = reactive({
+  active: false,
+  moved: false,
+  phaseId: '',
+  mode: '',
+  pointerId: null,
+  startClientX: 0,
+  trackWidth: 0,
+  originalStart: 0,
+  originalEnd: 0,
+  previewStart: 0,
+  previewEnd: 0
+})
+
+const sleepPhasesForDisplay = computed(() => {
+  const phases = sleepPhases.value
+
+  if (!sleepDrag.active || !sleepDrag.moved) {
+    return phases
+  }
+
+  return phases.map(phase => (
+    phase.id === sleepDrag.phaseId
+      ? {...phase, start: sleepDrag.previewStart, end: sleepDrag.previewEnd}
+      : phase
+  ))
+})
+
+const sleepSegmentsByDay = computed(() => splitSleepPhasesByDay(
+  sleepPhasesForDisplay.value,
+  wakeRows.value.map(row => row.dateKey)
+))
+
 // Anzeige: jüngster Tag oben, ältester unten (Daten bleiben chronologisch).
-const wakeChartRows = computed(() => [...wakeRows.value].reverse())
+const wakeChartRows = computed(() => [...wakeRows.value]
+  .reverse()
+  .map(row => ({
+    ...row,
+    sleepSegments: sleepSegmentsByDay.value.get(row.dateKey) ?? []
+  })))
+
+const hasVisibleSleepPhases = computed(() => wakeChartRows.value
+  .some(row => row.sleepSegments.length > 0))
 
 const wakeChartStartDate = computed(() => (
   wakeRows.value.length
@@ -1965,15 +3312,63 @@ const wakeAverageDayLabel = computed(() => {
   return minutes === null ? '—' : formatPresenceDuration(minutes)
 })
 
+// Feste, dünne Statistikliste der Wake-Ansicht (ersetzt die Kacheln).
+const wakeStatRows = computed(() => {
+  const summary = presenceSummary.value
+
+  return [
+    {
+      key: 'today',
+      label: t('RLG.sleep.presenceToday'),
+      value: wakeTodayRange.value,
+      caption: wakeTodayCaption.value,
+      hint: t('RLG.sleep.statsHintWakeToday')
+    },
+    {
+      key: 'wakeStart',
+      label: t('RLG.sleep.presenceWakeStart'),
+      value: wakeMedianLabel.value,
+      caption: t('RLG.sleep.presenceWakeStartCaption', {
+        count: summary.recordedCount
+      }),
+      hint: t('RLG.sleep.statsHintWakeStart')
+    },
+    {
+      key: 'averageDay',
+      label: t('RLG.sleep.presenceAverageDay'),
+      value: wakeAverageDayLabel.value,
+      caption: t('RLG.sleep.presenceDaysRecorded', {
+        count: summary.recordedCount
+      }),
+      hint: t('RLG.sleep.statsHintWakeAverage')
+    },
+    {
+      key: 'coverage',
+      label: t('RLG.sleep.coverageLabel'),
+      value: t('RLG.sleep.coverageShort', {
+        recorded: summary.recordedCount,
+        total: summary.totalDays,
+        percent: summary.recordedPercent
+      }),
+      caption: '',
+      hint: t('RLG.sleep.statsHintWakeCoverage')
+    }
+  ]
+})
+
 // Chart: eine Zeile je Tag im Zeitraum, 96 Slots (15 min) als Aktivitätsstreifen.
 const WAKE_AXIS_HOURS = [0, 6, 12, 18, 24]
 
 const wakeRowHeight = computed(() => {
-  if (rangeDays.value >= 14) {
-    return 14
+  if (rangeDays.value >= 30) {
+    return 22
   }
 
-  return rangeDays.value >= 7 ? 18 : 24
+  if (rangeDays.value >= 14) {
+    return 24
+  }
+
+  return rangeDays.value >= 7 ? 28 : 34
 })
 
 const wakeChartMaxHeight = computed(() => {
@@ -2026,6 +3421,10 @@ let wakeHoverTimer = null
  * @param {{dateKey: string, date: Date, slots: number[], activeMinutes: number}} row
  */
 function handleWakePointer(event, row) {
+  if (sleepDrag.active) {
+    return
+  }
+
   const track = event.currentTarget
   const rect = track.getBoundingClientRect()
 
@@ -2054,6 +3453,7 @@ function handleWakePointer(event, row) {
     : 0
 
   wakeHover.value = {
+    kind: 'presence',
     dateKey: row.dateKey,
     ratio,
     pointerX,
@@ -2102,7 +3502,8 @@ const wakeTooltipSize = reactive({width: 170, height: 72})
 watch(
   () => wakeHover.value
     ? [
-      wakeHover.value.dateKey,
+      wakeHover.value.kind,
+      wakeHover.value.dateKey ?? wakeHover.value.phaseId,
       wakeHover.value.timeRange,
       wakeHover.value.label,
       wakeHover.value.dayTotal
@@ -2180,6 +3581,508 @@ const wakeHoverTooltipStyle = computed(() => {
   }
 })
 
+// region SLEEP PHASES (Hybrid aus Präsenz + hgc-sleep)
+
+const SLEEP_DRAG_THRESHOLD_PX = 4
+const SLEEP_DOUBLE_TAP_MS = 350
+const SLEEP_DOUBLE_TAP_DISTANCE_PX = 18
+const DAY_MS = 24 * 60 * 60 * 1000
+const sleepLastTap = {phaseId: '', at: 0, x: 0, y: 0}
+const wakeTrackLastTap = {dateKey: '', at: 0, x: 0, y: 0}
+let sleepDragCaptureTarget = null
+
+/**
+ * Segment-Style (Prozent der 24-h-Achse).
+ * @param {{leftPercent: number, widthPercent: number}} segment
+ */
+function wakeSleepSegmentStyle(segment) {
+  return {
+    left: `${segment.leftPercent}%`,
+    width: `${Math.max(0.8, segment.widthPercent)}%`
+  }
+}
+
+/**
+ * Zeitraum einer Schlafphase (Datum + Start–Ende, ggf. über Mitternacht).
+ * @param {{start: number, end: number}} phase
+ */
+function formatSleepPhaseRange(phase) {
+  const startDate = new Date(phase.start)
+  const endDate = new Date(phase.end)
+  const sameDay = getLocalDateKey(startDate) === getLocalDateKey(endDate)
+
+  if (sameDay) {
+    return `${formatDayLabel(startDate)} · ${formatTime(phase.start)}–${formatTime(phase.end)}`
+  }
+
+  return `${formatDayLabel(startDate)} ${formatTime(phase.start)} – ` +
+    `${formatDayLabel(endDate)} ${formatTime(phase.end)}`
+}
+
+function sleepPhaseStateLabel(phase) {
+  return phase.confirmed
+    ? t('RLG.sleep.presencePhaseConfirmed')
+    : t('RLG.sleep.presencePhaseProposal')
+}
+
+function formatSleepPhaseAria(phase) {
+  const manual = phase.origin === 'manual'
+    ? ` · ${t('RLG.sleep.presencePhaseManual')}`
+    : ''
+
+  return `${sleepPhaseStateLabel(phase)}${manual}: ${formatSleepPhaseRange(phase)}`
+}
+
+function getSleepPhaseById(id) {
+  return sleepPhases.value.find(phase => phase.id === id) ?? null
+}
+
+/**
+ * Zeigt denselben Cursor-Tooltip wie die Präsenzwerte, aber mit Phasendaten.
+ * @param {PointerEvent} event
+ * @param {Object} phase
+ */
+function handleSleepPhaseHover(event, phase) {
+  if (sleepDrag.active) {
+    // Nicht stopPropagation: Pointer-Capture leitet pointermove über das
+    // Segment; der globale Drag-Listener am Window braucht das Event.
+    return
+  }
+
+  event.stopPropagation()
+
+  if (event.pointerType && event.pointerType !== 'mouse') {
+    return
+  }
+
+  const bodyRect = wakeChartBodyRef.value?.getBoundingClientRect()
+  const pointerX = bodyRect
+    ? Math.min(bodyRect.width, Math.max(0, event.clientX - bodyRect.left))
+    : 0
+  const pointerY = bodyRect
+    ? Math.min(bodyRect.height, Math.max(0, event.clientY - bodyRect.top))
+    : 0
+
+  wakeHover.value = {
+    kind: 'sleep',
+    phaseId: phase.id,
+    pointerX,
+    pointerY,
+    bodyWidth: bodyRect?.width ?? 0,
+    bodyHeight: bodyRect?.height ?? 0,
+    levelClass: phase.confirmed ? 'sleep-confirmed' : 'sleep-proposal',
+    dateLabel: sleepPhaseStateLabel(phase),
+    timeRange: formatSleepPhaseRange(phase),
+    label: phase.origin === 'manual'
+      ? t('RLG.sleep.presencePhaseManual')
+      : '',
+    dayTotal: t('RLG.sleep.presencePhaseDuration', {
+      duration: formatDuration((phase.end - phase.start) / 1000)
+    })
+  }
+}
+
+function clearSleepPhaseHover(event, phase) {
+  if (sleepDrag.active) {
+    return
+  }
+
+  if (
+    wakeHover.value?.kind === 'sleep' &&
+    (!phase || wakeHover.value.phaseId === phase.id)
+  ) {
+    wakeHover.value = null
+  }
+}
+
+function getSleepDragBounds() {
+  const today = new Date()
+
+  today.setHours(0, 0, 0, 0)
+
+  const minDate = new Date(today)
+  const maxDate = new Date(today)
+
+  minDate.setDate(minDate.getDate() - (PRESENCE_RETENTION_DAYS - 1))
+  maxDate.setDate(maxDate.getDate() + 1)
+
+  return {min: minDate.getTime(), max: maxDate.getTime()}
+}
+
+function clampSleepDragValue(value, min, max) {
+  return Math.max(min, Math.min(value, max))
+}
+
+function updateSleepDragPreview(deltaMs) {
+  const {mode, originalStart: origStart, originalEnd: origEnd} = sleepDrag
+  const bounds = getSleepDragBounds()
+
+  if (mode === 'move') {
+    const duration = Math.max(
+      origEnd - origStart,
+      PRESENCE_PHASE_MIN_DURATION_MS
+    )
+    const start = clampSleepDragValue(
+      snapPresenceTimestamp(origStart + deltaMs),
+      bounds.min,
+      Math.max(bounds.min, bounds.max - duration)
+    )
+
+    sleepDrag.previewStart = start
+    sleepDrag.previewEnd = start + duration
+    return
+  }
+
+  if (mode === 'start') {
+    const start = clampSleepDragValue(
+      snapPresenceTimestamp(origStart + deltaMs),
+      bounds.min,
+      origEnd - PRESENCE_PHASE_MIN_DURATION_MS
+    )
+
+    sleepDrag.previewStart = Math.min(start, origEnd - PRESENCE_PHASE_MIN_DURATION_MS)
+    sleepDrag.previewEnd = origEnd
+    return
+  }
+
+  const end = clampSleepDragValue(
+    snapPresenceTimestamp(origEnd + deltaMs),
+    origStart + PRESENCE_PHASE_MIN_DURATION_MS,
+    bounds.max
+  )
+
+  sleepDrag.previewStart = origStart
+  sleepDrag.previewEnd = end
+}
+
+/**
+ * Pointerdown auf einer Schlafphasen-Segmentfläche: Griffe = Start/Ende,
+ * Fläche = verschieben. Kurzes Tap wird für Doppel-Tap gemerkt.
+ * @param {PointerEvent} event
+ * @param {string} phaseId
+ */
+function startSleepPhasePointer(event, phaseId) {
+  if (event.pointerType === 'mouse' && event.button !== 0) {
+    return
+  }
+
+  const phase = getSleepPhaseById(phaseId)
+
+  if (!phase) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  const segmentElement = event.currentTarget
+  const trackElement = segmentElement.closest('.sleep-wake-chart__track')
+  const rect = trackElement?.getBoundingClientRect()
+
+  if (!rect?.width) {
+    return
+  }
+
+  const handle = event.target?.closest?.('[data-sleep-handle]')
+  const mode = handle?.dataset?.sleepHandle ?? 'move'
+
+  wakeHover.value = null
+  wakeTrackLastTap.at = 0
+  sleepDrag.active = true
+  sleepDrag.moved = false
+  sleepDrag.phaseId = phaseId
+  sleepDrag.mode = mode
+  sleepDrag.pointerId = event.pointerId
+  sleepDrag.startClientX = event.clientX
+  sleepDrag.trackWidth = rect.width
+  sleepDrag.originalStart = phase.start
+  sleepDrag.originalEnd = phase.end
+  sleepDrag.previewStart = phase.start
+  sleepDrag.previewEnd = phase.end
+
+  sleepDragCaptureTarget = segmentElement
+
+  try {
+    segmentElement.setPointerCapture?.(event.pointerId)
+  } catch {
+    // Pointer-Capture ist optional; Window-Listener unten tragen den Drag.
+  }
+
+  window.addEventListener('pointermove', onSleepDragWindowMove, {passive: false})
+  window.addEventListener('pointerup', onSleepDragWindowUp)
+  window.addEventListener('pointercancel', onSleepDragWindowCancel)
+}
+
+function removeSleepDragListeners() {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  window.removeEventListener('pointermove', onSleepDragWindowMove)
+  window.removeEventListener('pointerup', onSleepDragWindowUp)
+  window.removeEventListener('pointercancel', onSleepDragWindowCancel)
+}
+
+function resetSleepDrag() {
+  sleepDrag.active = false
+  sleepDrag.moved = false
+  sleepDrag.phaseId = ''
+  sleepDrag.mode = ''
+  sleepDrag.pointerId = null
+  sleepDrag.trackWidth = 0
+  sleepDragCaptureTarget = null
+}
+
+/**
+ * Globaler Pointermove während eines Drags: funktioniert auch, wenn das
+ * Segment beim Verschieben über Mitternacht die Tageszeile wechselt.
+ * @param {PointerEvent} event
+ */
+function onSleepDragWindowMove(event) {
+  if (!sleepDrag.active || event.pointerId !== sleepDrag.pointerId) {
+    return
+  }
+
+  const deltaX = event.clientX - sleepDrag.startClientX
+
+  if (!sleepDrag.moved && Math.abs(deltaX) < SLEEP_DRAG_THRESHOLD_PX) {
+    return
+  }
+
+  event.preventDefault()
+
+  if (!sleepDrag.moved) {
+    sleepDrag.moved = true
+    sleepLastTap.phaseId = ''
+  }
+
+  const deltaMs = (deltaX / sleepDrag.trackWidth) * DAY_MS
+
+  updateSleepDragPreview(deltaMs)
+}
+
+/**
+ * Doppel-Tap-Prüfung (gleiche Phase, kurzes Zeit-/Nähefenster).
+ * @param {string} phaseId
+ * @param {number} clientX
+ * @param {number} clientY
+ */
+function handleSleepPhaseTap(phaseId, clientX, clientY) {
+  const phase = getSleepPhaseById(phaseId)
+
+  if (!phase) {
+    return
+  }
+
+  const nowTs = Date.now()
+  const sameTap = sleepLastTap.phaseId === phaseId &&
+    nowTs - sleepLastTap.at <= SLEEP_DOUBLE_TAP_MS &&
+    Math.abs(clientX - sleepLastTap.x) <= SLEEP_DOUBLE_TAP_DISTANCE_PX &&
+    Math.abs(clientY - sleepLastTap.y) <= SLEEP_DOUBLE_TAP_DISTANCE_PX
+
+  if (sameTap) {
+    sleepLastTap.phaseId = ''
+    sleepLastTap.at = 0
+    toggleSleepPhaseConfirmed(phase)
+    return
+  }
+
+  sleepLastTap.phaseId = phaseId
+  sleepLastTap.at = nowTs
+  sleepLastTap.x = clientX
+  sleepLastTap.y = clientY
+}
+
+function releaseSleepDragCapture(event) {
+  if (!sleepDragCaptureTarget) {
+    return
+  }
+
+  try {
+    sleepDragCaptureTarget.releasePointerCapture?.(event.pointerId)
+  } catch {
+    // Ziel kann beim Zeilenwechsel bereits unmounted sein.
+  }
+}
+
+/**
+ * Globaler Pointerup: Drag committet die neue Zeit; ohne Bewegung Tap.
+ * @param {PointerEvent} event
+ */
+function onSleepDragWindowUp(event) {
+  if (!sleepDrag.active || event.pointerId !== sleepDrag.pointerId) {
+    return
+  }
+
+  event.preventDefault()
+  releaseSleepDragCapture(event)
+
+  const phaseId = sleepDrag.phaseId
+  const wasMoved = sleepDrag.moved
+  const previewStart = sleepDrag.previewStart
+  const previewEnd = sleepDrag.previewEnd
+
+  removeSleepDragListeners()
+  resetSleepDrag()
+
+  if (wasMoved) {
+    sleepLastTap.phaseId = ''
+    commitSleepPhaseDrag(phaseId, previewStart, previewEnd)
+    return
+  }
+
+  handleSleepPhaseTap(phaseId, event.clientX, event.clientY)
+}
+
+function onSleepDragWindowCancel(event) {
+  if (!sleepDrag.active || event.pointerId !== sleepDrag.pointerId) {
+    return
+  }
+
+  releaseSleepDragCapture(event)
+  removeSleepDragListeners()
+  resetSleepDrag()
+}
+
+/**
+ * Doppel-Tap auf bestätigter Präsenz-Phase (echtes Paar löschen) oder
+ * unbestätigtem Vorschlag (Paar in hgc-sleep anlegen). Manuelle Einträge
+ * werden nie per Doppel-Tap gelöscht.
+ * @param {Object} phase
+ */
+function toggleSleepPhaseConfirmed(phase) {
+  const current = getSleepPhaseById(phase.id) ?? phase
+
+  wakeHover.value = null
+  sleepLastTap.phaseId = ''
+
+  if (current.confirmed) {
+    if (
+      current.origin !== 'presence' ||
+      !current.sleepId ||
+      !current.wakeId
+    ) {
+      return
+    }
+
+    sleepStore.removeEntries([current.sleepId, current.wakeId])
+    return
+  }
+
+  sleepStore.createPresencePhaseEntries(current.start, current.end, current.id)
+}
+
+function commitSleepPhaseDrag(phaseId, start, end) {
+  const phase = getSleepPhaseById(phaseId)
+
+  if (!phase || end <= start || end - start < PRESENCE_PHASE_MIN_DURATION_MS) {
+    return
+  }
+
+  if (phase.confirmed) {
+    if (phase.sleepId && phase.wakeId) {
+      sleepStore.updateSessionEntries(phase.sleepId, phase.wakeId, {
+        start,
+        end
+      })
+    }
+
+    return
+  }
+
+  if (phase.origin === 'gap') {
+    const overrides = normalizeSleepPhaseOverrides(
+      storeConfig.settings.sleepPresencePhaseOverrides
+    )
+
+    overrides[phaseId] = {start, end}
+    storeConfig.settings.sleepPresencePhaseOverrides = overrides
+    storeConfig.saveStore()
+    return
+  }
+
+  if (phase.origin === 'custom') {
+    const custom = normalizeSleepCustomPhases(
+      storeConfig.settings.sleepPresenceCustomPhases
+    )
+    const index = custom.findIndex(item => item.id === phaseId)
+
+    if (index >= 0) {
+      custom[index] = {...custom[index], start, end}
+      storeConfig.settings.sleepPresenceCustomPhases = custom
+      storeConfig.saveStore()
+    }
+  }
+}
+
+/**
+ * Doppel-Tap auf leeren Track: erzeugt ein zentriertes 1,5-h-Fenster
+ * (Vorschlag, 15-Min-Raster) um die getappte Uhrzeit.
+ * @param {PointerEvent} event
+ * @param {{date: Date}} row
+ */
+function createEmptySleepProposalAtTap(event, row) {
+  const rect = event.currentTarget?.getBoundingClientRect?.()
+
+  if (!rect?.width || !(row.date instanceof Date)) {
+    return
+  }
+
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+  const dayStart = new Date(
+    row.date.getFullYear(),
+    row.date.getMonth(),
+    row.date.getDate()
+  ).getTime()
+  const center = snapPresenceTimestamp(dayStart + ratio * DAY_MS)
+  const start = center - (PRESENCE_PHASE_EMPTY_MS / 2)
+  const end = center + (PRESENCE_PHASE_EMPTY_MS / 2)
+  const custom = normalizeSleepCustomPhases(
+    storeConfig.settings.sleepPresenceCustomPhases
+  )
+  const id = `custom:${crypto.randomUUID()}`
+
+  custom.push({id, start, end})
+
+  storeConfig.settings.sleepPresenceCustomPhases = custom.sort(
+    (a, b) => a.start - b.start
+  )
+  storeConfig.saveStore()
+  wakeHover.value = null
+}
+
+/**
+ * Klick auf den Track außerhalb von Segmenten: zweiter Klick/Tap im
+ * Zeit-/Nähefenster erzeugt ein 1,5-h-Schlaffenster.
+ * @param {MouseEvent} event
+ * @param {{date: Date}} row
+ */
+function handleWakeTrackClick(event, row) {
+  if (event.target?.closest?.('.sleep-phase-seg')) {
+    return
+  }
+
+  const nowTs = Date.now()
+  const sameTap = wakeTrackLastTap.dateKey === getLocalDateKey(row.date) &&
+    nowTs - wakeTrackLastTap.at <= SLEEP_DOUBLE_TAP_MS &&
+    Math.abs(event.clientX - wakeTrackLastTap.x) <= SLEEP_DOUBLE_TAP_DISTANCE_PX &&
+    Math.abs(event.clientY - wakeTrackLastTap.y) <= SLEEP_DOUBLE_TAP_DISTANCE_PX
+
+  if (sameTap) {
+    wakeTrackLastTap.dateKey = ''
+    wakeTrackLastTap.at = 0
+    createEmptySleepProposalAtTap(event, row)
+    return
+  }
+
+  wakeTrackLastTap.dateKey = getLocalDateKey(row.date)
+  wakeTrackLastTap.at = nowTs
+  wakeTrackLastTap.x = event.clientX
+  wakeTrackLastTap.y = event.clientY
+}
+
+// endregion SLEEP PHASES
+
 // Schlafrhythmus-Chart: Wach = obere Linie, Schlaf = untere Linie.
 // Übergänge sind kurze S-Kurven statt harter Sprünge.
 const TIMELINE_WIDTH = 600
@@ -2191,11 +4094,10 @@ const TIMELINE_BOTTOM_Y = 88
 // aus dem Header (3/7/14/30), ohne versteckte 30-Tage-Historie.
 const chartStart = computed(() => rangeStart.value)
 
-// Übergänge Wach↔Schlaf sollen ca. 60 min abbilden (30 min je Flanke).
-// Mindestbreite in Chart-Einheiten, damit die Flanke bei 30 Tagen nicht
-// sub-pixel verschwindet.
-const TIMELINE_TRANSITION_MS = 60 * 60 * 1000
-const TIMELINE_TRANSITION_MIN_RADIUS = 0.5
+// Übergänge Wach↔Schlaf: ca. 15 min gesamt (7,5 min je Flanke), asymmetrisch
+// (Wach-Seite hart, Schlaf-Seite weich) ohne die alte ~1 h-Drift.
+const TIMELINE_TRANSITION_MS = 15 * 60 * 1000
+const TIMELINE_TRANSITION_MIN_RADIUS = 0.05
 
 // Ab wann eine Phase als untypisch gilt und gestrichelt gezeichnet wird:
 // Schlaf ab 16 h, Wach ab 24 h (jeweils ab dem Start der Phase).
@@ -2276,10 +4178,18 @@ const timelinePath = computed(() => {
 
     const fromY = yOf(state)
     const toY = yOf(entry.kind)
+    const fromIsSleep = fromY === TIMELINE_BOTTOM_Y
+    const toIsSleep = toY === TIMELINE_BOTTOM_Y
+    // Asymmetrisches Ease: Schlaf-Seite weich (horizontale Tangente),
+    // Wach-Seite hart (steiler Ein-/Austritt) – Richtung egal.
+    const control1X = fromIsSleep ? x - radius / 2 : x - radius * 0.65
+    const control1Y = fromIsSleep ? fromY : fromY + ((toY - fromY) * 0.55)
+    const control2X = toIsSleep ? x + radius / 2 : x + radius * 0.65
+    const control2Y = toIsSleep ? toY : toY - ((toY - fromY) * 0.55)
 
     parts.push(
-      `C ${round(x - radius / 2)} ${fromY}, ` +
-      `${round(x + radius / 2)} ${toY}, ` +
+      `C ${round(control1X)} ${round(control1Y)}, ` +
+      `${round(control2X)} ${round(control2Y)}, ` +
       `${round(x + radius)} ${toY}`
     )
 
@@ -2574,6 +4484,13 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  removeSleepDragListeners()
+  resetSleepDrag()
+
+  if (placeSearchController) {
+    placeSearchController.abort()
+    placeSearchController = null
+  }
 
   if (clockTimer) {
     clearInterval(clockTimer)
@@ -3473,6 +5390,643 @@ body.body--light .sleep-range {
   opacity: 0.6;
 }
 
+/* Statistik-Expansion: feste dünne Liste, optionale Legacy-Chips oben. */
+.sleep-stats {
+  margin-top: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--q-primary) 4%, transparent);
+}
+
+.sleep-stats :deep(.sleep-stats__header) {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+.sleep-stats__body {
+  padding: 2px 10px 6px;
+}
+
+.sleep-stats__chips {
+  padding-top: 4px;
+  padding-bottom: 6px;
+}
+
+.sleep-day-data .sleep-stats__body {
+  display: flex;
+  flex-direction: column;
+}
+
+.sleep-day-data__separator {
+  order: -1;
+  margin: 0 0 8px;
+}
+
+.sleep-day-data__location {
+  order: -2;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 4px;
+  border-top: 0;
+}
+
+.sleep-day-data {
+  --sky-sun: #f2b84b;
+  --sky-moon: #a9a3ff;
+}
+
+body.body--light .sleep-day-data {
+  --sky-sun: #b45309;
+  --sky-moon: #5b58d6;
+}
+
+.sleep-day-data__time-only {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 2px 3px;
+  font-size: 0.7rem;
+}
+
+.sleep-day-data__time-icon {
+  color: var(--q-primary);
+  opacity: 0.8;
+}
+
+.sleep-day-data__time-label {
+  opacity: 0.65;
+}
+
+.sleep-day-data__time-value {
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.sleep-day-data__sky {
+  --sky-label-w: 46px;
+}
+
+.sleep-day-data__sky-now-row {
+  position: relative;
+  height: 14px;
+  margin-left: calc(var(--sky-label-w) + 6px);
+}
+
+.sleep-day-data__sky-now-bubble {
+  position: absolute;
+  top: 0;
+  height: 14px;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--q-secondary);
+  color: var(--q-primary);
+  font-size: 0.58rem;
+  font-weight: 600;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sleep-day-data__sky-body {
+  display: grid;
+  grid-template-columns: var(--sky-label-w) minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: stretch;
+}
+
+.sleep-day-data__sky-lane-labels {
+  display: flex;
+  flex-direction: column;
+}
+
+.sleep-day-data__sky-lane-labels > span {
+  height: 12px;
+}
+
+.sleep-day-data__sky-lane-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 14px;
+  font-size: 0.56rem;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0.8;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.sleep-day-data__sky-lane-label:hover,
+.sleep-day-data__sky-lane-label:focus-visible {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  opacity: 1;
+  outline: none;
+}
+
+.sleep-day-data__sky-lane-label .q-icon {
+  display: block;
+  flex: none;
+}
+
+.sleep-day-data__sky-lane-label--sun {
+  color: var(--sky-sun);
+}
+
+.sleep-day-data__sky-lane-label--moon {
+  color: var(--sky-moon);
+}
+
+.sleep-day-data__sky-tracks {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.sleep-day-data__sky-lane {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, currentColor 8%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 25% 100%;
+}
+
+/* Vergangene Zeit dezent abdunkeln, Zukunft bleibt heller. */
+.sleep-day-data__sky-lane::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: var(--sky-now-percent, 0%);
+  border-radius: 999px 0 0 999px;
+  background: rgba(0, 0, 0, 0.16);
+  pointer-events: none;
+}
+
+body.body--light .sleep-day-data__sky-lane::after {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.sleep-day-data__sky-lane-times {
+  position: relative;
+  height: 12px;
+}
+
+.sleep-day-data__sky-lane-time {
+  position: absolute;
+  top: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 10px;
+  padding: 0 2px;
+  border-radius: 3px;
+  transform: translateX(-50%);
+  font-size: 0.5rem;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+  cursor: pointer;
+}
+
+.sleep-day-data__sky-lane-time:hover,
+.sleep-day-data__sky-lane-time:focus-visible {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  opacity: 1;
+  outline: none;
+}
+
+.sleep-day-data__sky-lane-time .q-icon {
+  display: block;
+  flex: none;
+}
+
+.sleep-day-data__sky-lane-time--sun {
+  color: var(--sky-sun);
+}
+
+.sleep-day-data__sky-lane-time--moon {
+  color: var(--sky-moon);
+}
+
+.sleep-day-data__sky-band {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 2px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.sleep-day-data__sky-band--sun {
+  background: color-mix(in srgb, var(--sky-sun) 70%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--sky-sun) 30%, transparent);
+}
+
+.sleep-day-data__sky-band--moon {
+  background: color-mix(in srgb, var(--sky-moon) 55%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--sky-moon) 25%, transparent);
+}
+
+.sleep-day-data__sky-band--full {
+  background: color-mix(in srgb, var(--sky-moon) 32%, transparent);
+}
+
+.sleep-day-data__sky-band-arrow {
+  flex: none;
+  display: block;
+  margin: 0 -1px;
+  color: var(--sky-moon);
+  opacity: 0.9;
+}
+
+.sleep-day-data__sky-lane-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.55rem;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.sleep-day-data__sky-now-line {
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  z-index: 4;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--q-primary);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.sleep-day-data__sky-axis {
+  position: relative;
+  height: 14px;
+  margin-top: 2px;
+  margin-left: calc(var(--sky-label-w) + 6px);
+  font-size: 0.54rem;
+  line-height: 1;
+  opacity: 0.5;
+}
+
+.sleep-day-data__sky-axis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.sleep-day-data__sky-axis span:first-child {
+  transform: none;
+}
+
+.sleep-day-data__sky-axis span:last-child {
+  transform: translateX(-100%);
+}
+
+.sleep-sky-detail,
+.sleep-lane-detail {
+  --sky-sun: #f2b84b;
+  --sky-moon: #a9a3ff;
+}
+
+body.body--light .sleep-sky-detail,
+body.body--light .sleep-lane-detail {
+  --sky-sun: #b45309;
+  --sky-moon: #5b58d6;
+}
+
+.sleep-sky-detail {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+
+.sleep-sky-detail--sun .sleep-sky-detail__icon {
+  color: var(--sky-sun);
+}
+
+.sleep-sky-detail--moon .sleep-sky-detail__icon {
+  color: var(--sky-moon);
+}
+
+.sleep-sky-detail__icon {
+  display: block;
+  flex: none;
+}
+
+.sleep-sky-detail__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sleep-sky-detail__label {
+  font-weight: 500;
+}
+
+.sleep-sky-detail__time {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.sleep-lane-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 224px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+}
+
+.sleep-lane-detail__title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.sleep-lane-detail__title .q-icon {
+  display: block;
+  flex: none;
+}
+
+.sleep-lane-detail--sun .sleep-lane-detail__title,
+.sleep-lane-detail--sun .sleep-lane-detail__label .q-icon,
+.sleep-lane-detail--sun .sleep-lane-detail__value {
+  color: var(--sky-sun);
+}
+
+.sleep-lane-detail--moon .sleep-lane-detail__title,
+.sleep-lane-detail--moon .sleep-lane-detail__label .q-icon,
+.sleep-lane-detail--moon .sleep-lane-detail__value {
+  color: var(--sky-moon);
+}
+
+.sleep-lane-detail__rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.sleep-lane-detail__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.sleep-lane-detail__row:first-child {
+  border-top: 0;
+}
+
+.sleep-lane-detail__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.64rem;
+  line-height: 1.2;
+  opacity: 0.75;
+}
+
+.sleep-lane-detail__label .q-icon {
+  display: block;
+  flex: none;
+}
+
+.sleep-lane-detail__value-wrap {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+}
+
+.sleep-lane-detail__value {
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sleep-lane-detail__caption {
+  font-size: 0.58rem;
+  line-height: 1.2;
+  opacity: 0.55;
+}
+
+.sleep-day-data__location-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.sleep-day-data__add-location {
+  flex: 0 1 auto;
+}
+
+.sleep-day-data__location-current {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  min-width: 0;
+  font-size: 0.68rem;
+  line-height: 1.3;
+  opacity: 0.75;
+}
+
+.sleep-day-data__location-current span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sleep-day-data__location-settings {
+  flex: none;
+}
+
+.sleep-day-data__hint {
+  font-size: 0.62rem;
+  line-height: 1.25;
+  opacity: 0.6;
+}
+
+.sleep-location-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 272px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+}
+
+.sleep-location-menu__title {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.sleep-location-menu__search {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sleep-location-menu__search-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sleep-location-menu__search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sleep-location-menu__hint {
+  font-size: 0.6rem;
+  line-height: 1.25;
+  opacity: 0.55;
+}
+
+.sleep-location-menu__error {
+  font-size: 0.62rem;
+  line-height: 1.25;
+  color: var(--q-negative);
+}
+
+.sleep-location-menu__results {
+  max-height: 138px;
+  overflow-y: auto;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--q-primary) 4%, transparent);
+}
+
+.sleep-location-menu__result {
+  min-height: 32px;
+  padding: 3px 6px;
+}
+
+.sleep-location-menu__result :deep(.q-item__label) {
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.sleep-location-menu__result :deep(.q-item__label--caption) {
+  font-size: 0.6rem;
+  opacity: 0.6;
+}
+
+.sleep-location-menu__manual {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.sleep-location-menu__coord {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sleep-stats__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.sleep-stats__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 2px;
+  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  cursor: help;
+}
+
+.sleep-stats__row:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--q-primary) 55%, transparent);
+  outline-offset: -2px;
+}
+
+.sleep-stats__row:first-child {
+  border-top: 0;
+}
+
+.sleep-stats__label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sleep-stats__name {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  opacity: 0.72;
+}
+
+.sleep-stats__value-wrap {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  min-width: 0;
+  max-width: 62%;
+  text-align: right;
+}
+
+.sleep-stats__caption {
+  font-size: 0.62rem;
+  line-height: 1.2;
+  text-align: right;
+  opacity: 0.5;
+}
+
+.sleep-stats__value {
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 .sleep-implausible {
   display: flex;
   align-items: center;
@@ -4239,6 +6793,66 @@ body.body--light .sleep-history__warning {
   margin-top: 0;
 }
 
+// Farben/Ebenen des Hybrid-Charts: Präsenz bleibt Primary (Teal),
+// Schlafphasen nutzen ein eigenes Nacht-Indigo (bestätigt gefüllt, Vorschlag
+// gestrichelt). Dark/ Light kontrastieren jeweils eigenständig.
+.sleep-wake-chart {
+  --sleep-phase-confirmed: #8f86ff;
+  --sleep-phase-confirmed-fg: #11131f;
+  --sleep-phase-proposal: #b7b1ff;
+  --sleep-phase-box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+body.body--light .sleep-wake-chart {
+  --sleep-phase-confirmed: #5b58d6;
+  --sleep-phase-confirmed-fg: #ffffff;
+  --sleep-phase-proposal: #4f4bc4;
+  --sleep-phase-box-shadow: 0 3px 8px rgba(35, 32, 100, 0.18);
+}
+
+.sleep-wake-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 0.6rem;
+  line-height: 1.2;
+  opacity: 0.85;
+}
+
+.sleep-wake-chart__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.sleep-wake-chart__swatch {
+  flex: none;
+  width: 14px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.sleep-wake-chart__swatch--awake {
+  background: color-mix(in srgb, var(--q-primary) 70%, transparent);
+}
+
+.sleep-wake-chart__swatch--confirmed {
+  background: var(--sleep-phase-confirmed);
+}
+
+.sleep-wake-chart__swatch--proposal {
+  border: 1px dashed var(--sleep-phase-proposal);
+  background: color-mix(in srgb, var(--sleep-phase-proposal) 16%, transparent);
+}
+
+.sleep-wake-chart__legend-hint {
+  flex: 1 1 100%;
+  opacity: 0.65;
+}
+
 .sleep-wake-chart__body {
   --sleep-wake-label-w: 56px;
   position: relative;
@@ -4278,9 +6892,9 @@ body.body--light .sleep-history__warning {
 
 .sleep-wake-chart__track {
   position: relative;
-  height: calc(100% - 5px);
-  max-height: 12px;
-  min-height: 6px;
+  height: calc(100% - 8px);
+  max-height: 18px;
+  min-height: 10px;
   overflow: hidden;
   border-radius: 999px;
   background-color: color-mix(in srgb, var(--q-primary) 10%, transparent);
@@ -4290,12 +6904,14 @@ body.body--light .sleep-history__warning {
     transparent 1px
   );
   background-size: 25% 100%;
+  touch-action: manipulation;
 }
 
 .sleep-wake-chart__fill {
   position: absolute;
   top: 0;
   bottom: 0;
+  z-index: 1;
   border-radius: 999px;
   background: color-mix(in srgb, var(--q-primary) 70%, transparent);
 }
@@ -4308,10 +6924,116 @@ body.body--light .sleep-history__warning {
   position: absolute;
   top: 0;
   bottom: 0;
+  z-index: 3;
   width: 1px;
   background: currentColor;
-  opacity: 0.35;
+  opacity: 0.5;
   pointer-events: none;
+}
+
+/* Schlafphasen-Segmente (24-h-Track): unbestätigt gestrichelt/transparent,
+   bestätigt gefüllt mit Haken; Endgriffe = resize, Mitte = move. */
+.sleep-phase-seg {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  z-index: 2;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 2px;
+  overflow: visible;
+  border-radius: 5px;
+
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    box-shadow 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.sleep-phase-seg--confirmed {
+  background: var(--sleep-phase-confirmed);
+  color: var(--sleep-phase-confirmed-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent);
+}
+
+.sleep-phase-seg--proposal {
+  border: 1px dashed var(--sleep-phase-proposal);
+  background: color-mix(in srgb, var(--sleep-phase-proposal) 16%, transparent);
+  color: var(--sleep-phase-proposal);
+}
+
+.sleep-phase-seg:hover {
+  box-shadow: var(--sleep-phase-box-shadow);
+}
+
+.sleep-phase-seg--dragging {
+  z-index: 4;
+  cursor: grabbing;
+  box-shadow: var(--sleep-phase-box-shadow);
+  opacity: 0.92;
+}
+
+.sleep-phase-seg__check {
+  flex: none;
+  pointer-events: none;
+}
+
+.sleep-phase-seg__continue {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.sleep-phase-seg__continue--left {
+  left: 1px;
+}
+
+.sleep-phase-seg__continue--right {
+  right: 1px;
+}
+
+.sleep-phase-seg__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 8px;
+  border-radius: 4px;
+
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.sleep-phase-seg__handle::before {
+  content: '';
+
+  width: 2px;
+  height: 58%;
+  border-radius: 2px;
+
+  background: currentColor;
+  opacity: 0.9;
+}
+
+.sleep-phase-seg__handle--start {
+  left: -4px;
+}
+
+.sleep-phase-seg__handle--end {
+  right: -4px;
 }
 
 .sleep-wake-chart__axis-row {
@@ -4400,6 +7122,17 @@ body.body--light .sleep-wake-tooltip {
   background: var(--q-primary);
   opacity: 1;
   box-shadow: 0 0 6px color-mix(in srgb, var(--q-primary) 65%, transparent);
+}
+
+.sleep-wake-tooltip__dot--sleep-confirmed {
+  background: var(--sleep-phase-confirmed);
+  opacity: 1;
+}
+
+.sleep-wake-tooltip__dot--sleep-proposal {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sleep-phase-proposal);
+  opacity: 1;
 }
 
 .sleep-wake-tooltip__line {
