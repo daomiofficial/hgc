@@ -1,5 +1,5 @@
 <!--
-  Shine-Overlay – kurzer Lichtschein („ZACK“-Flash) als Testdesign SH1/SH2.
+  Shine-Overlay – kurzer Lichtschein („ZACK“-Flash) als Testdesign SH1/SH2/SH3.
 
   Aufbau:
   • Ovaler Bereich mittig auf dem Screen (oben/unten länger als links/rechts),
@@ -9,18 +9,35 @@
     seitliches Schwanken – so verschlingen sie sich leicht.
   • SH2 (`drift`): zusätzlich wandern die Streifen langsam nach rechts, jeder
     mit eigener Geschwindigkeit; Schwanken, Steigen und Flash laufen weiter.
+  • SH3 (`drift` + `fullscreen`, `flash=false`): Vollbild nur mit Streifen,
+    ohne Licht-Flash; alle Linien bedecken die ganze Seite.
+  • SH3-2 (`drift` + `fullscreen`): wie SH3, zusätzlich mit dem hellen
+    Flash über die ganze Seite.
+  Laufzeit SH3/SH3-2: 6,4 s mit langsamem Ausfaden (4,8 s).
   • Ablauf (4,2 s): 1,2 s langsam aufladen, 0,4 s Flash (schneller „ZACK“-
     Sprung auf den Peak), danach 2,6 s linear ausfaden.
 -->
 <template>
-  <Teleport to="body">
+  <Teleport
+    to="body"
+    :disabled="within"
+  >
     <div
       v-if="active"
       class="shine-overlay"
+      :class="{
+        'shine-overlay--fullscreen': fullscreen,
+        'shine-overlay--no-flash': !flash,
+        'shine-overlay--within': within,
+        'shine-overlay--over-header': overHeader
+      }"
       :style="{color}"
       aria-hidden="true"
     >
-      <div class="shine-overlay__ellipse">
+      <div
+        class="shine-overlay__ellipse"
+        :class="{'shine-overlay__ellipse--fullscreen': fullscreen}"
+      >
         <svg
           class="shine-overlay__svg"
           viewBox="0 0 100 100"
@@ -72,7 +89,10 @@
           />
         </svg>
 
-        <span class="shine-overlay__flash" />
+        <span
+          v-if="flash"
+          class="shine-overlay__flash"
+        />
       </div>
     </div>
   </Teleport>
@@ -89,7 +109,19 @@ const props = defineProps({
   color: {type: String, default: '#fff4cc'},
 
   // true = SH2: Streifen wandern langsam nach rechts, mit eigenen Tempi.
-  drift: {type: Boolean, default: false}
+  drift: {type: Boolean, default: false},
+
+  // true = SH3: Vollbild ohne Oval/Rand-Fade, längerer Lauf + langsamer Fade-out.
+  fullscreen: {type: Boolean, default: false},
+
+  // false = SH3 (nur Linien, kein Licht-Flash); SH3-2 behält den Flash.
+  flash: {type: Boolean, default: true},
+
+  // true = im Container der Testbühne statt bildschirmfüllend.
+  within: {type: Boolean, default: false},
+
+  // true = Vollbild über dem Header (z-index 9992); false = darunter.
+  overHeader: {type: Boolean, default: true}
 })
 
 const stripes = ref([])
@@ -113,11 +145,16 @@ function randomBetween(min, max) {
  */
 function buildStripes() {
   const isDrift = props.drift
-  const count = Math.round(randomBetween(16, 22))
+  const isFull = props.fullscreen
+  // SH3 füllt die ganze Fläche: mehr Streifen und Startpunkte über die
+  // volle Viewport-Breite (inklusive leichtem Überstand an den Rändern).
+  const count = Math.round(isFull ? randomBetween(20, 28) : randomBetween(16, 22))
   const list = []
 
   for (let index = 0; index < count; index += 1) {
-    const bottom = isDrift ? randomBetween(2, 84) : randomBetween(4, 96)
+    const bottom = isFull
+      ? randomBetween(-4, 104)
+      : (isDrift ? randomBetween(2, 84) : randomBetween(4, 96))
     const top = bottom + randomBetween(-6, 6)
     const controlLow = bottom + randomBetween(-5, 5)
     const controlHigh = top + randomBetween(-5, 5)
@@ -162,10 +199,22 @@ watch(
 .shine-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9990;
+  z-index: 1002;
 
   overflow: hidden;
   pointer-events: none;
+}
+
+.shine-overlay--over-header:not(.shine-overlay--within) {
+  z-index: 9992;
+}
+
+.shine-overlay--within {
+  position: absolute;
+  z-index: 3;
+
+  width: 100%;
+  height: 100%;
 }
 
 /* Ovaler Bereich: mittig, vertikal länger als horizontal, Rand weich. */
@@ -203,6 +252,45 @@ watch(
   animation: shine-scene 4.2s linear both;
 }
 
+/* SH3: Vollbild – kein Oval/Radius/Maske, kein Rand-Fade. Feste 100vw×100vh
+   Fläche, damit die Szene unabhängig vom Layout über die ganze Seite läuft. */
+.shine-overlay--fullscreen {
+  width: 100vw;
+  height: 100vh;
+}
+
+.shine-overlay--within.shine-overlay--fullscreen {
+  width: 100%;
+  height: 100%;
+}
+
+.shine-overlay--fullscreen .shine-overlay__ellipse,
+.shine-overlay__ellipse--fullscreen {
+  position: fixed;
+  inset: 0;
+
+  width: 100vw;
+  height: 100vh;
+
+  overflow: hidden;
+
+  border-radius: 0;
+
+  transform: none;
+
+  -webkit-mask-image: none;
+  mask-image: none;
+
+  animation: shine-scene-full 6.4s linear both;
+}
+
+.shine-overlay--within .shine-overlay__ellipse--fullscreen {
+  position: absolute;
+
+  width: 100%;
+  height: 100%;
+}
+
 /*
  * 4,2 s: 0–28,6 % langsam aufladen, 28,6–38,1 % Flash (0,4 s, mit schnellem
  * ZACK-Sprung bei 29,2 %), danach 38,1–100 % linear ausfaden (2,6 s).
@@ -237,6 +325,68 @@ watch(
   }
 }
 
+/* SH3-2: 6,4 s mit Flash (1,2 s laden, 0,4 s Flash, 4,8 s langsam ausfaden). */
+@keyframes shine-scene-full {
+  0% {
+    opacity: 0;
+  }
+
+  7.8% {
+    opacity: 0.2;
+  }
+
+  15.6% {
+    opacity: 0.34;
+  }
+
+  18.75% {
+    opacity: 0.45;
+  }
+
+  19.2% {
+    opacity: 1;
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* SH3: nur Linien – weich aufladen und langsam ausfaden, ohne Flash-Sprung. */
+.shine-overlay--fullscreen.shine-overlay--no-flash .shine-overlay__ellipse {
+  animation-name: shine-scene-lines;
+}
+
+@keyframes shine-scene-lines {
+  0% {
+    opacity: 0;
+  }
+
+  7.8% {
+    opacity: 0.25;
+  }
+
+  15.6% {
+    opacity: 0.5;
+  }
+
+  18.75% {
+    opacity: 0.7;
+  }
+
+  25% {
+    opacity: 0.72;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 .shine-overlay__svg {
   display: block;
 
@@ -256,6 +406,12 @@ watch(
   animation:
     shine-stripe-sway var(--sway-dur, 3s) ease-in-out var(--sway-delay, 0s) infinite alternate,
     shine-stripe-rise 4.2s linear both;
+}
+
+.shine-overlay--fullscreen .shine-overlay__stripe {
+  animation:
+    shine-stripe-sway var(--sway-dur, 3s) ease-in-out var(--sway-delay, 0s) infinite alternate,
+    shine-stripe-rise 6.4s linear both;
 }
 
 /* Leichtes seitliches Schwanken – die Streifen verschlingen sich sanft. */
@@ -297,6 +453,49 @@ watch(
   opacity: 0;
 
   animation: shine-flash 4.2s linear both;
+}
+
+.shine-overlay--fullscreen .shine-overlay__flash {
+  animation: shine-flash-full 6.4s linear both;
+
+  /* SH3: kein Oval-Fenster – der Flash läuft bis in die Ecken und über die
+     ganze Seite (Radius 100 % × 100 %, zusätzlicher vertikaler Lichtschleier). */
+  background:
+    radial-gradient(
+      ellipse 100% 100% at 50% 48%,
+      rgba(255, 255, 255, 0.95) 0%,
+      currentColor 38%,
+      color-mix(in srgb, currentColor 55%, transparent) 72%,
+      transparent 100%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, currentColor 30%, transparent) 100%
+    );
+}
+
+/* SH3: Flash-Peak bei 19,2 %, danach langsames Ausfaden bis 100 %. */
+@keyframes shine-flash-full {
+  0% {
+    opacity: 0;
+  }
+
+  18.75% {
+    opacity: 0;
+  }
+
+  19.2% {
+    opacity: 1;
+  }
+
+  25% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+  }
 }
 
 @keyframes shine-flash {

@@ -25,6 +25,7 @@
       class="streak-overlay"
       :class="{
         'streak-overlay--within': within,
+        'streak-overlay--over-header': overHeader,
         'streak-overlay--ray': ray,
         'streak-overlay--faded': faded
       }"
@@ -59,6 +60,9 @@ const props = defineProps({
 
   // true = im Container der Testbühne statt bildschirmfüllend.
   within: {type: Boolean, default: false},
+
+  // true = Vollbild über dem Header (z-index 9991); false = darunter.
+  overHeader: {type: Boolean, default: false},
 
   // Menge und Tempo je Design-Version.
   countMin: {type: Number, default: 30},
@@ -288,6 +292,10 @@ onBeforeUnmount(() => {
 .streak-overlay--within {
   position: absolute;
   z-index: 3;
+}
+
+.streak-overlay--over-header:not(.streak-overlay--within) {
+  z-index: 9991;
 }
 
 .streak-overlay__ray {

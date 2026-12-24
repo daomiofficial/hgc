@@ -27,6 +27,7 @@ const ROUTE_LABELS = {
   '/statistics': 'Statistics',
   '/skill-tree': 'Skill Tree',
   '/skills': 'Skills',
+  '/buffs': 'Buffs',
   '/skill-tree/manage': 'Skill Trees verwalten',
   '/skill-tree/focus': 'Skill Tree Fokus',
   '/nutrition': 'Nutrition',

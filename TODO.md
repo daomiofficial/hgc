@@ -9,12 +9,56 @@ Aktueller Arbeitsstand: **alle offenen Todos**, gruppiert nach Bereich.
 | `CHANGELOG.md` | lesbare Historie je Version/Build |
 | `/changelog` | schlanke Kurzfassung für Nutzer im Frontend |
 | `AI-README.md` | Architektur, Entscheidungen, Risiken |
+| `concepts.md` | Default-Basisdatei für Konzepte/Ideen vor der Umsetzung |
 | `SECURITY.md` | Auth/RLS/Sync-Sicherheit |
 
 **Pflege:** Pro Commit bzw. Änderungsstack abhaken oder ergänzen. Erledigtes beim
 Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
+
+## Offen – Rich-Text Toolbar & Formatierung (25.12.2026)
+
+- **Konzept:** `concepts.md` C-10. **Umgesetzt 25.12.2026:** Schriftgrößen-Dropdown (Klein/Normal/Groß/Sehr groß/Riesig, `<font size="2..6">`) und sauberes „Formatierung entfernen“ (setzt Schriftgröße/Farbe/Styles/Hüllen sowie Überschriften/Zitate/Pre auf Default zurück) in `RichTextInput.vue` + Größen-CSS in `RichTextView.vue`.
+- [ ] **`B` 🟩 🟢 · 25.12.2026:** Live-Test Schriftgrößen-Dropdown + Clear Formatting (Auswahl teilweise/komplett, verschachtelte Farben/Größen, Überschriften, Tabellen, Undo/Redo).
+- [ ] **`B` 🟩 🟡 · 25.12.2026:** Rich-Text Stufe 1: Überschriften H1–H3 / Zitat / Codeblock / Absatz, Durchstreichen, Ausrichtung, Links (inkl. `rel`/`target`-Guards) in Toolbar + CSS/Editor/View/Sanitizer ergänzen.
+- [ ] **`B` 🟩 🟢 · 25.12.2026:** Rich-Text Toolbar kompakt/erweitert für schmale Panels; fehlende Toolbar-Tooltips i18n (DE/EN).
+- [ ] **`C` ◻️ 🟠 · 25.12.2026:** Rich-Text Stufe 3: Tabellenbearbeitung (Zeile/Spalte), Highlight/Farbe (`mark`/Whitelist), Einfügen als Klartext.
+
+## Offen – Audio-Queue & Playlist-Aktionen (24.12.2026)
+
+- **Konzept:** `concepts.md` C-05 (ausgearbeitet): „Als Nächstes“ in Klickreihenfolge hinter den letzten Next-Eintrag, Labels trennen („Ans Ende der Warteschlange“ vs. „Als Nächstes“), „Nur diesen Titel abspielen“ ergänzen; Entscheidungen zu Einfügepunkt bei Titelwechsel und Startverhalten offen.
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** `useMusicPlayer.addToQueue` Einfüge-Logik + Labels + „Nur diesen Titel abspielen“ umsetzen; Queue-Metadaten/Marker, Guards bei Remove/Move/Clear/Wechsel, Tests für Reihenfolge.
+
+## Konzept – Dailies-Verbesserung, App-Zugriff & KI/Voice (24.12.2026)
+
+- **Bestand `/dailies` (geprüft 24.12.2026):** Kopf mit Titel + Stift (Edit-Toggle), Ansicht über `ModuleSelector`; im Edit-Modus getrennte Buttons für bestehende RLG-Module und Heute-Module, Drag-Sortierung (`VueDraggable`), Löschen mit Confirm; Module: `today-opener`, `today-quote`, `today-data`, `today-bars`, `today-focus`, `today-achievements`, `today-random`, `today-quick`, `dailies`; `?module=` scrollt zum Modul. Kein KI-/Voice-Einstieg, keine Inline-Konfiguration in der Ansicht, wenig Tageszusammenfassung/Reflexion.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** **Tagesziele (`today-goals`):** kompakte Akkordeon-Karte auf `/dailies` (Zeilen wie Dailies, Todos/Quests, Training); Klick auf Zeile öffnet direkt darunter eine dünne Liste der heutigen Einträge. Klick auf Eintrag = erledigt über bestehenden Buchungsweg (Dailies-/Quest-/Workout-Toggle), inkl. XP-Animation und dezenter Narrator-Meldung („Good job!“), rückgängig wo Quelle es erlaubt; keine Doppelbuchung. Konzept: `concepts.md` C-02.
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** **Tagesziele-Guards & Daten:** gemeinsame Action-Helfer aus `QuestRow`/`DailiesModule` extrahieren (gleiche Buchung/Rückbuchung, Difficulty-/Bestätigungsdialoge nicht umgehen); Quellen Stufe 1: Todos/Quests + Dailies, danach Workout-Todo klären; Konfiguration in `data[0]`, kein neuer Store; Narrator-Meldung frequenzbegrenzt/abschaltbar.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** **Dailies-Seite verbessern:** Tages-Cockpit klarer priorisieren (Überblick/Reflexion oben), Module schneller konfigurieren, Edit-UX mobil prüfen; KI-/Voice-Einstieg oben links vor den Modulen.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** **Connection & Access zu anderen Apps:** Zugriff/Teilen/Öffnen über andere Apps (Android-Intents, Deep-Links, Teilen-Menü, Browser-Integration) konzipieren und mit den bestehenden Android-Intent-Todos verbinden.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** **Voice-Aktivierung & Voice-Input:** Sprachsteuerung/-befehle für Operationen über die KI-Chat-Integration; erster Einsatz auf der Storyline-Konsole (z. B. „öffne Dailies“, „logge …“).
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** **Zentraler KI-Button:** KI-/Voice-Integration als Button auf mehreren Seiten anbieten (z. B. Dailies-Edit oben links vor den Modulen); KI hilft beim gemeinsamen Aufbau/Zusammenstellen der Module, manuelle Pflege bleibt zweite Option für geduldige Nutzer. Datenschutz/Opt-in/Provider offen.
+
+## Konzept – Reflexionen & Nutzungsbindung (24.12.2026)
+
+- **Leitidee:** Fortschritt sichtbar spiegeln, ohne zu nerven. Reflexionen laufen primär in der **Storyline-Konsole** als Feed, ausgelöst über **Questlines** (Tagesstart/Morgen, Abend, Woche) und optional dezente **Notifications**. Daten nur aus bestehenden Stores lesen (Dailies, Quests, XP/Mastery, Workouts, Schlaf, Charakterpunkte), keine Doppelbuchung.
+- [ ] **`B` 🟩 🟢 · 24.12.2026:** **Start 1 – Tagesrückblick:** „Heute geschafft“ in der Storyline-Konsole (XP, Dailies, Schlaf, 1 Satz Fortschritt; kompakt, überspringbar).
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** **Start 2 – Tages-Streak:** Serie für Dailies/Training mit Gnaden-/Freeze-Tagen statt Strafe; Anzeige in Storyline/Dailies.
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** Meilenstein-Feiern: 7/30-Tage-Serien, Level-Ups, Skill-Meilensteine mit vorhandenen Reward-Animationen feiern.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** Wochenreflexion: 3 kurze Fragen (lief gut / war schwer / nächster Schritt) als Questline-/Storyline-Eintrag.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** Erfolge/Achievements-Pflege (Phase 2): Katalog, Fortschrittsbalken, Persistenz.
+- [ ] **`B` 🟩 🟢 · 24.12.2026:** Micro-Feedback nach Aktionen: „+80 XP · 3 Tage Serie“ dezent, kein Spam.
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** Identitäts-/Kontextsatz: „Du trainierst gerade …“ + Fortschritt statt nur Zahlen.
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** Questline-Trigger (Tagesstart, Abend, Woche) + Notification-Anbindung für Reflexions-Einträge/Erinnerungen; erst nach Start 1–2.
+
+## Konzept – Bilder-Upload & KI-Vorschläge (24.12.2026)
+
+- **Leitidee:** Nutzer können Bilder hochladen, damit wir sehen, was sie z. B. gegessen haben. KI-Integration soll daraus Vorschläge ableiten (Food, Rezepte, Workout-/kcal-Kontext). Vor Umsetzung Datenschutz, Speicherort und Opt-in klären; KI nur lesend/beratend, keine automatische Buchung.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** Essen-Foto-Upload: Bilder an Nutrition-Einträge hängen (Komprimierung, lokale/Sync-Speicherung, Anzeige im Tagebuch und in der Statistik).
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** KI-Integration Food: Vorschläge basierend auf hochgeladenen Essens-Bildern (Erkennung, Kalorien/Makros, Mahlzeiten-/Rezeptvorschläge); Anbieter/API, Privacy, Opt-in und Offline-Fallback offen.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** KI-Integration Workout: Vorschläge nach erledigtem Workout anhand Trainingsdaten, kcal burned und Zielen.
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** KI-Kontext & Feedback: nur lesende Datenübergabe nach Zustimmung, Feedback („hilfreich?“), Kosten-/Latenz-/Missbrauchsgrenzen.
 
 ## Offen – Skilltree-Tiefenprüfung / Restpunkte (22.12.2026)
 
@@ -39,6 +83,30 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **`B` 🟩 🟠 · 22.12.2026:** CSS-Last pro Node senken: `drop-shadow`-/`filter`-Daueranimationen (Orbs/Gems/Crystal/Sparkles/Shine) auf statische Glows bzw. weniger Layer reduzieren; Low-Power-/Reduced-Motion-Option; `will-change` nur temporär.
 - [ ] **`B` 🟩 🟠 · 22.12.2026:** Culling/Detailstufe für 50–100+ Nodes: `onlyRenderVisibleElements` prüfen, Partikel/Ornamente ab Schwelle vereinfachen, Pointermove/rAF bündeln, Kantenpfade nur im sichtbaren Bereich berechnen; danach FPS-Messung (Performance-Tab) + Live-Test.
 
+## Konzept – Skilltree: Kalorien-/Makro-Overlay (24.12.2026)
+
+- **Konzeptionell, nicht umgesetzt:** Details in `AI-README.md` §9.3 („Kalorien-/Makro-Overlay an Skillnodes“); offene Entscheidungen: Datenquelle (manuell vs. Rezept-Verknüpfung + Refresh), Badge-Kollision unten links, Wiederverwendung der Einstellung für Rezepte/Kalorien-Tracker.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** Skillnode-Kalorien-/Makro-Overlay: Standard-Skilltree „Ernährung“ in den Skilltree-Settings wählbar machen (nur dort sichtbar), pro Skill-Node unten links kcal + Makros per Detail-Panel an/aus (Snapshot oder Rezept-Import), Guards/Export/Import; Umsetzung nach „go“.
+
+## Konzept – Skilltree: Titel-Zeilen & Multi-Bilder (24.12.2026)
+
+- **Konzeptionell, nicht umgesetzt (Besprechung/Ausarbeitung später):** Details in `concepts.md` C-07 (Titel-Zeilen im Detail-Panel) und C-08 (bis zu 50 Bilder pro Skill-Node mit horizontaler Bildzeile im Detail-Panel).
+- [x] **`B` 🟩 🟡 · 24.12.2026:** Skillnode-Titel: Einstellung im Detail-Panel „Titel-Zeilen“ (1–4, feste Zeilenhöhe/Clamp) bzw. Header-artiger Mehrzeilig-Modus; Titel-Varianten/Export/Import/Undo/2×-Zoom berücksichtigen. Konzept: `concepts.md` C-07. – Umgesetzt 25.12.2026 final wie Header-Node: `data.multiline`, Default einzeilig, kleine Checkbox „Mehrzeilig“ (Textarea + `pre-wrap`), Pille wächst als runde Box; `titleLines` verworfen.
+- [ ] **`B` 🟩 🟠 · 24.12.2026:** Skillnode-Multi-Bilder: bis zu 50 Bilder pro Node (Komprimierung/Speicherung/Guards), Detail-Panel-Bildzeile mit allen Thumbnails 1–x in einer Reihe, Cover-Auswahl; Konzept: `concepts.md` C-08; Besprechung/Ausarbeitung später.
+
+## Konzept – Abilities, Buffs & Animationen (23.12.2026)
+
+- **Konzeptionell, nicht umgesetzt:** Details in `AI-README.md` §9.19; offene Entscheidungen: Heilungs-Effekt, Ability-Freischaltung (frei/Mastery-Gate), Buff-Editor-Umfang (Seeds/User), Default-Dauer/Boost/Heilungsformel.
+- [x] **`A` 🟨 🟡 · 23.12.2026:** `FireOverlay.vue` (Feuer-Funken: rot/gelb, unten→oben) + Animations-Design-Test-Reihe „Fire / Buff“ (`ToolsTestPage.vue`, `FI1` embers / `FI2` sparks / `FI3` blaze); Props `active/variant/within/fadeOut`, Reduced-Motion-Guard. – Umgesetzt 24.12.2026; Buff-Anbindung offen.
+- [ ] **`A` 🟨 🟠 · 23.12.2026:** Buff-Engine + Stores: `hgc-buffs` (Definitionen, Sync+Backup), Laufzeit getrennt/gerätelokal, Trigger mit rollendem Zeitfenster/Cooldown/Refresh/Stacking, Event-Adapter (`workout.reps`, `nutrition.entry`), `getActiveModifiers(tool)` beim Booking + Snapshot am Eintrag.
+- [x] **`B` 🟩 🟡 · 24.12.2026:** Buff-Page `/buffs` (Alias `buff`) als Inventar-Liste: Seed-Katalog `data/buffs/buffCatalog.js` (6 Buffs) + `components/buffs/BuffAnimationOverlay.vue` verlinkt auf Fire/LightCoins; Klick toggelt an/aus (Session-State), Aktiv-Zähler + „Alle aus“. – Umgesetzt als Prototyp.
+- [ ] **`B` 🟩 🟡 · 24.12.2026:** Buffs persistieren/editieren: Store `hgc-buffs` (Sync+Backup), Editor für Animation/Dauer/Effekt/Trigger, aktive Instanzen/Countdown; Buff-Layer/Engine-Anbindung.
+- [ ] **`A` 🟨 🟠 · 23.12.2026:** Ability-Tree als Seed-Skilltree „Fähigkeiten/Abilities“: `skill`-Nodes mit `abilityId`/`buffId`/`animationId`/`tools[]`, Aktivierung pro Tool in `hgc-abilities` (Sync/Backup), Verknüpfung Ability→Buff→Animation; Skilltree-Fortschritt bleibt getrennt.
+- [ ] **`A` 🟨 🟡 · 23.12.2026:** Globale Buff-Layer in `MainLayout`: kleines Buff-Fenster (Icon/Titel/Effekt/Restzeit), Animations-Loop während Aktivität mit Performance-/Reduced-Motion-Guards, mehrere Buffs, Klick auf Details.
+- [ ] **`A` 🟨 🟠 · 23.12.2026:** Fire-Buff-Prototyp: Workout Builder 10 Reps/60 s oder 20 Reps/180 s → „Feuer-Boost“, rollende Rep-Zeitstempel, XP-Modifikator (z. B. ×1,25 für 120 s), Refresh/Cooldown statt Endlos-Trigger.
+- [ ] **`A` 🟨 🟡 · 23.12.2026:** Healing-Buff-Prototyp: Nutrition-Kalorien → Heilungsdauer (Formel/Cap konfigurierbar), bestehende `HealOverlay`-Variante + Buff-Fenster; Effekt-Hook offen (HP ist Demo).
+- [ ] **`B` 🟩 🟡 · 23.12.2026:** Guards/Doku: Buff-Modifikatoren nur beim Booking, keine rückwirkenden Änderungen; Performance-Caps für Overlays; Sync-/Backup-Grenzen; AI-README/System-Map/Changelog nach Umsetzung.
+
 ## Offen – File Sync (21.12.2026)
 
 - **Richtung:** Lokale Datei-/Ordner-Synchronisation explizit steuerbar machen (über den bestehenden FSA-Sync/Refresh hinaus): Status/Richtung pro Ebene sichtbar, kein stilles Überschreiben.
@@ -50,6 +118,12 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 - **Richtung:** Eigene Overlays sind bevorzugt (selbst pflegbar); YouTube-Controls lassen sich nicht vollständig deaktivieren und überlappen. Daher `controls: 0` in `playerVars` und alle nativen Controls durch ein eigenes Overlay ersetzen: Play/Pause, Timeline/Seek, Volumen (wie AudioPlayer); lokale `<video>`-Player gleich mit eigenem Overlay ausstatten, damit ein einheitliches Bedienmuster gilt. (Ersetzt langfristig den alten Offset-Punkt bei „Player-Toolbar überlappt native YouTube-Controls“.)
 - [ ] **`A` 🟨 🟠 · 21.12.2026:** VideoPlayer eigenes Controls-Overlay (Play/Pause, Timeline/Seek, Volumen, Mobile) + native Controls deaktivieren (`controls: 0` YouTube, `controls` lokal aus).
+- [x] **`B` 🟩 🟡 · 26.12.2026:** **Overlay-Buttons im Vollbild statt Burger-Menü:** Die weiteren Buttons (Loop, Mute/Volumen, Speed, Mini usw.) direkt in die erste Overlay-Schicht neben Vollbild/Prev/Next legen; den 3-Streifen-`menu`-Button nur noch im Mini-Player und als Fallback bei Platzmangel (schmale Breite/Mobil) mit `q-menu` zeigen. – Umgesetzt 26.12.2026 als Toolbar-Einstellung im Zahnrad des Wiedergabe-Optionen-Menüs: „Kompakte Toolbar“ (Default, bisherige Ansicht) / „Volle Toolbar“ (alle Buttons im Overlay) plus „Eine Zeile“ (Default) / „Zweizeilig“ (Kompakt-Zeile oben, Options-Zeile unten); `hgc-config.videoPlayerToolbarMode`/`videoPlayerToolbarRows`, gemeinsame Buttons in `VideoPlayerOptions.vue`.
+- [ ] **`A` 🟨 🟠 · 26.12.2026:** **Video-Mini-Player frei verschiebbar + 8-fach skalierbar:** Globalen Mini (`VideoMiniPlayer.vue`) und lokalen Auto-Mini (`VideoPlayer.vue`, `autoMiniDocked`) vereinheitlichen – Header-Drag überall, Resize an allen 4 Ecken + 4 Seiten, freie Breite/Höhe (Video contain/Letterbox), Min-/Max-Grenzen + Viewport-Clamp; doppelten Top-Left-Handle klären. Konzept: `concepts.md` C-11; noch nicht umsetzen, erst nach „go“. – Teil-Fix 26.12.2026: Auto-Mini hat den Top-Left-Griff mit proportionalem Breiten-Resize (200–640 px) bereits erhalten; Drag + 8-Griffe bleiben offen.
+- [ ] **`B` 🟩 🟡 · 26.12.2026:** **Unterschiedliche Outfading-Zeiten YouTube vs. Local Player:** Auto-Hide-/Fade-Zeiten getrennt nach Quelle konfigurieren bzw. an das jeweilige native UI-Verhalten anpassen (YouTube-iframe vs. lokales `<video>` mit nativen Controls); später prüfen/umsetzen.
+- [ ] **`B` 🟩 🟡 · 26.12.2026:** **Overlay-Toolbar neue Ansichten säubern + Gap-Toggle:** Kompakt/Voll und Ein-/Zweizeilig optisch/strukturell aufräumen (Abstände, Mobil, Dark, Konsistenz) und im Toolbar-Einstellungsmenü einen Toggle für den Button-Abstand ergänzen: „Normaler Gap“ (Default) ↔ „Tighter Gap“; gerätespezifisch in `hgc-config` (z. B. `videoPlayerToolbarGap`), wirkt auf Overlay-Zeile und Burger-Menü.
+- [x] **`A` 🟨 🟠 · 26.12.2026:** **Overlay-Auto-Hide härten (wichtig):** Ausblenden nach 4 s Inaktivität greift nicht in allen Zuständen – offenes `q-menu` (Burger/Volume/Speed) blockiert Hide nicht, `playerHovered`/`controlsHold`-Kombinationen und lokaler `<video>`-Player (Overlay bleibt beim Abspielen teils sichtbar) prüfen; Menüs beim Ausblenden sauber schließen, Guards/States zentral bündeln. – Umgesetzt 26.12.2026: `playerHovered` blockiert Hide nicht mehr (Hover zeigt/bleibt nur Aktivitäts-Trigger, 4-s-Uhr läuft bei Wiedergabe immer), Menü-Interaktionen (Burger, Settings, Volume, Speed – auch portiert) und Menü-Öffnen starten die Uhr neu, `closeOverlayMenus()` schließt alle vier Menü-States gemeinsam beim Ablauf/Moduswechsel, `speedMenuOpen` neu getrackt, lokales Video-Ende setzt `isPlaying=false` + zeigt Controls.
+- [x] **`A` 🟨 🟠 · 26.12.2026:** **Parallele Player lokal + YouTube (wichtig):** Bei lokalen Videos in 1:1/4:3 (Letterbox) ist links/rechts am Rand teils noch ein laufender YouTube-Player sichtbar; Ursache der parallelen `VideoPlayer`-Instanzen (Mini-/Ursprungs-Player, Skill-Node, `MAX_CONCURRENT_VIDEOS`) analysieren und fixen, dass nur der aktive Player sichtbar bleibt. – Umgesetzt 26.12.2026: YT.Player ersetzt/umschließt den Host im DOM außerhalb Vues Klassenbindung; neuer Vue-Wrapper `.video-youtube-host` mit `youtubeHostHidden` (`localVideoUrl`/`localVideoLoadPending`/`hasError`) blendet den iframe sicher aus, `pauseVideo()` + Stop des Progress-Pollings bei Lokalstart/Watcher/`PLAYING`-Guard verhindern paralleles Weiterlaufen (iframe bleibt versteckt „ready“).
 
 ## Offen – Konfliktdialog Rating (21.12.2026)
 
@@ -581,6 +655,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 ## Nutrition
 
 - [ ] **`B` 🟩 🟡 · 21.12.2026:** Kalorien-Tracker-Page: Header-Button verweist auf Skilltree „Rezepte“; Rezepte-Skilltree muss in den globalen Settings einstellbar/gesetzt sein (ohne Einstellung deaktiviert mit Hinweis).
+- [ ] **`C` ◻️ 🟠 · 24.12.2026:** Kalorien-Sektion/Auto-Vorschläge (später): Aus BMI + Wochenbudget automatisch die gesündeste und kcal-/makro-beste Option auswerten; Bestand zu Hause (Schrank/Vorräte) berücksichtigen. Konzept/Umsetzung folgt später.
 
 - [ ] **Zuletzt verwendete Menge je Lebensmittel (Idee, 21.11.2026):** Beim Auswählen eines Foods die zuletzt dafür eingetragene Grammzahl als Vorschlag/Chip anbieten („zuletzt 120 g“) und die Menge vorbelegen. Feste Gramm-Presets passen je nach Lebensmittel nicht (Fett 5–30 g, Fleisch 200–500 g, Apfel 50–150 g). Dafür `recent` von reinem Zeitstempel auf `{at, grams}` pro Such-ID erweitern (Migration/Sync prüfen); Rezepte ausgenommen. Nicht mit der Rezept-Schnellwahl verwechseln.
 - [ ] **USDA + BLS zusammenführen.** USDA FoodData Central (EN) als zweite Quelle importieren, auf das HGC-Schema abbilden, Duplikate erkennen, Nutzerdaten nie überschreiben. USDA: https://fdc.nal.usda.gov/download-datasets · BLS: https://blsdb.de/
@@ -721,6 +796,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## Musik
 
+- [ ] **`B` 🟩 🟡 · 26.12.2026:** **Audio-Player-Tastenkürzel prüfen/fixen:** ←/→ und A/D sollen 5 s in der Timeline springen (aktuell wirkt es eher wie 1 s; `SEEK_STEP` prüfen); mit Ctrl oder Shift + ←/→/A/D pro Tastendruck 10 % der Timeline weit springen; ↑/↓ sowie W/S = Lautstärke hoch/runter. Globalen und lokalen Handler (`handleGlobalMediaKeys` & Karten-Handler in `AudioPlayer.vue`) angleichen, Input-/Menü-Fokus respektieren, Tooltips/Hilfe prüfen.
 - [x] **Sichere Tag-Schreib-Logik (umgesetzt 08.12.2026, Prio B):** Zentraler Service `applyTrackFileMetadata()` (POPM → Tags → Rename) bündelt alle Datei-Änderungen; Tag-Rebuild im RAM mit Ziel-Padding **1 KB**, Read-Back-Check, Limit **150 MB**, **max. 30 Tags**. Der Edit-Dialog ersetzt die alten Einzelmenüs (Umbenennen, Tags, Bewertung-in-Datei). Offen: Lock pro Datei gegen parallele Writes, Temp-File-Verfahren für >150 MB, Fehler-Dialog mit Retry.
 - [x] **Tag-Diagnose im Dialog (08.12.2026):** `inspectTrackTagSpace()` zeigt freie Bytes im ID3-Tag (inkl. ersetzbarem HGC-Frame) und warnt unter 100 B; Schreiben bleibt unverändert.
 

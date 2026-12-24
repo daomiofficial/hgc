@@ -282,6 +282,308 @@ function handleEditorKeydown(event) {
   }
 }
 
+// region CLEAR FORMATTING
+
+const INLINE_FORMAT_SELECTOR = [
+  'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'sub', 'sup',
+  'font', 'span', 'small', 'big', 'mark', 'code'
+].join(',')
+
+const BLOCK_FORMAT_SELECTOR = 'h1,h2,h3,h4,h5,h6,blockquote,pre'
+
+function closestEditableBlock(node, root) {
+  let element = node?.nodeType === 1 ? node : node?.parentElement
+
+  while (element && element !== root) {
+    if ([
+      'DIV', 'P', 'LI', 'TD', 'TH',
+      'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+      'BLOCKQUOTE', 'PRE'
+    ].includes(element.tagName)) {
+      return element
+    }
+
+    element = element.parentElement
+  }
+
+  return root
+}
+
+function textLengthBefore(root, node, offset) {
+  const probe = document.createRange()
+
+  probe.selectNodeContents(root)
+  probe.setEnd(node, offset)
+
+  return probe.toString().length
+}
+
+function elementTextBounds(root, element) {
+  return {
+    start: textLengthBefore(root, element, 0),
+    end: textLengthBefore(root, element, element.childNodes.length)
+  }
+}
+
+function isElementOverlappingSelection(root, element, offsets) {
+  const bounds = elementTextBounds(root, element)
+
+  return bounds.start < offsets.end && bounds.end > offsets.start
+}
+
+function isElementFullySelected(root, element, offsets) {
+  const bounds = elementTextBounds(root, element)
+
+  return bounds.start >= offsets.start && bounds.end <= offsets.end
+}
+
+function unwrapElement(element) {
+  const parent = element.parentNode
+
+  if (!parent) {
+    return
+  }
+
+  while (element.firstChild) {
+    parent.insertBefore(element.firstChild, element)
+  }
+
+  parent.removeChild(element)
+}
+
+function resetBlockFormatting(contentEl, offsets) {
+  contentEl.querySelectorAll(BLOCK_FORMAT_SELECTOR).forEach(element => {
+    if (!isElementOverlappingSelection(contentEl, element, offsets)) {
+      return
+    }
+
+    const replacement = document.createElement('div')
+
+    while (element.firstChild) {
+      replacement.appendChild(element.firstChild)
+    }
+
+    element.replaceWith(replacement)
+  })
+}
+
+function stripFormattingAttributes(contentEl, offsets) {
+  const walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_ELEMENT)
+
+  while (walker.nextNode()) {
+    const element = walker.currentNode
+
+    if (!isElementOverlappingSelection(contentEl, element, offsets)) {
+      continue
+    }
+
+    element.removeAttribute('style')
+    element.removeAttribute('class')
+    element.removeAttribute('align')
+
+    if (element.tagName === 'FONT') {
+      element.removeAttribute('color')
+      element.removeAttribute('size')
+      element.removeAttribute('face')
+    }
+  }
+}
+
+function unwrapInlineFormatting(contentEl, offsets) {
+  const elements = [...contentEl.querySelectorAll(INLINE_FORMAT_SELECTOR)]
+  const attributeNames = ['style', 'class', 'color', 'size', 'face']
+
+  // Tiefste zuerst: verschachtelte Tags werden von innen nach außen gelöst.
+  for (let index = elements.length - 1; index >= 0; index--) {
+    const element = elements[index]
+
+    if (!contentEl.contains(element)) {
+      continue
+    }
+
+    if (!isElementOverlappingSelection(contentEl, element, offsets)) {
+      continue
+    }
+
+    if (isElementFullySelected(contentEl, element, offsets)) {
+      unwrapElement(element)
+      continue
+    }
+
+    // Nur teilweise ausgewählt: Format-Attribute entfernen.
+    attributeNames.forEach(name => element.removeAttribute(name))
+
+    if (
+      !element.attributes.length &&
+      ['FONT', 'SPAN'].includes(element.tagName)
+    ) {
+      unwrapElement(element)
+    }
+  }
+}
+
+function removeEmptyInlineFormatting(contentEl) {
+  contentEl.querySelectorAll(INLINE_FORMAT_SELECTOR).forEach(element => {
+    if (element.textContent) {
+      return
+    }
+
+    if (element.querySelector('br')) {
+      unwrapElement(element)
+      return
+    }
+
+    element.remove()
+  })
+}
+
+function textPointAtOffset(root, offset) {
+  const target = Math.max(0, Number(offset) || 0)
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let remaining = target
+  let lastText = null
+
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    const length = node.nodeValue?.length ?? 0
+
+    if (remaining <= length) {
+      return {node, offset: remaining}
+    }
+
+    remaining -= length
+    lastText = node
+  }
+
+  if (lastText) {
+    return {node: lastText, offset: lastText.nodeValue.length}
+  }
+
+  return {node: root, offset: root.childNodes.length}
+}
+
+function restoreTextSelection(root, start, end, collapsed = false) {
+  const selection = window.getSelection?.()
+
+  if (!selection) {
+    return
+  }
+
+  const range = document.createRange()
+  const startPoint = textPointAtOffset(root, start)
+
+  range.setStart(startPoint.node, startPoint.offset)
+
+  if (collapsed) {
+    range.collapse(true)
+  } else {
+    const endPoint = textPointAtOffset(root, end)
+
+    range.setEnd(endPoint.node, endPoint.offset)
+  }
+
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
+/**
+ * „Formatierung entfernen“: löscht zusätzlich zu Quasars removeFormat
+ * Schriftgrößen/Farben, Inline-Stile und Überschriften/Zitate, damit Text
+ * sicher auf der Standardschriftgröße landet.
+ */
+function clearFormattingInEditor(editor) {
+  if (props.readonly || props.disable) {
+    return
+  }
+
+  const contentEl = editor.getContentEl?.() ?? editor.contentRef?.value
+
+  if (!contentEl) {
+    return
+  }
+
+  contentEl.focus({preventScroll: true})
+  editor.caret?.restore?.()
+
+  const selection = window.getSelection?.()
+
+  if (!selection?.rangeCount) {
+    return
+  }
+
+  const initialRange = selection.getRangeAt(0)
+
+  if (!contentEl.contains(initialRange.commonAncestorContainer)) {
+    return
+  }
+
+  const wasCollapsed = initialRange.collapsed
+  const caretOffset = wasCollapsed
+    ? textLengthBefore(
+      contentEl,
+      initialRange.startContainer,
+      initialRange.startOffset
+    )
+    : null
+
+  document.execCommand('styleWithCSS', false, false)
+  document.execCommand('removeFormat')
+
+  const liveRange = selection.rangeCount
+    ? selection.getRangeAt(0)
+    : null
+
+  if (!liveRange || !contentEl.contains(liveRange.commonAncestorContainer)) {
+    return
+  }
+
+  let offsets
+
+  if (wasCollapsed) {
+    const block = closestEditableBlock(liveRange.startContainer, contentEl)
+
+    offsets = block === contentEl
+      ? {
+          start: 0,
+          end: textLengthBefore(
+            contentEl,
+            contentEl,
+            contentEl.childNodes.length
+          )
+        }
+      : elementTextBounds(contentEl, block)
+  } else {
+    offsets = {
+      start: textLengthBefore(
+        contentEl,
+        liveRange.startContainer,
+        liveRange.startOffset
+      ),
+      end: textLengthBefore(
+        contentEl,
+        liveRange.endContainer,
+        liveRange.endOffset
+      )
+    }
+  }
+
+  resetBlockFormatting(contentEl, offsets)
+  unwrapInlineFormatting(contentEl, offsets)
+  stripFormattingAttributes(contentEl, offsets)
+  removeEmptyInlineFormatting(contentEl)
+
+  if (wasCollapsed) {
+    restoreTextSelection(contentEl, caretOffset, caretOffset, true)
+  } else {
+    restoreTextSelection(contentEl, offsets.start, offsets.end)
+  }
+
+  contentEl.dispatchEvent(new Event('input', {bubbles: true}))
+  editor.refreshToolbar?.()
+}
+
+// endregion
+
 // Textfarben: QEditor bringt dafür keinen fertigen Toolbar-Eintrag mit,
 // `foreColor` ist aber ein natives contenteditable-Kommando.
 const COLOR_DEFINITIONS = {
@@ -373,7 +675,7 @@ const props = defineProps({
     type: Array,
     default: () => [
       ['bold', 'italic', 'underline'],
-      ['rich-text-color'],
+      ['rich-text-color', 'font-size'],
       ['unordered', 'ordered'],
       ['insert-csv-table'],
       ['removeFormat', 'undo', 'redo']
@@ -424,6 +726,35 @@ const textColorOptions = computed(() => [
   {value: 'color-blue', label: t('richText.colors.blue'), swatch: '#2563eb'},
   {value: 'color-purple', label: t('richText.colors.purple'), swatch: '#a855f7'}
 ])
+
+// Schriftgrößen über Quasars fontSize-Befehl (<font size="2..6">); die
+// Pixelwerte liegen zentral im Editor- und View-CSS.
+const fontSizeDefinitions = computed(() => ({
+  'font-size': {
+    type: 'dropdown',
+    icon: 'mdi-format-size',
+    fixedIcon: true,
+    label: t('richText.fontSize'),
+    tip: t('richText.fontSize'),
+    list: 'no-icons',
+    options: [
+      {cmd: 'fontSize', param: '2', tip: t('richText.sizes.small')},
+      {cmd: 'fontSize', param: '3', tip: t('richText.sizes.normal')},
+      {cmd: 'fontSize', param: '4', tip: t('richText.sizes.large')},
+      {cmd: 'fontSize', param: '5', tip: t('richText.sizes.xlarge')},
+      {cmd: 'fontSize', param: '6', tip: t('richText.sizes.huge')}
+    ]
+  }
+}))
+
+const clearFormatDefinitions = computed(() => ({
+  removeFormat: {
+    type: 'no-state',
+    icon: 'mdi-format-clear',
+    tip: t('richText.clearFormatting'),
+    handler: (event, editor) => clearFormattingInEditor(editor)
+  }
+}))
 
 // Zuletzt gesetzte Farbe: färbt das Toolbar-Icon als Rückmeldung.
 const activeTextColor = ref(null)
@@ -482,6 +813,8 @@ const editorValue = computed(() => {
 
 const mergedDefinitions = computed(() => ({
   ...COLOR_DEFINITIONS,
+  ...fontSizeDefinitions.value,
+  ...clearFormatDefinitions.value,
   ...CSV_TABLE_DEFINITION,
   ...(props.definitions ?? {})
 }))
@@ -609,6 +942,10 @@ defineExpose({
       }
     }
 
+    :deep(.q-editor__toolbar .q-btn-dropdown) {
+      padding: 0 4px;
+    }
+
     :deep(.q-editor__toolbar-group) {
       margin: 0;
     }
@@ -622,6 +959,36 @@ defineExpose({
 
     :deep(.q-editor__content) {
       overflow-wrap: anywhere;
+    }
+
+    // Schriftgrößen aus dem Toolbar-Dropdown: feste Pixelwerte, damit
+    // verschachtelte <font size>-Tags sich nicht gegenseitig aufschaukeln.
+    :deep(.q-editor__content font[size="1"]) {
+      font-size: 10px;
+    }
+
+    :deep(.q-editor__content font[size="2"]) {
+      font-size: 12px;
+    }
+
+    :deep(.q-editor__content font[size="3"]) {
+      font-size: 14px;
+    }
+
+    :deep(.q-editor__content font[size="4"]) {
+      font-size: 17px;
+    }
+
+    :deep(.q-editor__content font[size="5"]) {
+      font-size: 21px;
+    }
+
+    :deep(.q-editor__content font[size="6"]) {
+      font-size: 26px;
+    }
+
+    :deep(.q-editor__content font[size="7"]) {
+      font-size: 32px;
     }
 
     // Die App setzt global `body { font-weight: 300 }`. Dadurch wird

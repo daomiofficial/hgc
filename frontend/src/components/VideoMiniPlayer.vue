@@ -8,6 +8,11 @@
       :style="panelStyle"
       role="dialog"
       :aria-label="$t('videoMiniPlayer.dialogAria')"
+      @mousemove="wakePlayerControls"
+      @pointermove="wakePlayerControls"
+      @pointerdown="wakePlayerControls"
+      @touchstart="wakePlayerControls"
+      @mouseleave="handlePanelLeave"
     >
       <header
         class="video-mini__head"
@@ -142,6 +147,46 @@ function bottomPadding() {
   return DEFAULT_PADDING + (
     isMusicPlayerVisible.value ? MUSIC_PLAYER_CLEARANCE : 0
   )
+}
+
+// Mausbewegung irgendwo auf dem Mini-Panel (inkl. Kopfzeile) zeigt die
+// Overlay-Controls des VideoPlayers wieder an; außerhalb bleibt der Timer aus.
+function wakePlayerControls() {
+  playerRef.value?.wakeControls?.()
+}
+
+// Maus verlässt das Mini-Panel (nicht in ein offenes Menü): Controls sofort
+// ausblenden (Fade 0.4 s) statt auf den 4-s-Timer zu warten.
+function handlePanelLeave(event) {
+  playerRef.value?.hideControlsOnLeave?.(event)
+}
+
+// Zusätzlicher Dokument-Fallback: Über dem YouTube-iframe können
+// mouseleave/mousemove des Panels verschluckt werden. Sobald sich die Maus
+// irgendwo außerhalb von Panel/Menüs bewegt, sofort ausblenden.
+function pointerOverMiniUi() {
+  if (panelRef.value?.matches(':hover')) {
+    return true
+  }
+
+  return [
+    ...document.querySelectorAll(
+      '.q-menu-wrapper, .video-controls-menu, ' +
+      '.video-volume-menu, .video-speed-menu'
+    )
+  ].some(element => element.matches(':hover'))
+}
+
+function handleDocumentPointerMove() {
+  if (!isOpen.value || expanded.value || isEnlarged()) {
+    return
+  }
+
+  if (pointerOverMiniUi()) {
+    return
+  }
+
+  playerRef.value?.hideControlsOnLeave?.()
 }
 
 /** Größte erlaubte Breite: Viewport (8-px-Margin) und 16:9-Höhe. */
@@ -537,8 +582,18 @@ watch(isMusicPlayerVisible, visible => {
   }
 })
 
+function handleDocumentMouseOut(event) {
+  if (event.relatedTarget) {
+    return
+  }
+
+  handleDocumentPointerMove()
+}
+
 onMounted(() => {
   window.addEventListener('resize', clampIntoViewport)
+  document.addEventListener('mousemove', handleDocumentPointerMove, true)
+  document.addEventListener('mouseout', handleDocumentMouseOut, true)
 
   registerMiniPlayerState(
     () => playerRef.value?.getPlaybackState?.() ?? null
@@ -552,6 +607,8 @@ onBeforeUnmount(() => {
   registerMiniPlayerState(null)
   window.removeEventListener('resize', clampIntoViewport)
   window.removeEventListener('keydown', handleMiniKeydown)
+  document.removeEventListener('mousemove', handleDocumentPointerMove, true)
+  document.removeEventListener('mouseout', handleDocumentMouseOut, true)
 })
 </script>
 

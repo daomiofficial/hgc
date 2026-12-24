@@ -6,7 +6,10 @@
     <!-- Rein dekorativ: klick-durchlässig und für Screenreader unsichtbar. -->
     <div
       class="floating-rewards"
-      :class="{'floating-rewards--within': within}"
+      :class="{
+        'floating-rewards--within': within,
+        'floating-rewards--over-header': overHeader
+      }"
       aria-hidden="true"
     >
       <!-- Lichtblitz hinter den großen Ereignissen (WoW-Anmutung). -->
@@ -29,11 +32,25 @@
         :style="counterStyle(visibleCounter)"
       >
         <span
-          :key="`counter-tier-${visibleCounter.tier}`"
-          class="floating-counter__value"
-          :class="`floating-counter__value--tier-${visibleCounter.tier}`"
-        >
-          {{ visibleCounter.text }}
+          v-for="index in visibleCounter.sparkles"
+          :key="`counter-sparkle-${visibleCounter.tier}-${index}`"
+          class="floating-reward__sparkle floating-reward__sparkle--spread"
+          :style="sparkleStyle(visibleCounter, index)"
+        />
+
+        <span class="floating-counter__main">
+          <q-icon
+            v-if="visibleCounter.icon"
+            :name="visibleCounter.icon"
+            class="floating-counter__icon"
+          />
+          <span
+            :key="`counter-tier-${visibleCounter.tier}`"
+            class="floating-counter__value"
+            :class="`floating-counter__value--tier-${visibleCounter.tier}`"
+          >
+            {{ visibleCounter.text }}
+          </span>
         </span>
         <span class="floating-counter__label">{{ visibleCounter.label }}</span>
       </span>
@@ -45,6 +62,7 @@
         :class="[
           `floating-reward--${item.motion}`,
           `floating-reward--design-${item.design || 'v1'}`,
+          `floating-reward--type-${item.type || 'unknown'}`,
           {
             'floating-reward--uppercase': item.uppercase,
             'floating-reward--blur': item.motion === 'float' ||
@@ -72,7 +90,13 @@
           :style="sparkleStyle(item, index)"
         />
 
-        <span class="floating-reward__main">
+        <span
+          :key="`level-main-${item.number !== undefined ? item.pulse : 0}`"
+          class="floating-reward__main"
+          :class="{
+            'floating-reward__main--level-pop': item.number !== undefined && item.pulse > 0
+          }"
+        >
           <q-icon
             v-if="item.icon"
             :name="item.icon"
@@ -95,7 +119,10 @@
               <span
                 :key="`level-number-${item.pulse}`"
                 class="floating-reward__number"
-                :class="{'floating-reward__number--final': item.final}"
+                :class="{
+                  'floating-reward__number--final': item.final,
+                  'floating-reward__number--pop': item.pulse > 0
+                }"
               >
                 {{ item.number }}
               </span>
@@ -131,39 +158,60 @@ const props = defineProps({
   design: {type: String, default: ''},
 
   // true = Layer liegt im Container der Seite (Testbühne) statt global.
-  within: {type: Boolean, default: false}
+  within: {type: Boolean, default: false},
+
+  // Surface-Filter: 'app' = normaler App-Betrieb, 'tools-test' = Testseite.
+  surface: {type: String, default: 'app'},
+
+  // true = Vollbild über dem Header (z-index 9999); false = darunter.
+  overHeader: {type: Boolean, default: true}
 })
 
-// Zwei Instanzen teilen sich denselben Store: global läuft `v1`, die
-// Testbühne bekommt `v2`. Sonst würden Test-Animationen überall erscheinen.
+const itemsOfSurface = computed(() => items.value.filter(
+  item => (item.surface || 'app') === props.surface
+))
+
+// Zwei Instanzen teilen sich denselben Store: die App nutzt `surface="app"`,
+// die Testseite eine eigene Surface und blendet alle Designs gemeinsam ein.
 const visibleItems = computed(() => (
   props.design
-    ? items.value.filter(item => (item.design || 'v1') === props.design)
-    : items.value
+    ? itemsOfSurface.value.filter(item => (item.design || 'v1') === props.design)
+    : itemsOfSurface.value
 ))
 
 const visibleCounter = computed(() => {
-  if (!counter.value) {
+  const current = counter.value
+
+  if (
+    !current ||
+    (current.surface || 'app') !== props.surface ||
+    (props.design && (current.design || 'v1') !== props.design)
+  ) {
     return null
   }
 
-  return props.design && (counter.value.design || 'v1') !== props.design
-    ? null
-    : counter.value
+  return current
 })
 
 const flashes = computed(() => visibleItems.value.filter(item => item.flash))
+
+// Funken-Größe je Größenstufe der Hauptzahl (gleiche Stufen wie die
+// Schriftgrößen: 2,6 → 3,1 → 3,7 → 4,5 → 5,6 rem). Funken wachsen also mit.
+const COUNTER_TIER_SPARKLE_SCALE = [1, 1.2, 1.45, 1.75, 2.15]
 
 /**
  * Hauptzahl: gleiche Optik wie die Belohnungen, nur größer und statisch.
  */
 function counterStyle (item) {
+  const scale = COUNTER_TIER_SPARKLE_SCALE[item.tier] ?? 1
+
   return {
     left: `${item.x}px`,
     top: `${item.y}px`,
     '--reward-color': item.color,
     '--reward-color-dark': item.colorDark,
-    '--reward-duration': `${item.lifetime}ms`
+    '--reward-duration': `${item.lifetime}ms`,
+    '--counter-sparkle-scale': scale
   }
 }
 
@@ -203,11 +251,15 @@ function sparkleStyle (item, index) {
 
   if (item.sparkleMode === 'spread') {
     const step = count > 1 ? 92 / (count - 1) : 0
+    // Hauptzahl-Funken wachsen mit der Größenstufe mit (auch der Aufstieg).
+    const tierScale = item.tier !== undefined
+      ? (COUNTER_TIER_SPARKLE_SCALE[item.tier] ?? 1)
+      : 1
 
     return {
       '--x': `${Math.round(4 + step * (index - 1) + (seed % 5) - 2)}%`,
       '--y': `${Math.round(15 + (seed % 70))}%`,
-      '--rise': `${Math.round(item.sparkleSpread * (0.6 + (seed % 40) / 100))}px`,
+      '--rise': `${Math.round(item.sparkleSpread * tierScale * (0.6 + (seed % 40) / 100))}px`,
       '--delay': `${seed % 240}ms`
     }
   }
@@ -232,9 +284,13 @@ function sparkleStyle (item, index) {
 .floating-rewards {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 1003;
   pointer-events: none;
   overflow: hidden;
+}
+
+.floating-rewards--over-header:not(.floating-rewards--within) {
+  z-index: 9999;
 }
 
 /*
@@ -257,6 +313,51 @@ function sparkleStyle (item, index) {
 .floating-rewards--within .floating-reward--celebrate.floating-reward--design-v5 .floating-reward__text,
 .floating-rewards--within .floating-reward--celebrate.floating-reward--design-v5 .floating-reward__number {
   font-size: clamp(4rem, 20vmin, 18rem) !important;
+}
+
+/* LU1-3 (Level-Up v2): großes Ereignis füllt auch außerhalb der Bühne das Bild. */
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v2 .floating-reward__text,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v2 .floating-reward__number {
+  font-size: clamp(4rem, 20vmin, 18rem) !important;
+}
+
+/* LU1-2 / LU1-2-2 / LU1-2-3 / LU1-2-4 (v17–v20): mittlere Größe zwischen LU1 und LU1-3. */
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v17 .floating-reward__text,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v17 .floating-reward__number,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v18 .floating-reward__text,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v18 .floating-reward__number,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v19 .floating-reward__text,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v19 .floating-reward__number,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v20 .floating-reward__text,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v20 .floating-reward__number {
+  font-size: clamp(3.8rem, 10vmin, 9rem) !important;
+}
+
+/* LU1-2-2/3: ruhiger Auftritt ohne Start-Bubble (nur der Wechsel bubbled). */
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v18,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v19 {
+  animation-name: reward-level-quiet-in;
+}
+
+/* LU1-2-4: langsames Einfaden + Wartezeit vor dem Level-Up (Anticipation). */
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v20 {
+  animation-name: reward-level-anticipation;
+}
+
+/* LU1-2-2: Zahl bleibt beim Start ruhig, bubbled erst beim Wechsel. */
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v18 .floating-reward__number:not(.floating-reward__number--pop) {
+  animation: none;
+}
+
+/* LU1-2-3/4: Zahl selbst ruhig, stattdessen bubbled die ganze Level-Zeile. */
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v19 .floating-reward__number,
+.floating-reward--celebrate.floating-reward--type-profile-level.floating-reward--design-v20 .floating-reward__number {
+  animation: none;
+}
+
+.floating-reward--design-v19 .floating-reward__main--level-pop,
+.floating-reward--design-v20 .floating-reward__main--level-pop {
+  animation: reward-level-line-bubble 620ms cubic-bezier(0.16, 0.86, 0.3, 1.12);
 }
 
 .floating-reward {
@@ -310,7 +411,7 @@ function sparkleStyle (item, index) {
   letter-spacing: 0.08em;
 }
 
-/* Hochzählende Hauptzahl: bleibt unten stehen, die Einzelzahlen starten darüber. */
+/* Hochzählende Hauptzahl: bleibt unten stehen, mit Icon, Glow, Halo und Funken. */
 .floating-counter {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -322,6 +423,7 @@ function sparkleStyle (item, index) {
   flex-direction: column;
   align-items: center;
 
+  font-size: 1.75rem;
   font-weight: 800;
   white-space: nowrap;
 
@@ -331,21 +433,47 @@ function sparkleStyle (item, index) {
   will-change: transform, opacity;
 }
 
-/* Dunkler Halo: hält die Hauptzahl auch bei vielen Zahlen lesbar. */
+/* Farbiger Glow-Halo + dunkler Halo: hält die Hauptzahl lesbar. */
 .floating-counter::before {
   content: '';
 
   position: absolute;
-  inset: -18px -26px;
+  inset: -22px -30px;
   z-index: -1;
 
   border-radius: 999px;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(0, 0, 0, 0.55) 0%,
-    rgba(0, 0, 0, 0.25) 55%,
-    transparent 78%
-  );
+  background:
+    radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--reward-color) 26%, transparent) 0%,
+      transparent 64%
+    ),
+    radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0.55) 0%,
+      rgba(0, 0, 0, 0.25) 55%,
+      transparent 78%
+    );
+
+  animation: reward-counter-halo var(--reward-duration) ease-out forwards;
+}
+
+.floating-counter__main {
+  position: relative;
+  z-index: 1;
+
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+.floating-counter__icon {
+  font-size: 0.82em;
+  color: var(--reward-color);
+
+  filter:
+    drop-shadow(0 0 4px var(--reward-color))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--reward-color) 70%, transparent));
 }
 
 .floating-counter__value {
@@ -361,6 +489,11 @@ function sparkleStyle (item, index) {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+
+  /* Glow in der Reward-Farbe wie bei der Summary-Animation. */
+  filter:
+    drop-shadow(0 0 4px var(--reward-color))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--reward-color) 70%, transparent));
 
   // Ploppt beim Stufenwechsel kurz auf (Element wird per :key neu gemountet).
   animation: reward-counter-bubble 420ms cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -566,12 +699,20 @@ function sparkleStyle (item, index) {
   top: var(--y);
   z-index: 2;
 
-  width: 0.16em;
-  height: 0.16em;
-  margin: -0.08em 0 0 -0.08em;
+  /* Größe skaliert mit der Hauptzahl-Stufe (`--counter-sparkle-scale`). */
+  --sparkle-scale: var(--counter-sparkle-scale, 1);
+
+  width: calc(0.16em * var(--sparkle-scale));
+  height: calc(0.16em * var(--sparkle-scale));
+  margin: calc(-0.08em * var(--sparkle-scale)) 0 0 calc(-0.08em * var(--sparkle-scale));
 
   animation: reward-sparkle-spread 900ms ease-out forwards;
   animation-delay: var(--delay);
+}
+
+/* Funken-Glow der Hauptzahl wächst ebenfalls mit. */
+.floating-counter .floating-reward__sparkle {
+  box-shadow: 0 0 calc(0.25em * var(--counter-sparkle-scale, 1)) currentColor;
 }
 
 /* --- Bewegungsarten --- */
@@ -657,6 +798,28 @@ function sparkleStyle (item, index) {
       translate(calc(var(--fountain-x) * 1.15), calc(var(--fountain-y) + 26px))
       scale(0.92)
       rotate(calc(var(--tilt) * 1.4));
+  }
+}
+
+/* Farbiger Halo um die Hauptzahl: sanft auf- und wieder abbauend. */
+@keyframes reward-counter-halo {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+
+  14% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  84% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
   }
 }
 
@@ -756,6 +919,78 @@ function sparkleStyle (item, index) {
   100% {
     opacity: 0;
     transform: translate(-50%, -72%) scale(1.04);
+  }
+}
+
+@keyframes reward-level-quiet-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+
+  8% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  53.24% {
+    opacity: 1;
+    transform: translate(-50%, -56%) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -72%) scale(1.04);
+  }
+}
+
+@keyframes reward-level-anticipation {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+
+  8% {
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -53%) scale(1);
+  }
+
+  53% {
+    opacity: 1;
+    transform: translate(-50%, -56%) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -72%) scale(1.04);
+  }
+}
+
+@keyframes reward-level-line-bubble {
+  0% {
+    transform: scale(0.8);
+  }
+
+  45% {
+    transform: scale(1.16);
+  }
+
+  70% {
+    transform: scale(0.97);
+  }
+
+  100% {
+    transform: scale(1);
   }
 }
 

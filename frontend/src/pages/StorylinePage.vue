@@ -19,17 +19,25 @@
       :appearance="cardStyleOption.appearance"
     >
       <wrapper-header
-        :title="$t('navigation.tools.storyline.title')"
-        :title-short="$t('navigation.tools.storyline.shortTitle')"
+        :title="storylineTitle.full"
+        :title-short="storylineTitle.short"
         enable-back-button
       >
         <template #title>
-          <span class="storyline__title-text">
+          <span
+            class="storyline__title-text"
+            role="button"
+            tabindex="0"
+            aria-label="Anzeige-Label wechseln"
+            @click="cycleStorylineTitle"
+            @keydown.enter.prevent="cycleStorylineTitle"
+            @keydown.space.prevent="cycleStorylineTitle"
+          >
             <span class="storyline__title-full">
-              {{ $t('navigation.tools.storyline.title') }}
+              {{ storylineTitle.full }}
             </span>
             <span class="storyline__title-short">
-              {{ $t('navigation.tools.storyline.shortTitle') }}
+              {{ storylineTitle.short }}
             </span>
           </span>
 
@@ -2378,6 +2386,30 @@ const keeperStore = useStoreStorylineKeeper()
 const {spawn: spawnReward, spawnSkillReward, spawnLevelUp} = useFloatingRewards()
 const router = useRouter()
 const moduleDialog = useRLGModuleDialogStore()
+
+// Header-Titel: Klick schaltet zwischen Storyline / Konsole / Console um
+// (gerätespezifisch in hgc-config, kein Hover-Glow).
+const STORYLINE_TITLE_LABELS = [
+  {full: 'Storyline', short: 'Story'},
+  {full: 'Konsole', short: 'Konsole'},
+  {full: 'Console', short: 'Console'}
+]
+
+const storylineTitleIndex = computed(() => {
+  const index = Number(storeConfig.settings.storylineTitleIndex)
+
+  return STORYLINE_TITLE_LABELS[index] ? index : 0
+})
+
+const storylineTitle = computed(
+  () => STORYLINE_TITLE_LABELS[storylineTitleIndex.value]
+)
+
+function cycleStorylineTitle() {
+  storeConfig.settings.storylineTitleIndex =
+    (storylineTitleIndex.value + 1) % STORYLINE_TITLE_LABELS.length
+  void storeConfig.saveStore?.()
+}
 
 // Optional: RLG-Statusbalken als Karten über der Storyline (hgc-config).
 const showStatusBars = computed(
@@ -5807,6 +5839,9 @@ onMounted(async () => {
   left: calc(16px + var(--wrapper-header-left, 0px) + 8px);
 
   overflow: hidden;
+
+  cursor: pointer;
+  user-select: none;
 
   text-align: center;
 

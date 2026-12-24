@@ -7,6 +7,8 @@
   • `edge-deep-once` (DM1-3): stärker als DM1-2, ein Flash (kein Puls).
   • `edge-deep-once-max` (DM1-4): stärkste Stufe, ein Flash, global.
   • `flash` (DM2): harter roter Doppel-Flash, schnell und flach.
+  • `flash-scratch` (DM2-2): DM2 + ein großer 3-Klauen-Hieb, synchron
+    auf dem zweiten Flash (BOOM) einsetzend.
   • `scratches` (DM3): Kratzer, die nacheinander übers Bild ziehen und ausfaden.
   • `scratches-more` (DM3-2): mehr, längere und dickere Klauen (2 pro Strich).
   • `scratches-max` (DM3-3): größte Stufe – 3 Klauen je Hieb, starkes Glow.
@@ -34,20 +36,23 @@
         class="damage-overlay"
         :class="[
           `damage-overlay--${variant}`,
-          {'damage-overlay--within': within}
+          {
+            'damage-overlay--within': within,
+            'damage-overlay--over-header': overHeader
+          }
         ]"
         :style="{'--damage-fade': `${fadeOut}ms`}"
         aria-hidden="true"
       >
         <span class="damage-overlay__edge" />
 
-        <template v-if="variant === 'flash'">
+        <template v-if="['flash', 'flash-scratch'].includes(variant)">
           <span class="damage-overlay__flash" />
 
           <span class="damage-overlay__flash damage-overlay__flash--late" />
         </template>
 
-        <template v-if="['scratches', 'scratches-more', 'scratches-max', 'scratches-all', 'edge-scratch', 'edge-scratch-many'].includes(variant)">
+        <template v-if="['scratches', 'scratches-more', 'scratches-max', 'scratches-all', 'edge-scratch', 'edge-scratch-many', 'flash-scratch'].includes(variant)">
           <span
             v-for="scratch in scratches"
             :key="scratch.id"
@@ -104,6 +109,7 @@ const props = defineProps({
 
   // 'edge' = DM1, 'edge-deep' = DM1-2, 'edge-deep-once' = DM1-3,
   // 'edge-deep-once-max' = DM1-4 (stärkste Stufe), 'flash' = DM2,
+  // 'flash-scratch' = DM2-2 (Doppel-Flash + ein großer 3-Klauen-Hieb),
   // 'scratches' = DM3, 'scratches-more' = DM3-2, 'scratches-max' = DM3-3,
   // 'scratches-all' = DM3-4 (alle drei Stufen gleichzeitig),
   // 'crack' = DM4, 'shock' = DM5, 'edge-scratch' = DM6 (DM1 + DM3),
@@ -112,6 +118,9 @@ const props = defineProps({
 
   // true = im Container der Testbühne statt bildschirmfüllend.
   within: {type: Boolean, default: false},
+
+  // true = Vollbild über dem Header (z-index 9991); false = darunter.
+  overHeader: {type: Boolean, default: false},
 
   // Ausblenddauer in ms (Schaden ist schneller als Heal).
   fadeOut: {type: Number, default: 600}
@@ -155,6 +164,67 @@ const SCRATCH_TIERS = {
     lengthMin: 32, lengthMax: 60,
     thicknessMin: 2.2, thicknessMax: 5,
     claws: 3, gap: 11, delayMax: 0.75
+  },
+  // DM2-2: ein einzelner großer Hieb mit drei Klauen wie DM3-3. Startet
+  // 0.30 s nach Overlay-Beginn (zweiter DM2-Flash startet bei 0.28 s und
+  // erreicht seinen Peak bei ~0.33 s) und zieht in 0.42 s schnell ein.
+  'flash-scratch': {
+    strikesMin: 1, strikesMax: 1,
+    lengthMin: 42, lengthMax: 60,
+    thicknessMin: 2.2, thicknessMax: 5,
+    claws: 3, gap: 11,
+    delayMin: 0.30, delayMax: 0,
+    durationMin: 0.42, durationMax: 0.42,
+    angleMin: -32, angleMax: -12,
+    leftMin: 18, leftMax: 38,
+    topMin: 24, topMax: 52
+  }
+}
+
+/**
+ * DM2-2: Der einzelne 3-Klauen-Hieb muss komplett im Viewport liegen.
+ * Berechnet Startpunkt und Länge (px) so, dass alle Klauen inklusive
+ * senkrechtem Versatz und Sicherheitsrand (für Glow) sichtbar bleiben.
+ */
+function flashScratchGeometry(angle, desiredLengthPercent, gap) {
+  const width = typeof window === 'undefined' ? 1200 : window.innerWidth
+  const height = typeof window === 'undefined' ? 800 : window.innerHeight
+  const theta = angle * Math.PI / 180
+  const cos = Math.cos(theta)
+  const sin = Math.sin(theta)
+  const margin = Math.max(28, Math.min(width, height) * 0.06)
+  const clawSpanX = Math.abs(sin) * gap
+  const clawSpanY = Math.abs(cos) * gap
+  const maxByWidth = (
+    width - margin * 2 - clawSpanX * 2
+  ) / Math.max(Math.abs(cos), 0.15)
+  const maxByHeight = (
+    height - margin * 2 - clawSpanY * 2
+  ) / Math.max(Math.abs(sin), 0.15)
+  const maxLength = Math.max(
+    48,
+    Math.min(maxByWidth, maxByHeight, width * 0.72)
+  )
+  const desired = width * (desiredLengthPercent / 100)
+  const length = Math.max(48, Math.min(desired, maxLength))
+  const dx = cos * length
+  const dy = sin * length
+  const minX = margin + clawSpanX
+  const maxX = width - margin - clawSpanX - dx
+  const minY = margin + clawSpanY - dy
+  const maxY = height - margin - clawSpanY
+  const pick = (min, max) => {
+    if (max <= min) {
+      return (min + max) / 2
+    }
+
+    return min + (max - min) * randomBetween(0.2, 0.8)
+  }
+
+  return {
+    left: pick(minX, maxX),
+    top: pick(minY, maxY),
+    length
   }
 }
 
@@ -175,21 +245,38 @@ function scratchEntries(tierKey, options = {}) {
   const tier = SCRATCH_TIERS[tierKey] ?? SCRATCH_TIERS.scratches
   const modifier = tierKey === 'scratches-more'
     ? 'damage-overlay__scratch--more'
-    : (tierKey === 'scratches-max' ? 'damage-overlay__scratch--max' : '')
+    : (['scratches-max', 'flash-scratch'].includes(tierKey)
+      ? 'damage-overlay__scratch--max'
+      : '')
   const strikes = Math.round(
     randomBetween(tier.strikesMin, tier.strikesMax) * countFactor
   )
   const list = []
 
+  const isFlashScratch = tierKey === 'flash-scratch'
+
   for (let index = 0; index < strikes; index += 1) {
-    const angle = randomBetween(-38, -8)
-    const left = randomBetween(6, 78)
-    const top = randomBetween(10, 86)
-    const length = randomBetween(tier.lengthMin, tier.lengthMax)
+    const angle = randomBetween(tier.angleMin ?? -38, tier.angleMax ?? -8)
+    const rawLeft = randomBetween(tier.leftMin ?? 6, tier.leftMax ?? 78)
+    const rawTop = randomBetween(tier.topMin ?? 10, tier.topMax ?? 86)
+    const rawLength = randomBetween(tier.lengthMin, tier.lengthMax)
     const thickness = randomBetween(tier.thicknessMin, tier.thicknessMax)
-    const duration = randomBetween(0.8, 1.2)
-    const delay = delayOffset + randomBetween(0, tier.delayMax)
+    const duration = randomBetween(tier.durationMin ?? 0.8, tier.durationMax ?? 1.2)
+    const delay = delayOffset +
+      randomBetween(tier.delayMin ?? 0, tier.delayMax ?? 0.55)
     const rad = angle * Math.PI / 180
+    const flashGeometry = isFlashScratch
+      ? flashScratchGeometry(angle, rawLength, tier.gap)
+      : null
+    const baseLeft = flashGeometry
+      ? `${flashGeometry.left.toFixed(1)}px`
+      : `${rawLeft.toFixed(1)}%`
+    const baseTop = flashGeometry
+      ? `${flashGeometry.top.toFixed(1)}px`
+      : `${rawTop.toFixed(1)}%`
+    const lengthValue = flashGeometry
+      ? `${flashGeometry.length.toFixed(1)}px`
+      : `${rawLength.toFixed(0)}%`
 
     // Versatz senkrecht zur Linie: mehrere Kratzer einer „Hand".
     const perpX = Math.cos(rad + Math.PI / 2)
@@ -202,9 +289,9 @@ function scratchEntries(tierKey, options = {}) {
         id: `${tierKey}-${index}-${claw}`,
         modifier,
         style: {
-          left: `calc(${left.toFixed(1)}% + ${(perpX * offset).toFixed(1)}px)`,
-          top: `calc(${top.toFixed(1)}% + ${(perpY * offset).toFixed(1)}px)`,
-          '--scratch-length': `${length.toFixed(0)}%`,
+          left: `calc(${baseLeft} + ${(perpX * offset).toFixed(1)}px)`,
+          top: `calc(${baseTop} + ${(perpY * offset).toFixed(1)}px)`,
+          '--scratch-length': lengthValue,
           '--scratch-thickness': `${thickness.toFixed(1)}px`,
           '--scratch-angle': `${angle.toFixed(1)}deg`,
           animationDuration: `${duration.toFixed(2)}s`,
@@ -374,7 +461,7 @@ watch(
       return
     }
 
-    if (['scratches', 'scratches-more', 'scratches-max', 'scratches-all', 'edge-scratch', 'edge-scratch-many'].includes(props.variant)) {
+    if (['scratches', 'scratches-more', 'scratches-max', 'scratches-all', 'edge-scratch', 'edge-scratch-many', 'flash-scratch'].includes(props.variant)) {
       buildScratches()
     }
 
@@ -406,6 +493,10 @@ watch(
 .damage-overlay--within {
   position: absolute;
   z-index: 3;
+}
+
+.damage-overlay--over-header:not(.damage-overlay--within) {
+  z-index: 9991;
 }
 
 .damage-fade-enter-active {
@@ -553,8 +644,9 @@ watch(
   }
 }
 
-/* DM2: Flash nimmt den Rand mit, aber schneller. */
-.damage-overlay--flash .damage-overlay__edge {
+/* DM2: Flash nimmt den Rand mit, aber schneller. DM2-2 erbt das. */
+.damage-overlay--flash .damage-overlay__edge,
+.damage-overlay--flash-scratch .damage-overlay__edge {
   animation-duration: 0.55s;
 }
 

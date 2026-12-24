@@ -3487,4 +3487,24 @@ async function refreshLocalAvailability() {
 body.body--dark .offline-icon-active {
   filter: brightness(1.4);
 }
+
+/* Video-Playlist: aktiver/aktuell spielender Eintrag in Primary-Optik. */
+.video-library__playlist-videos .video-item-active-secondary {
+  background: color-mix(in srgb, var(--q-primary) 14%, transparent);
+  color: var(--q-primary);
+}
+
+.video-library__playlist-videos .video-item-active-secondary .q-item__label {
+  color: var(--q-primary);
+  font-weight: 600;
+}
+
+.video-library__playlist-videos .video-item-active-secondary .q-item__label--caption {
+  color: color-mix(in srgb, var(--q-primary) 72%, transparent) !important;
+  font-weight: 400;
+}
+
+.video-library__playlist-videos .video-item-active-secondary .q-icon {
+  color: var(--q-primary);
+}
 </style>

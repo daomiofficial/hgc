@@ -624,7 +624,6 @@
       @pointerup="handleImagePointerUp"
       @pointercancel="handleImagePointerUp"
       @wheel.stop.prevent="handleImageWheel"
-      @click.stop
     />
 
     <!-- BILD ODER ICON
@@ -661,6 +660,7 @@
     <div
       v-if="coverLayout"
       class="skill-node__title skill-node__title--sizer"
+      :class="{'skill-node__title--multiline': Boolean(data.multiline)}"
       aria-hidden="true"
     >
       {{ data.title }}
@@ -671,12 +671,13 @@
         'skill-node__title',
         {
           'skill-node__title--pill': coverLayout,
+          'skill-node__title--multiline': Boolean(data.multiline),
           'skill-node__title--cyclable': hasTitleVariants
         }
       ]"
       @click="handleTitleClick"
     >
-      {{ data.title }}
+      <span class="skill-node__title-inner">{{ data.title }}</span>
     </div>
 
     <div
@@ -1341,6 +1342,9 @@ const resizableSize = computed(
   () => nodeSizeFromData(props.data, 120, 110)
 )
 
+// Mehrzeilig (wie Header-Node): Default einzeilig, Checkbox im Detail-Panel.
+// Kein Title-Zeilen-Zähler mehr.
+
 const {style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
   enabled: () => editMode.value,
   size: resizableSize,
@@ -1571,6 +1575,19 @@ function pointerDistance(a, b) {
 
 function handleImagePointerDown(event) {
   if (!props.imageEditing) {
+    return
+  }
+
+  // Nur eingreifen, wenn das Bild überhaupt verschoben werden kann
+  // (gezoomt oder freies Verschieben). Bei Scale 1 ohne Überstand wäre ein
+  // Bild-Drag wirkungslos und würde sonst Klick/Drag des Nodes blockieren.
+  const limits = localImageFit.value.free
+    ? null
+    : imagePanLimits(localImageFit.value.scale)
+  const canPan = localImageFit.value.free ||
+    Boolean(limits && (limits.x > 0.01 || limits.y > 0.01))
+
+  if (!canPan) {
     return
   }
 
@@ -2150,9 +2167,9 @@ let collapseClickTimer = null
 let lastDirectToggleAt = 0
 
 /**
- * Ein Klick öffnet nur die Optionen (Ein-/Ausklappen, Fold-Kinder).
- * Gibt es ausschließlich „Zweig einklappen" (offen, keine Fold-Kinder),
- * klappt der Klick sofort ein. Doppelklick/-tap schaltet direkt um.
+ * Menü nur beim Ausklappen: Ist der Zweig offen, klappt ein Klick direkt
+ * ein (kein Menü mit nur einem Befehl). Ist er eingeklappt, öffnet ein
+ * Klick das Ausklapp-Menü; Doppelklick/-tap schaltet direkt um.
  */
 function handleCollapseClick() {
   // Ohne echten Zweig gibt es kein Menü (kein Chevron im DOM).
@@ -2160,10 +2177,7 @@ function handleCollapseClick() {
     return
   }
 
-  const singleAction = !props.collapsed &&
-    (props.foldedDescendants ?? []).length === 0
-
-  if (singleAction) {
+  if (!props.collapsed) {
     const now = Date.now()
 
     if (now - lastDirectToggleAt > 300) {
@@ -2271,11 +2285,11 @@ function handleTitleClick(event) {
   emit('cycle-title', props.data.id)
 }
 
-const handleClick = () => {
+const handleClick = (event) => {
   // Ein Node-Klick schließt ein eventuell noch offenes Ausklapp-Menü –
   // sonst schwebt der Stand des vorherigen Nodes über der Auswahl.
   expandMenuRef.value?.closeMenu?.()
-  emit('select', props.data.id)
+  emit('select', props.data.id, event)
 }
 
 // HANDLE SKILL ORB CLICK
@@ -3107,12 +3121,12 @@ const stateLabel = computed(() => {
       transform-origin: center center;
     }
 
-    // Bild-Modus: unsichtbare Greiffläche über dem Inhalt.
+    // Bild-Modus: unsichtbare Greiffläche über dem Inhalt. Bei Scale 1 ohne
+    // Überstand lässt sie Pointer durch (Node-Klick/-Drag funktioniert);
+    // gegriffen wird sie erst, wenn das Bild wirklich verschiebbar ist.
     .skill-node__image-drag-layer {
       position: absolute;
-      // Rand (10 px) bleibt für Node-Drag in Vue Flow frei; im Auto-Modus
-      // liegt der Auto-Bildmodus dauerhaft an, sonst wäre der Node nicht
-      // mehr verschiebbar.
+      // Rand (10 px) bleibt für Node-Drag in Vue Flow frei.
       inset: 10px;
       // Über dem Bild/Inhalt, aber unter Menü (6), Chevrons (5) und
       // Resize-Griff (6) – die bleiben im Auto-Modus bedienbar.
@@ -3149,11 +3163,13 @@ const stateLabel = computed(() => {
 
   // In Design A liegen Titel/Icon im normalen Fluss und würden sonst
   // hinter dem absolut positionierten Bild (z-index 0) verschwinden.
+  // Z-index 5 hält sie außerdem über der Bild-Drag-Fläche (4), damit
+  // Klick/Drag des Nodes auch bei gezoomtem Bild erreichbar bleibt.
   &--image-background:not(&--cover-layout) {
     .skill-node__title,
     .skill-node__icon {
       position: relative;
-      z-index: 2;
+      z-index: 5;
     }
 
     // Titel liegt hier direkt auf dem Foto (kein Scrim wie im Cover);
@@ -3201,7 +3217,7 @@ const stateLabel = computed(() => {
       // die Außenkante – unabhängig von der Rahmenbreite des Designs.
       top: calc(-1 * var(--skill-node-border-width));
       left: 50%;
-      z-index: 4;
+      z-index: 5;
 
       // Ohne max-content würde die absolut positionierte Pill auf die halbe
       // Node-Breite geschrumpft und selbst kurze Titel mehrzeilig umbrechen.
@@ -3234,6 +3250,16 @@ const stateLabel = computed(() => {
       overflow-wrap: anywhere;
 
       transform: translate(-50%, -50%);
+    }
+
+    // Mehrzeilig (wie Header): Textarea-/pre-wrap-Optik, Box wächst mit dem
+    // eingetragenen Text; Hintergrund/Rahmen kommen weiter vom Overlay.
+    .skill-node__title--pill.skill-node__title--multiline {
+      max-width: calc(100% + 16px);
+      padding: 4px 10px;
+
+      border-radius: 14px;
+      line-height: 1.25;
     }
 
     // Status-Chip bleibt absolut über dem Orb (Basisregel, z-index 6).
@@ -3620,6 +3646,36 @@ const stateLabel = computed(() => {
   &__title {
     font-size: 18px;
     font-weight: 600;
+  }
+
+  // Standard: einzeilig mit Ellipse. Mehrzeilig (Checkbox im Detail-Panel)
+  // respektiert Zeilenumbrüche und lässt den Text wie beim Header umbrechen.
+  &__title-inner {
+    display: block;
+
+    min-width: 0;
+    max-width: 100%;
+
+    background: transparent;
+
+    // Ellipse einzeilig, aber Text-Shadow-Glow nicht am Textkasten abschneiden:
+    // `overflow: hidden` würde den Glow zu einer harten Farbbox clippen.
+    // `clip` + Margin begrenzt nur das Layout, lässt den Glow aber wie zuvor
+    // über die Pille hinausstrahlen (hidden bleibt Fallback für alte Browser).
+    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: 32px;
+    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    white-space: nowrap;
+  }
+
+  &__title--multiline &__title-inner {
+    overflow: visible;
+
+    text-overflow: clip;
+    white-space: pre-wrap;
+    word-break: break-word;
   }
 
   // Status-Hinweis (nur Edit-Modus).
@@ -4073,6 +4129,17 @@ const stateLabel = computed(() => {
   transform-origin: center;
 
   z-index: 20;
+}
+
+// Titel bleibt bei 2x-Ansicht in Normalgröße (Gegen-Skalierung 0.5), damit
+// die Titel-Pille nicht riesig über der gezoomten Node klebt.
+.skill-node--expanded .skill-node__title:not(.skill-node__title--sizer) {
+  transform: scale(0.5);
+  transform-origin: center;
+}
+
+.skill-node--expanded .skill-node__title--pill {
+  transform: translate(-50%, -50%) scale(0.5);
 }
 
 // Der vergrößerte Node ragt über Nachbarn. Ohne diesen Vorrang würden

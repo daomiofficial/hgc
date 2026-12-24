@@ -196,6 +196,12 @@ export const useStoreConfig = defineStore(
       // Video-Player-Vollbild: Rahmenfarbe (Default borderless).
       videoPlayerFullscreenBorder: 'none',
 
+      // Video-Player-Overlay: Toolbar-Umfang ('compact' = Optionen im
+      // Burger-Menü, 'full' = alle Buttons direkt im Overlay) und Zeilen
+      // der vollen Toolbar ('one' | 'two'; Default kompakt + eine Zeile).
+      videoPlayerToolbarMode: 'compact',
+      videoPlayerToolbarRows: 'one',
+
       // Lokales Auto-Backup (FSA, gerätespezifisch, Default aus).
       localAutoBackupEnabled: false,
       localAutoBackupInterval: '15m',
@@ -208,6 +214,10 @@ export const useStoreConfig = defineStore(
       // Storyline: gezogene Höhe des Eingabebereichs (px); 0 = natürliche
       // Höhe. hgc-config ist bewusst nicht im Sync → gilt pro Gerät.
       storylineComposerHeight: 0,
+
+      // Storyline-Header: angezeigtes Titel-Label (0 Storyline, 1 Konsole,
+      // 2 Console) – Klick auf den Titel schaltet weiter, pro Gerät.
+      storylineTitleIndex: 0,
 
       // Skilltree-Bibliotheksmenü: zuletzt gesetzte Breite (px, 0 = 320).
       // Gerätespezifisch, nur im „Reihenfolge bearbeiten“-Modus änderbar.
@@ -600,6 +610,18 @@ export const useStoreConfig = defineStore(
         ? settings.videoPlayerFullscreenBorder
         : 'none'
 
+      settings.videoPlayerToolbarMode = ['compact', 'full'].includes(
+        settings.videoPlayerToolbarMode
+      )
+        ? settings.videoPlayerToolbarMode
+        : 'compact'
+
+      settings.videoPlayerToolbarRows = ['one', 'two'].includes(
+        settings.videoPlayerToolbarRows
+      )
+        ? settings.videoPlayerToolbarRows
+        : 'one'
+
       // Lokales Auto-Backup / Auto-Sync to Local: Defaults aus, Werte prüfen.
       settings.localAutoBackupEnabled = settings.localAutoBackupEnabled === true
       settings.localAutoSyncEnabled = settings.localAutoSyncEnabled === true
@@ -627,6 +649,12 @@ export const useStoreConfig = defineStore(
         Number.isFinite(composerHeight) && composerHeight > 0
           ? Math.min(900, Math.max(120, Math.round(composerHeight)))
           : 0
+
+      // Storyline-Header: 0 = Storyline, 1 = Konsole, 2 = Console.
+      const storylineTitleIndex = Number(settings.storylineTitleIndex)
+      settings.storylineTitleIndex = [0, 1, 2].includes(storylineTitleIndex)
+        ? storylineTitleIndex
+        : 0
 
       // Skilltree-Menü: Breite (320–640, 0 = Default) und Drag-Modus.
       const skillMenuWidth = Number(settings.skillTreeMenuWidth)

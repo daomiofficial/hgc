@@ -31,7 +31,7 @@ const props = defineProps({
   text: {type: String, default: ''},
   subtitle: {type: String, default: ''},
 
-  // Skillpunkte einzeln als Brunnen animieren.
+  // Skillpunkte einzeln: hochzählende Hauptzahl ohne Einzelzahlen.
   individually: {type: Boolean, default: false},
 
   // Level-Up: von/bis (statt amount).

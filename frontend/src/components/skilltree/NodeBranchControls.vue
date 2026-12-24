@@ -161,19 +161,16 @@ let collapseClickTimer = null
 let lastDirectToggleAt = 0
 
 /**
- * Ein Klick öffnet nur dann das Menü, wenn es echte Optionen gibt.
- * Gibt es nur „Zweig einklappen" (offen, keine Fold-Kinder), klappt der
- * Klick sofort ein – kein unnötiger Zwischenschritt.
- * Doppelklick/-tap schaltet weiterhin direkt um.
+ * Menü nur beim Ausklappen: Ist der Zweig offen, klappt ein Klick direkt
+ * ein (kein Menü mit nur einem Befehl). Ist er eingeklappt, öffnet ein
+ * Klick das Ausklapp-Menü; Doppelklick/-tap schaltet direkt um.
  */
 function handleCollapseClick() {
   if (!canCollapse.value) {
     return
   }
 
-  const singleAction = !collapsed.value && foldedDescendants.value.length === 0
-
-  if (singleAction) {
+  if (!collapsed.value) {
     // Zweiter Klick einer Doppelgeste soll nicht wieder aufklappen.
     const now = Date.now()
 

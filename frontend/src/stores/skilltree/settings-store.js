@@ -142,6 +142,9 @@ export const useSkillTreeSettingsStore = defineStore(
       // Wie der Hauptpfad (Fokus-Stufe Q) das Auto-Layout ordnet:
       // 'center' = Hauptpfad mittig, Rest drumherum · 'first' = zuerst/links · 'off'.
       hauptpfadLayout: 'center',
+      // Verbindungstyp im Layout: an = Kantentyp bevorzugen (Voraussetzung
+      // vor Empfohlen vor Möglichkeit vor Verwandt), aus = alle gleich stark.
+      layoutEdgeStrength: true,
       activeSkillTreeId: 'example',
       // Zuletzt beim Skill-Tracking gewählte Kategorie.
       lastTrainingCategory: DEFAULT_TRAINING_CATEGORY,
@@ -273,6 +276,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const layoutSpacing = ref(defaults.layoutSpacing)
     const layoutAuto = ref(defaults.layoutAuto)
     const hauptpfadLayout = ref(defaults.hauptpfadLayout)
+    const layoutEdgeStrength = ref(defaults.layoutEdgeStrength)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
     const trackingPointsPerMinute = ref(defaults.trackingPointsPerMinute)
@@ -581,6 +585,8 @@ export const useSkillTreeSettingsStore = defineStore(
       hauptpfadLayout.value = ['center', 'first', 'off'].includes(saved.hauptpfadLayout)
         ? saved.hauptpfadLayout
         : defaults.hauptpfadLayout
+      // Nur ein ausdrückliches false schaltet ab; fehlend/null = priorisieren.
+      layoutEdgeStrength.value = saved.layoutEdgeStrength !== false
       activeSkillTreeId.value =
         saved.activeSkillTreeId ?? defaults.activeSkillTreeId
       lastTrainingCategory.value =
@@ -936,6 +942,7 @@ export const useSkillTreeSettingsStore = defineStore(
         layoutSpacing: layoutSpacing.value,
         layoutAuto: layoutAuto.value,
         hauptpfadLayout: hauptpfadLayout.value,
+        layoutEdgeStrength: layoutEdgeStrength.value !== false,
         activeSkillTreeId: activeSkillTreeId.value,
         lastTrainingCategory: lastTrainingCategory.value,
         trackingPointsPerMinute: trackingPointsPerMinute.value,
@@ -1062,6 +1069,7 @@ export const useSkillTreeSettingsStore = defineStore(
       layoutSpacing.value = defaults.layoutSpacing
       layoutAuto.value = defaults.layoutAuto
       hauptpfadLayout.value = defaults.hauptpfadLayout
+      layoutEdgeStrength.value = defaults.layoutEdgeStrength
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
       trackingPointsPerMinute.value = defaults.trackingPointsPerMinute
@@ -1156,6 +1164,7 @@ export const useSkillTreeSettingsStore = defineStore(
       layoutSpacing,
       layoutAuto,
       hauptpfadLayout,
+      layoutEdgeStrength,
       activeSkillTreeId,
       lastTrainingCategory,
       trackingPointsPerMinute,

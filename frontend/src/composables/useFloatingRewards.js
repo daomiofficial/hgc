@@ -84,7 +84,9 @@ function spawn ({
   color,
   colorDark,
   design = 'v1',
-  track = true
+  track = true,
+  surface = 'app',
+  tag = null
 } = {}) {
   const style = rewardStyles[type] ?? rewardStyles.xp
   const german = getGlobalLanguage() === 'de'
@@ -126,6 +128,8 @@ function spawn ({
     id,
     type,
     design,
+    surface,
+    tag,
 
     text: text ?? style.label(amount, german),
     subtitle: subtitle ?? (style.subtitle ? style.subtitle(german) : null),
@@ -197,6 +201,8 @@ const REWARD_INDIVIDUAL_SPAWN_MS = 3200
 
 // Profil-Level-Up: erst steht die alte Stufe, dann springt die Zahl weiter.
 const LEVEL_PRE_ROLL = 900
+// LU1-2-4: längerer Vorlauf – Label fadet langsam ein, dann folgt der Wechsel.
+const LEVEL_PRE_ROLL_ANTICIPATION = 2400
 const LEVEL_STEP_MAX = 900
 const LEVEL_STEP_MIN = 160
 const LEVEL_ROLL_MAX_TOTAL = 2400
@@ -218,12 +224,15 @@ export function getRewardOrigin () {
 
 /**
  * Einheitlicher Weg für Skill-Belohnungen (Skilltree UND Tools-Testpage):
- * gesammelt eine Zahl oder einzeln als Brunnen – immer unten mittig.
+ * gesammelt eine Zahl oder einzeln als hochzählende Hauptzahl – immer unten
+ * mittig.
  *
  * @param {Object} options
  * @param {'xp'|'mastery'} options.type
  * @param {number} [options.amount]
- * @param {boolean} [options.individually] 20 XP → 20 × „+1 XP"
+ * @param {boolean} [options.individually] Hauptzahl zählt auf (1 → N) statt
+ *   einer festen Gesamtzahl; keine Einzelzahlen/Partikel
+ * @returns {number} sichtbare Animationsdauer in ms
  */
 function spawnSkillSequence ({
   type = 'xp',
@@ -235,7 +244,9 @@ function spawnSkillSequence ({
   color,
   colorDark,
   design = 'v1',
-  track = true
+  track = true,
+  surface = 'app',
+  tag = null
 } = {}) {
   const total = Math.max(1, Math.floor(Number(amount) || 1))
   const origin = Number.isFinite(x) && Number.isFinite(y)
@@ -244,15 +255,18 @@ function spawnSkillSequence ({
   const originX = origin.x
   const originY = origin.y
 
-  if (!individually || total <= 1) {
-    spawn({type, amount: total, x: originX, y: originY, source, color, colorDark, design, track})
+  if (!individually) {
+    spawn({type, amount: total, x: originX, y: originY, source, color, colorDark, design, track, surface, tag})
 
-    return
+    return (rewardStyles[type] ?? rewardStyles.xp).lifetime
   }
 
+  // Einzelmodus: Die Hauptzahl lädt sich auf und wächst bei den Stufen
+  // 10/20/50/100 mit Bubbling; Icon, Glow, Halo und Sparkles wie bei der
+  // Summary-Animation (keine Einzelzahlen mehr).
   const count = total
 
-  // 120 Zahlen in ~3 s, 20 weiterhin gemütlich in 1,6 s.
+  // 120 Schritte in ~3 s, 20 weiterhin gemütlich in 1,6 s.
   const stagger = Math.max(
     REWARD_INDIVIDUAL_STAGGER_MIN,
     Math.min(
@@ -261,31 +275,23 @@ function spawnSkillSequence ({
     )
   )
 
+  if (track) {
+    useStoreStorylineSession().addReward({type, amount: count, label: source})
+  }
+
   clearCounterTimers()
-  const counterId = startCounter(type, count, stagger, color, colorDark, design, {x: originX, y: originY})
+  const counterId = startCounter(type, count, stagger, color, colorDark, design, {x: originX, y: originY}, surface, tag)
 
   for (let index = 0; index < count; index += 1) {
     const value = index + 1
 
     counterTimers.push(setTimeout(() => {
       bumpCounter(counterId, value)
-
-      spawn({
-        type,
-        amount: 1,
-        x: originX,
-        y: originY - 34 - counterTier(value) * 12,
-        source,
-        fountain: true,
-        fountainIndex: index,
-        fountainTotal: count,
-        color,
-        colorDark,
-        design,
-        track
-      })
     }, index * stagger))
   }
+
+  // Gleiche Lebensdauer wie `startCounter` (für den Aktiv-Glow der Test-Buttons).
+  return Math.max(0, count - 1) * stagger + 1900
 }
 
 /**
@@ -295,8 +301,9 @@ function spawnSkillSequence ({
  * @param {Object} options
  * @param {number} options.from Alte Profilstufe
  * @param {number} options.to Neue Profilstufe
+ * @returns {number} sichtbare Lebensdauer/Dauer in ms
  */
-function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track = true} = {}) {
+function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track = true, surface = 'app', tag = null} = {}) {
   const start = Math.max(1, Math.floor(Number(from) || 1))
   const target = Math.max(start, Math.floor(Number(to) || start))
   const steps = target - start
@@ -310,10 +317,13 @@ function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track =
       Math.min(LEVEL_STEP_MAX, Math.round(LEVEL_ROLL_MAX_TOTAL / steps))
     )
 
+  const isAnticipation = design === 'v20'
+  const preRoll = isAnticipation ? LEVEL_PRE_ROLL_ANTICIPATION : LEVEL_PRE_ROLL
+
   // Die Zahl bleibt nach dem letzten Sprung noch stehen, dann ausblenden.
   const lifetime = Math.max(
-    style.lifetime,
-    LEVEL_PRE_ROLL + steps * stepDelay + LEVEL_HOLD
+    style.lifetime + (preRoll - LEVEL_PRE_ROLL),
+    preRoll + steps * stepDelay + LEVEL_HOLD
   )
 
   const id = spawn({
@@ -326,7 +336,9 @@ function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track =
     design,
     x,
     y,
-    track
+    track,
+    surface,
+    tag
   })
 
   // Layer rendert Zahl und Präfix getrennt, damit nur die Zahl springt.
@@ -345,8 +357,10 @@ function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track =
         pulse: index,
         final: index === steps
       })
-    }, LEVEL_PRE_ROLL + (index - 1) * stepDelay)
+    }, preRoll + (index - 1) * stepDelay)
   }
+
+  return lifetime
 }
 
 /**
@@ -379,7 +393,7 @@ function counterTier (value) {
  * @param {number} stagger Millisekunden zwischen zwei Zahlen
  * @returns {number} Kennung des aktuellen Zählers
  */
-function startCounter (type, total, stagger = REWARD_INDIVIDUAL_STAGGER, color, colorDark, design = 'v1', origin = null) {
+function startCounter (type, total, stagger = REWARD_INDIVIDUAL_STAGGER, color, colorDark, design = 'v1', origin = null, surface = 'app', tag = null) {
   const style = rewardStyles[type] ?? rewardStyles.xp
   const point = origin ?? getRewardOrigin()
   const id = ++counterSequence
@@ -388,12 +402,18 @@ function startCounter (type, total, stagger = REWARD_INDIVIDUAL_STAGGER, color, 
 
   counter.value = {
     id,
+    surface,
+    tag,
     text: '+0',
     value: 0,
     tier: 0,
     label: type === 'mastery' ? 'Mastery' : 'XP',
     color: color || style.color,
     colorDark: colorDark || (color ? shadeHex(color, 0.55) : style.colorDark),
+    icon: style.icon,
+    sparkles: style.sparkles ?? 0,
+    sparkleMode: style.sparkleMode ?? 'spread',
+    sparkleSpread: style.sparkleSpread ?? 14,
     design,
     x: point.x,
     y: point.y,
@@ -433,6 +453,50 @@ function clearDesign (design) {
   )
 }
 
+/**
+ * Entfernt alle laufenden Belohnungen einer Surface (z. B. Testseite).
+ *
+ * @param {string} [surface]
+ */
+function clearSurface (surface = 'app') {
+  const target = surface || 'app'
+
+  items.value = items.value.filter(
+    item => (item.surface || 'app') !== target
+  )
+
+  if ((counter.value?.surface || 'app') === target) {
+    clearCounterTimers()
+    counter.value = null
+  }
+}
+
+/**
+ * Entfernt alle laufenden Belohnungen einer Surface + eines Tags.
+ *
+ * @param {string} surface
+ * @param {string} tag
+ */
+function clearTag (surface, tag) {
+  if (!tag) {
+    return
+  }
+
+  const target = surface || 'app'
+
+  items.value = items.value.filter(
+    item => !((item.surface || 'app') === target && item.tag === tag)
+  )
+
+  if (
+    (counter.value?.surface || 'app') === target &&
+    counter.value?.tag === tag
+  ) {
+    clearCounterTimers()
+    counter.value = null
+  }
+}
+
 export function useFloatingRewards () {
   return {
     items,
@@ -441,6 +505,8 @@ export function useFloatingRewards () {
     spawnSkillReward: spawnSkillSequence,
     spawnLevelUp,
     getRewardOrigin,
-    clearDesign
+    clearDesign,
+    clearSurface,
+    clearTag
   }
 }

@@ -2650,6 +2650,11 @@
     "previous": "Previous video",
     "next": "Next video",
     "options": "Playback options",
+    "toolbarSettings": "Toolbar settings",
+    "toolbarCompact": "Compact toolbar",
+    "toolbarFull": "Full toolbar",
+    "toolbarOneRow": "One row",
+    "toolbarTwoRows": "Two rows",
     "loopOn": "Loop on",
     "loopOff": "Loop off",
     "toggleLoop": "Toggle loop",
@@ -3352,6 +3357,15 @@
   },
   "richText": {
     "textColor": "Text colour",
+    "clearFormatting": "Clear formatting",
+    "fontSize": "Font size",
+    "sizes": {
+      "small": "Small",
+      "normal": "Normal",
+      "large": "Large",
+      "xlarge": "Extra large",
+      "huge": "Huge"
+    },
     "csvTitle": "Insert CSV as table",
     "csvHint": "Delimiters: comma, semicolon or tab (e.g. directly from Excel). Quotation marks are supported.",
     "csvPlaceholder": "Name;Value\nStrength;80\nEndurance;65",

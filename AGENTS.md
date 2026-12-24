@@ -94,6 +94,7 @@ Während der Worker läuft: keine parallelen Änderungen an denselben Dateien. G
 3. Bei Widerspruch zwischen README und Code gilt der **Code**; die README danach korrigieren. **Code ist die Wahrheit:** eingebaute Features und Design-Entscheidungen bleiben bestehen, bis der Nutzer sie ausdrücklich per Prompt umdefiniert — nie ungefragt „aufräumen“ oder modernisieren. **Referenz:** `AI-README.md`, Top-Block „⚠️ CODE IST DIE WAHRHEIT — DESIGN CHOICES SIND DIE WAHRHEIT“ (vor §1) — verbindlich bei jeder Änderung.
 4. **`DESIGN.md` lesen** bei jeder UI-/Design-Aufgabe: globale Design-Defaults und Basis-Wrapper (`BtnWrapper`, `QMenuWrapper`, `DialogShell`, `DetailPanelWrapper`, `RichTextInput`, …). Reihenfolge immer **Quasar → Basis-Wrapper → spezifisches Design**; vorhandene Wrapper erweitern statt Hüllen nachbauen. Der Befehl `Design-Overhaul: <Bereich>` (nur auf ausdrückliche Ansage) heißt: fokussierten Bereich nach `DESIGN.md` überarbeiten, inkl. Dark-/Mobile-Prüfung; nur Optik, außer „inkl. Struktur“.
 5. Bestehende Dateien und ihre Einbindung prüfen, bevor etwas ersetzt oder gelöscht wird.
+6. **`concepts.md` lesen/fortschreiben** — Default-Basisdatei für alle Konzipierungen: erst dort nachschlagen, ob es ein Konzept gibt; neue/erweiterte Konzepte dort ausarbeiten und mit `TODO.md` verknüpfen, bevor umgesetzt wird.
 
 ## Nach jeder Aufgabe (PRIO 0)
 

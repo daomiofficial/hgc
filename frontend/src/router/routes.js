@@ -35,9 +35,14 @@ const routes = [
       // Demo: Einzelansicht eines Skills (noch ohne Navigations-Eintrag;
       // Einstieg nur über die Skilltree-Bibliothek).
       { path: 'skills', component: () => import('@/pages/SkillsPage.vue') },
+      { path: 'buffs', alias: 'buff', component: () => import('@/pages/BuffsPage.vue') },
       { path: 'nutrition', component: () => import('@/pages/NutritionPage.vue') },
       { path: 'questlines', component: () => import('@/pages/QuestlinesPage.vue') },
-      { path: 'storyline', component: () => import('@/pages/StorylinePage.vue') },
+      {
+        path: 'storyline',
+        alias: ['konsole', 'console'],
+        component: () => import('@/pages/StorylinePage.vue')
+      },
       { path: 'journal', alias: 'diary', component: () => import('@/pages/JournalPage.vue') },
       {
         path: 'journal/template',

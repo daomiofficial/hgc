@@ -24,9 +24,27 @@
     <div
       v-if="localAutoMiniActive"
       class="video-auto-mini-head"
-      @pointerdown.stop
+      @mousemove="handleUserInteraction"
+      @pointermove="handleUserInteraction"
+      @pointerdown.stop="handleUserInteraction"
       @click.stop
     >
+      <!-- Gleicher Resize-Griff wie im globalen Mini (Ziehen diagonal). -->
+      <span
+        class="video-auto-mini-head__resize"
+        role="button"
+        tabindex="0"
+        :aria-label="$t('videoMiniPlayer.maximize')"
+        @pointerdown.stop="startAutoMiniResize"
+        @click.stop
+      >
+        <q-icon
+          name="mdi-arrow-top-left-bottom-right"
+          size="16px"
+        />
+        <q-tooltip>{{ $t('videoMiniPlayer.dragToResize') }}</q-tooltip>
+      </span>
+
       <q-icon
         name="mdi-picture-in-picture-bottom-right"
         size="16px"
@@ -69,12 +87,22 @@
 
     <div class="video-container__stage">
     <!-- YOUTUBE -->
+    <!--
+      Eigener Vue-Wrapper: YT.Player ersetzt den Mount-Knoten durch ein
+      iframe, daher würde eine Klasse direkt am Host nicht am iframe greifen.
+      Der Wrapper bleibt von Vue kontrolliert und blendet den Player sicher
+      aus, sobald lokal abgespielt wird/der Ladevorgang läuft.
+    -->
     <div
-      :id="youtubeHostId"
-      ref="youtubeHost"
       class="video-youtube-host"
-      :class="{ 'video-hidden': localVideoUrl || hasError }"
-    />
+      :class="{ 'video-hidden': youtubeHostHidden }"
+    >
+      <div
+        :id="youtubeHostId"
+        ref="youtubeHost"
+        class="video-youtube-host__mount"
+      />
+    </div>
 
     <!-- LOCAL VIDEO -->
     <video
@@ -132,11 +160,29 @@
       />
     </div>
 
+    <!--
+      Weck-Schicht: Liegt nur über dem Video, solange die Controls per
+      Auto-Hide ausgeblendet sind. Sie fängt Mausbewegung/Touch ab (auch über
+      dem YouTube-iframe, der mousemove nicht an die Seite durchlässt) und
+      zeigt das Overlay sofort wieder an; danach verschwindet sie, damit
+      Klicks/Bedienung normal beim Player ankommen.
+    -->
+    <div
+      v-if="controlsAutoHidden"
+      class="video-wake-layer"
+      aria-hidden="true"
+      @mousemove="handleUserInteraction"
+      @pointermove="handleUserInteraction"
+      @pointerdown="handleUserInteraction"
+      @touchstart="handleUserInteraction"
+      @click="handleUserInteraction"
+    />
+
     <!-- TOP-RIGHT OVERLAY -->
     <div
       v-if="$slots['top-right']"
       class="video-overlay-top-right"
-      :class="{ 'video-overlay--hidden': isPlaying && !showControls && !localAutoMiniActive }"
+      :class="{ 'video-overlay--hidden': controlsAutoHidden }"
     >
       <slot name="top-right"/>
     </div>
@@ -177,7 +223,10 @@
     <!-- PREVIOUS - FULLSCREEN - NEXT -->
     <div
       class="video-overlay"
-      :class="{ 'video-overlay--hidden': isPlaying && !showControls && !localAutoMiniActive }"
+      :class="{
+        'video-overlay--hidden': controlsAutoHidden,
+        'video-overlay--two-row': twoRowToolbarActive
+      }"
     >
       <!-- Button: Vorheriges Video -->
       <q-btn
@@ -192,7 +241,7 @@
         <q-tooltip>{{ $t('videoPlayer.previous') }} (Strg+←)</q-tooltip>
       </q-btn>
 
-      <!-- Button: Optionen (ausfahrbare Mini-Toolbar) -->
+      <!-- Button: Optionen (Wiedergabe-Optionen + Toolbar-Einstellungen) -->
       <q-btn
         flat
         round
@@ -215,150 +264,116 @@
           class="video-controls-menu"
           @click.stop
         >
-          <div class="video-controls-toolbar">
+          <div
+            class="video-controls-toolbar"
+            @mousemove="handleUserInteraction"
+            @pointerdown="handleUserInteraction"
+            @touchstart="handleUserInteraction"
+            @click="handleUserInteraction"
+            @keydown="handleUserInteraction"
+          >
+            <VideoPlayerOptions
+              v-if="!fullToolbarActive"
+              ref="menuOptionsRef"
+              :volume-menu-open="volumeMenuOpen"
+              :speed-menu-open="speedMenuOpen"
+              :loop-enabled="loopEnabled"
+              :is-muted="isMuted"
+              :volume-level="volumeLevel"
+              :speed="speed"
+              :is-music-player-visible="isMusicPlayerVisible"
+              :mini-mode-active="miniModeActive"
+              :mini-mode-icon="miniModeIcon"
+              :mini-mode-label="miniModeLabel"
+              :mini-mode-hint="miniModeHint"
+              @update:volume-menu-open="volumeMenuOpen = $event"
+              @update:speed-menu-open="speedMenuOpen = $event"
+              @interact="handleUserInteraction"
+              @toggle-loop="toggleLoop"
+              @toggle-mute="toggleMute"
+              @update-volume="setVolumePercent"
+              @update-speed="onSpeedChange"
+              @toggle-music="toggleMusicPlayer"
+              @toggle-mini="toggleMiniPlayerMode"
+            />
+
             <q-btn
               flat
               round
               dense
-              :icon="loopEnabled ? 'repeat_on' : 'repeat'"
-              :aria-label="$t('videoPlayer.toggleLoop')"
-              :class="{ 'video-controls-btn--active': loopEnabled }"
-              @click="toggleLoop"
+              icon="mdi-cog-outline"
+              :aria-label="$t('videoPlayer.toolbarSettings')"
+              :class="{ 'video-controls-btn--active': toolbarSettingsOpen }"
+              @click.stop="toolbarSettingsOpen = !toolbarSettingsOpen"
             >
-              <q-tooltip>
-                {{ loopEnabled
-                  ? $t('videoPlayer.loopOff')
-                  : $t('videoPlayer.loopOn') }}
-                (L)
-              </q-tooltip>
-            </q-btn>
+              <q-tooltip>{{ $t('videoPlayer.toolbarSettings') }}</q-tooltip>
 
-            <q-btn
-              ref="muteButtonRef"
-              flat
-              round
-              dense
-              :icon="isMuted ? 'volume_off' : 'volume_up'"
-              :class="{ 'video-controls-btn--active': isMuted }"
-              :aria-label="isMuted
-                ? $t('videoPlayer.unmute')
-                : $t('videoPlayer.mute')"
-              @click="toggleMute"
-              @mouseenter="openVolumeMenu"
-              @mouseleave="scheduleVolumeMenuClose"
-            >
-              <q-tooltip v-if="!volumeMenuOpen">
-                {{ isMuted
-                  ? $t('videoPlayer.unmute')
-                  : $t('videoPlayer.mute') }}
-                (M)
-              </q-tooltip>
-
-              <q-menu
-                v-model="volumeMenuOpen"
+              <QMenuWrapper
+                v-model="toolbarSettingsOpen"
+                no-parent-event
                 anchor="top middle"
                 self="bottom middle"
-                dark
-                class="video-volume-menu"
-                @mouseenter="cancelVolumeMenuClose"
-                @mouseleave="scheduleVolumeMenuClose"
-                @click.stop
               >
-                <div class="video-volume-menu__body">
-                  <q-icon
-                    :name="volumeLevel === 0
-                      ? 'volume_off'
-                      : volumeLevel < 50
-                        ? 'volume_down'
-                        : 'volume_up'"
-                    size="18px"
+                <div
+                  class="video-toolbar-settings"
+                  @mousemove="handleUserInteraction"
+                  @pointerdown="handleUserInteraction"
+                  @touchstart="handleUserInteraction"
+                  @click="handleUserInteraction"
+                  @keydown="handleUserInteraction"
+                >
+                  <q-toggle
+                    :model-value="fullToolbarActive"
+                    :label="toolbarModeLabel"
+                    dense
+                    color="primary"
+                    @update:model-value="value => { fullToolbarActive = value === true }"
                   />
-
-                  <q-slider
-                    :model-value="volumeLevel"
-                    :min="0"
-                    :max="100"
-                    :step="5"
-                    class="video-volume-menu__slider"
-                    :aria-label="$t('videoPlayer.volume')"
-                    @update:model-value="setVolumePercent"
-                  />
-
-                  <span class="video-volume-menu__value">
-                    {{ volumeLevel }}%
-                  </span>
-                </div>
-              </q-menu>
-            </q-btn>
-
-            <q-btn
-              flat
-              round
-              dense
-              icon="mdi-speedometer"
-              :class="{ 'video-controls-btn--active': speed !== 1 }"
-              :aria-label="$t('videoPlayer.speed')"
-              @click.stop
-            >
-              <q-tooltip>
-                {{ $t('videoPlayer.speed') }}: {{ speed }}x
-              </q-tooltip>
-
-              <q-menu
-                anchor="top middle"
-                self="bottom middle"
-                dark
-                class="video-speed-menu"
-                @click.stop
-              >
-                <div class="video-speed-menu__body">
-                  <div class="video-speed-menu__head">
-                    <span>{{ $t('videoPlayer.speed') }}</span>
-                    <strong>{{ speed }}x</strong>
-                  </div>
-
-                  <q-slider
-                    :model-value="speed"
-                    :min="0.25"
-                    :max="2"
-                    :step="0.25"
-                    label
-                    :label-value="`${speed}x`"
-                    @update:model-value="onSpeedChange"
+                  <q-toggle
+                    :model-value="twoRowToolbarActive"
+                    :label="toolbarRowsLabel"
+                    dense
+                    color="primary"
+                    :disable="!fullToolbarActive"
+                    @update:model-value="value => { twoRowToolbarActive = value === true }"
                   />
                 </div>
-              </q-menu>
-            </q-btn>
-
-            <q-btn
-              flat
-              round
-              dense
-              icon="mdi-music"
-              :class="{ 'video-controls-btn--active': isMusicPlayerVisible }"
-              :aria-label="$t('videoPlayer.musicPlayer')"
-              @click="toggleMusicPlayer"
-            >
-              <q-tooltip>
-                {{ isMusicPlayerVisible ? 'Musikplayer ausblenden' : 'Musikplayer öffnen' }}
-              </q-tooltip>
-            </q-btn>
-
-            <!-- Mini-Modus: umschalten zwischen Mini- und Node-Player -->
-            <q-btn
-              flat
-              round
-              dense
-              :icon="miniModeIcon"
-              :class="{ 'video-controls-btn--active': miniModeActive }"
-              :aria-label="miniModeLabel"
-              @click.stop="toggleMiniPlayerMode"
-            >
-              <q-tooltip>{{ miniModeHint }}</q-tooltip>
+              </QMenuWrapper>
             </q-btn>
           </div>
         </q-menu>
       </q-btn>
+
+      <!-- Volle Toolbar: Optionen direkt in der Overlay-Zeile (ein-/zweizeilig) -->
+      <div
+        v-if="fullToolbarActive"
+        class="video-overlay__options"
+      >
+        <VideoPlayerOptions
+          ref="overlayOptionsRef"
+          overlay
+          :volume-menu-open="volumeMenuOpen"
+          :speed-menu-open="speedMenuOpen"
+          :loop-enabled="loopEnabled"
+          :is-muted="isMuted"
+          :volume-level="volumeLevel"
+          :speed="speed"
+          :is-music-player-visible="isMusicPlayerVisible"
+          :mini-mode-active="miniModeActive"
+          :mini-mode-icon="miniModeIcon"
+          :mini-mode-label="miniModeLabel"
+          :mini-mode-hint="miniModeHint"
+          @update:volume-menu-open="volumeMenuOpen = $event"
+          @update:speed-menu-open="speedMenuOpen = $event"
+          @interact="handleUserInteraction"
+          @toggle-loop="toggleLoop"
+          @toggle-mute="toggleMute"
+          @update-volume="setVolumePercent"
+          @update-speed="onSpeedChange"
+          @toggle-music="toggleMusicPlayer"
+          @toggle-mini="toggleMiniPlayerMode"
+        />
+      </div>
 
       <!-- Button: Anzeige zyklisch (Vollbild → Mini → Player) -->
       <q-btn
@@ -443,6 +458,8 @@ import {
 import {useVideoMiniPlayer, isSameVideo} from '@/composables/useVideoMiniPlayer'
 import {useMediaFocus} from '@/composables/useMediaFocus'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
+import VideoPlayerOptions from '@/components/VideoPlayerOptions.vue'
 // endregion
 
 // region PROPS / EMITS
@@ -622,14 +639,83 @@ const volumeLevel = ref(Math.round(clampVolume(storeConfig.settings.volume) * 10
 let volumeOverlayTimeout = null
 
 // Hover-Lautstärkekarte am Mute-Button
-const muteButtonRef = ref(null)
+const menuOptionsRef = ref(null)
+const overlayOptionsRef = ref(null)
 const volumeMenuOpen = ref(false)
-let volumeMenuCloseTimeout = null
+const speedMenuOpen = ref(false)
 
-// Wiedergabe-Optionen (Mini-Toolbar)
+// Wiedergabe-Optionen (Mini-Toolbar) + Toolbar-Einstellungen
 const loopEnabled = ref(false)
 const isMuted = ref(false)
 const controlsMenuOpen = ref(false)
+const toolbarSettingsOpen = ref(false)
+
+const toolbarModeSetting = computed({
+  get: () => storeConfig.settings.videoPlayerToolbarMode === 'full'
+    ? 'full'
+    : 'compact',
+  set: value => {
+    storeConfig.settings.videoPlayerToolbarMode = value === 'full'
+      ? 'full'
+      : 'compact'
+    storeConfig.saveStore?.()
+  }
+})
+
+const fullToolbarActive = computed({
+  get: () => toolbarModeSetting.value === 'full',
+  set: value => {
+    toolbarModeSetting.value = value === true ? 'full' : 'compact'
+  }
+})
+
+const toolbarRowsSetting = computed({
+  get: () => storeConfig.settings.videoPlayerToolbarRows === 'two'
+    ? 'two'
+    : 'one',
+  set: value => {
+    storeConfig.settings.videoPlayerToolbarRows = value === 'two'
+      ? 'two'
+      : 'one'
+    storeConfig.saveStore?.()
+  }
+})
+
+const twoRowToolbarActive = computed({
+  get: () => toolbarRowsSetting.value === 'two',
+  set: value => {
+    toolbarRowsSetting.value = value === true ? 'two' : 'one'
+  }
+})
+
+const toolbarModeLabel = computed(
+  () => fullToolbarActive.value
+    ? t('videoPlayer.toolbarFull')
+    : t('videoPlayer.toolbarCompact')
+)
+
+const toolbarRowsLabel = computed(
+  () => toolbarRowsSetting.value === 'two'
+    ? t('videoPlayer.toolbarTwoRows')
+    : t('videoPlayer.toolbarOneRow')
+)
+
+// Schließt das Toolbar-Einstellungsmenü mit dem Burger-Menü.
+watch(controlsMenuOpen, open => {
+  if (!open) {
+    toolbarSettingsOpen.value = false
+  }
+})
+
+// Jedes geöffnete Overlay-Menü ist Aktivität: Overlay zeigen + Uhr neu starten.
+watch(
+  [controlsMenuOpen, toolbarSettingsOpen, volumeMenuOpen, speedMenuOpen],
+  states => {
+    if (states.some(Boolean)) {
+      showPlayerControls()
+    }
+  }
+)
 
 let controlsHideTimeout = null
 let playerHovered = false
@@ -648,6 +734,21 @@ let playRequested = false
  * Fullscreen-Aufruf in sein eigenes Layout springen.
  */
 let ownsDocumentFullscreen = false
+
+// Lokaler Ladevorgang: YouTube-Wrapper schon währenddessen ausblenden.
+const localVideoLoadPending = ref(false)
+
+const youtubeHostHidden = computed(
+  () => Boolean(localVideoUrl.value) ||
+    hasError.value ||
+    localVideoLoadPending.value
+)
+
+// Controls per Auto-Hide ausgeblendet (gleiche Bedingung für Overlay-Klassen
+// und die transparente Weck-Schicht zum Wiederanzeigen bei Mausbewegung).
+const controlsAutoHidden = computed(
+  () => isPlaying.value && !showControls.value
+)
 
 const showOverlay = computed(() => {
   if (!duration.value) {
@@ -695,13 +796,19 @@ const fullscreenBorderClass = computed(() => {
     : ''
 })
 
+const AUTO_MINI_DEFAULT_WIDTH = 360
+const AUTO_MINI_MIN_WIDTH = 200
+const AUTO_MINI_MAX_WIDTH = 640
+const autoMiniWidth = ref(AUTO_MINI_DEFAULT_WIDTH)
+
 const autoMiniDockStyle = computed(() => {
   if (!autoMiniDocked.value) {
     return undefined
   }
 
   return {
-    '--video-auto-mini-bottom': isMusicPlayerVisible.value ? '152px' : '16px'
+    '--video-auto-mini-bottom': isMusicPlayerVisible.value ? '152px' : '16px',
+    width: `min(${autoMiniWidth.value}px, calc(100vw - 32px))`
   }
 })
 
@@ -877,6 +984,7 @@ onBeforeUnmount(() => {
 
   clearTimeout(controlsHideTimeout)
   clearTimeout(volumeOverlayTimeout)
+  stopAutoMiniResize()
 
   stopYoutubeProgressPolling()
 
@@ -932,6 +1040,18 @@ watch(
   }
 )
 
+
+// Sobald eine lokale Quelle aktiv ist, YouTube sicher pausieren (der
+// iframe bleibt für spätere Rückkehr „ready“, wird aber vom Host-Wrapper
+// ausgeblendet und darf nicht weiterlaufen).
+watch(localVideoUrl, url => {
+  if (!url) {
+    return
+  }
+
+  youtubePlayer?.pauseVideo?.()
+  stopYoutubeProgressPolling()
+})
 
 // Updates the playback rate without reloading the video.
 watch(
@@ -1140,6 +1260,11 @@ async function loadLocalVideo(video) {
 
 // Handles local video playback.
 function handleLocalVideoPlay() {
+  // Sicherheits-Guard: Bei lokaler Wiedergabe darf der YouTube-Player
+  // weder weiterlaufen noch sichtbar bleiben (bleibt aber „ready“).
+  youtubePlayer?.pauseVideo?.()
+  stopYoutubeProgressPolling()
+
   isPlaying.value = true
   setVideoPlayerPlaying(playerInstanceId, true)
   setActiveMedia('video')
@@ -1220,6 +1345,7 @@ async function playVideo(video) {
   duration.value = 0
   isLoading.value = true
   isPlaying.value = false
+  localVideoLoadPending.value = false
   showPlayerControls()
 
   // Regel: nie automatisch starten (Ausnahme: `startPlaying` im Mini-Player).
@@ -1236,6 +1362,7 @@ async function playVideo(video) {
   revokeLocalVideoUrl()
 
   if (video.localFilePath) {
+    localVideoLoadPending.value = true
     const localUrl = await loadLocalVideo(video)
 
     if (request !== playbackRequest) {
@@ -1245,6 +1372,8 @@ async function playVideo(video) {
 
       return
     }
+
+    localVideoLoadPending.value = false
 
     if (localUrl) {
       localVideoUrl.value = localUrl
@@ -1420,6 +1549,9 @@ function onSpeedChange(rate) {
 // Handles the end of a local video.
 function handleVideoEnded() {
   playRequested = false
+  isPlaying.value = false
+  setVideoPlayerPlaying(playerInstanceId, false)
+  showPlayerControls()
 
   emit('pause')
   emit('ended')
@@ -1472,6 +1604,8 @@ defineExpose({
   restart,
   preloadOnly,
   holdControls,
+  wakeControls: handleUserInteraction,
+  hideControlsOnLeave: hideControlsOnPointerLeave,
   startInMini,
   resumeFromMiniPlayer,
   getPlaybackState,
@@ -1579,6 +1713,70 @@ function undockAutoMini() {
   return true
 }
 
+let autoMiniResizeState = null
+
+/*
+ * Resize-Griff im lokalen Auto-Mini (oben links, gleiche Geste wie im
+ * globalen Mini): Ziehen resized diagonal die Breite, Höhe folgt 16:9 +
+ * Kopfzeile; Panel bleibt unten rechts verankert und im Viewport.
+ */
+function startAutoMiniResize(event) {
+  if (
+    props.miniPlayer ||
+    props.inline ||
+    (event.pointerType === 'mouse' && event.button !== 0)
+  ) {
+    return
+  }
+
+  const rect = videoContainer.value?.getBoundingClientRect()
+
+  if (!rect) {
+    return
+  }
+
+  autoMiniResizeState = {
+    width: rect.width,
+    startX: event.clientX,
+    startY: event.clientY
+  }
+
+  window.addEventListener('pointermove', handleAutoMiniResize)
+  window.addEventListener('pointerup', stopAutoMiniResize, {once: true})
+  window.addEventListener('pointercancel', stopAutoMiniResize, {once: true})
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function handleAutoMiniResize(event) {
+  if (!autoMiniResizeState) {
+    return
+  }
+
+  const {width, startX, startY} = autoMiniResizeState
+  const dx = startX - event.clientX
+  const dy = startY - event.clientY
+  const candidate = Math.abs(dx) >= Math.abs(dy)
+    ? width + dx
+    : width + dy * (16 / 9)
+
+  const maxWidth = Math.min(
+    AUTO_MINI_MAX_WIDTH,
+    Math.max(AUTO_MINI_MIN_WIDTH, window.innerWidth - 32)
+  )
+
+  autoMiniWidth.value = Math.round(
+    Math.min(Math.max(candidate, AUTO_MINI_MIN_WIDTH), maxWidth)
+  )
+}
+
+function stopAutoMiniResize() {
+  autoMiniResizeState = null
+  window.removeEventListener('pointermove', handleAutoMiniResize)
+  window.removeEventListener('pointerup', stopAutoMiniResize)
+  window.removeEventListener('pointercancel', stopAutoMiniResize)
+}
+
 // Kopfzeile des lokalen Auto-Mini: zurück in den Seiten-Slot (läuft weiter).
 function undockAutoMiniToPlayer() {
   if (!undockAutoMini()) {
@@ -1603,8 +1801,7 @@ function closeAutoMini() {
   autoMiniSuppressedUntil = Date.now() + 2500
   isPlaying.value = false
   setVideoPlayerPlaying(playerInstanceId, false)
-  controlsMenuOpen.value = false
-  volumeMenuOpen.value = false
+  closeOverlayMenus()
   undockAutoMini()
 }
 
@@ -1623,8 +1820,7 @@ function closeFromMini() {
   autoMiniSuppressedUntil = Date.now() + 2500
   isPlaying.value = false
   setVideoPlayerPlaying(playerInstanceId, false)
-  controlsMenuOpen.value = false
-  volumeMenuOpen.value = false
+  closeOverlayMenus()
 
   if (autoMiniDocked.value) {
     autoMiniDocked.value = false
@@ -1843,11 +2039,9 @@ function handleKeyboardShortcuts(event) {
       return
     }
 
-    const muteElement = muteButtonRef.value?.$el ?? muteButtonRef.value
-
     if (
-      muteElement instanceof HTMLElement &&
-      muteElement.contains(document.activeElement)
+      menuOptionsRef.value?.muteButtonContains?.(document.activeElement) ||
+      overlayOptionsRef.value?.muteButtonContains?.(document.activeElement)
     ) {
       return
     }
@@ -2134,24 +2328,6 @@ function setVolumePercent(percent) {
   persistVolume()
 }
 
-// Hover-Karte am Mute-Button (Desktop): kurz offen halten, damit die
-// Maus vom Button in die Karte wandern kann.
-function openVolumeMenu() {
-  clearTimeout(volumeMenuCloseTimeout)
-  volumeMenuOpen.value = true
-}
-
-function cancelVolumeMenuClose() {
-  clearTimeout(volumeMenuCloseTimeout)
-}
-
-function scheduleVolumeMenuClose() {
-  clearTimeout(volumeMenuCloseTimeout)
-  volumeMenuCloseTimeout = window.setTimeout(() => {
-    volumeMenuOpen.value = false
-  }, 250)
-}
-
 function showVolumeOverlay() {
   volumeOverlayVisible.value = true
 
@@ -2361,6 +2537,13 @@ function initializeYouTubePlayer() {
 
             onStateChange: event => {
               if (event.data === window.YT.PlayerState.PLAYING) {
+                // Guard: Läuft lokal (oder lädt lokal), darf YouTube nicht
+                // parallel weiterlaufen.
+                if (localVideoUrl.value || localVideoLoadPending.value) {
+                  youtubePlayer?.pauseVideo?.()
+                  return
+                }
+
                 isLoading.value = false
                 hasError.value = false
                 isPlaying.value = true
@@ -2654,7 +2837,7 @@ function openInMiniPlayer(options = {}) {
   const shouldPlay = options.autoplay ?? state.playing
 
   pause()
-  controlsMenuOpen.value = false
+  closeOverlayMenus()
 
   if (!showVideoMiniPlayer(props.video, {
     autoplay: shouldPlay,
@@ -2673,7 +2856,7 @@ function openInMiniPlayer(options = {}) {
 
 // Mini-Button im Wiedergabe-Menü: Node ↔ Mini (kein Vollbild).
 async function toggleMiniPlayerMode() {
-  controlsMenuOpen.value = false
+  closeOverlayMenus()
 
   if (autoMiniDocked.value) {
     undockAutoMini()
@@ -2851,6 +3034,13 @@ function handleVideoTouchEnd() {
   handleUserInteraction()
 }
 
+function closeOverlayMenus() {
+  controlsMenuOpen.value = false
+  toolbarSettingsOpen.value = false
+  volumeMenuOpen.value = false
+  speedMenuOpen.value = false
+}
+
 // Entering the player counts as interaction (shows + restarts timer).
 function handlePlayerEnter() {
   playerHovered = true
@@ -2858,19 +3048,61 @@ function handlePlayerEnter() {
   showPlayerControls()
 }
 
-// Only needed for the keyboard shortcuts (volume keys).
-function handlePlayerLeave() {
+function pointerOverPlayerMenu(event) {
+  const related = event?.relatedTarget
+
+  if (
+    related instanceof Element &&
+    related.closest(
+      '.q-menu, .q-menu-wrapper, .video-controls-menu, ' +
+      '.video-volume-menu, .video-speed-menu'
+    )
+  ) {
+    return true
+  }
+
+  return [
+    ...document.querySelectorAll(
+      '.q-menu-wrapper, .video-controls-menu, ' +
+      '.video-volume-menu, .video-speed-menu'
+    )
+  ].some(element => element.matches(':hover'))
+}
+
+// Mini-Player: Verlässt die Maus das Panel (nicht in ein offenes Menü),
+// Controls sofort ausblenden (CSS blendet 0.4 s aus) statt 4 s zu warten.
+function hideControlsOnPointerLeave(event = null) {
+  if (!isPlaying.value || controlsHold) {
+    return
+  }
+
+  if (pointerOverPlayerMenu(event)) {
+    return
+  }
+
+  clearTimeout(controlsHideTimeout)
+  showControls.value = false
+  closeOverlayMenus()
+}
+
+// Verlassen des Players: im lokalen Auto-Mini (Panel = Container) sofort
+// ausblenden; der globale Mini meldet das Verlassen des Panels selbst.
+function handlePlayerLeave(event) {
   playerHovered = false
 
-  // Verlässt die Maus den Player, läuft die Inaktivitätsuhr weiter.
-  if (isPlaying.value && !controlsHold) {
-    scheduleControlsHide()
+  if (localAutoMiniActive.value) {
+    hideControlsOnPointerLeave(event)
   }
 }
 
-// Starts the timer that hides the overlay while playing.
-// Solange die Maus über dem Player steht (auch über dem YouTube-iframe,
-// der keine mousemove-Events liefert), bleibt das Overlay sichtbar.
+/*
+ * Auto-Hide: Einzige Quelle ist die Inaktivitätsuhr (4 s) während der
+ * Wiedergabe. Jede Interaktion – auch in den (nach `body` portierten)
+ * Menüs – zeigt das Overlay und startet die Uhr neu. Hover allein hält
+ * das Overlay NICHT offen (auch nicht über dem YouTube-iframe, das keine
+ * mousemove-Events liefert); beim Ablauf werden Overlay und alle Menüs
+ * gemeinsam geschlossen.
+ */
 function scheduleControlsHide() {
   clearTimeout(controlsHideTimeout)
 
@@ -2879,12 +3111,9 @@ function scheduleControlsHide() {
   }
 
   controlsHideTimeout = window.setTimeout(() => {
-    if (isPlaying.value && !controlsHold && !playerHovered) {
+    if (isPlaying.value && !controlsHold) {
       showControls.value = false
-
-      // Menüs hängen in `body` und würden sonst sichtbar bleiben.
-      controlsMenuOpen.value = false
-      volumeMenuOpen.value = false
+      closeOverlayMenus()
     }
   }, 4000)
 }
@@ -2944,6 +3173,22 @@ function holdControls(value) {
   height: 100%;
 }
 
+.video-wake-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+
+  background: transparent;
+}
+
+.video-youtube-host__mount,
+.video-youtube-host iframe {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+}
+
 // FULLSCREEN BUTTON
 .video-overlay {
   position: absolute;
@@ -2966,12 +3211,41 @@ function holdControls(value) {
 }
 
 // Buttons behalten ihre Größe; die Zeile bricht nie um.
-.video-overlay > * {
+.video-overlay > *,
+.video-overlay__options > * {
   flex: 0 0 auto;
 }
 
+/*
+ * Toolbar-Optionen: in der vollen Einzeilen-Toolbar direkt in der Zeile
+ * (display: contents), in der zweizeiligen Variante als eigene Zeile darunter.
+ */
+.video-overlay__options {
+  display: contents;
+}
+
+.video-overlay--two-row {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  width: calc(100% - 8px);
+}
+
+.video-overlay--two-row > * {
+  order: 0;
+}
+
+.video-overlay--two-row .video-overlay__options {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  order: 1;
+}
+
 // Ausgeblendet = wirklich nicht klickbar (Kinder haben pointer-events: auto).
-.video-overlay.video-overlay--hidden > * {
+.video-overlay.video-overlay--hidden > *,
+.video-overlay.video-overlay--hidden .fullscreen-btn {
   pointer-events: none;
 }
 
@@ -3011,6 +3285,9 @@ function holdControls(value) {
 .video-overlay-top-right.video-overlay--hidden {
   opacity: 0;
   pointer-events: none;
+
+  /* Ausblenden weich (0.4 s), Einblenden dagegen instant (Basis: none). */
+  transition: opacity 0.4s ease;
 }
 
 .fullscreen-btn {
@@ -3027,6 +3304,16 @@ function holdControls(value) {
   //padding: 0;
 
   font-size: clamp(12px, 4vw, 20px);
+}
+
+// Toolbar-Einstellungen im Wiedergabe-Optionen-Menü
+.video-toolbar-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  min-width: 220px;
+  padding: 10px 12px;
 }
 
 // AUSFAHRBARE WIEDERGABE-TOOLBAR
@@ -3147,6 +3434,30 @@ function holdControls(value) {
   color: #e9e6f2;
 
   user-select: none;
+}
+
+/* Sichtbarer Diagonale-Griff (Design wie globaler Mini-Header). */
+.video-auto-mini-head__resize {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+
+  color: inherit;
+  opacity: 0.7;
+  cursor: nwse-resize;
+  touch-action: none;
+
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.video-auto-mini-head__resize:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .video-auto-mini-head__title {
@@ -3409,7 +3720,7 @@ body.video-fullscreen .q-header {
   z-index: 25;
   pointer-events: auto;
   opacity: 1;
-  transition: opacity 0.3s ease;
+  transition: none;
 }
 
 .video-spinner {

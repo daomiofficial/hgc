@@ -1,16 +1,19 @@
 <!--
-  Light-Coins-Overlay – goldene, halbtransparente Lichtmünzen als Testdesign LC1–LC3.
+  Light-Coins-Overlay – goldene, halbtransparente Lichtmünzen als Testdesign LC1 + Loop-Varianten.
 
   Aufbau (Vollbild, kein Oval/Radius):
-  • LC2 (`single`): genau ein großer, runder Coin fällt langsam mittig von
-    oben nach unten (ohne seitliches Schweben).
-  • LC3 (`rain`): 88–118 Coins als Regen – startet oben, mehr mittig als außen
-    verteilt, anfangs wenige und über ca. 3,4 s immer dichter werdend.
-  • Die ganze Seite ist Spielfeld; Coins fallen über die volle Viewport-Höhe.
-  • 32–48 kleine „Coins“ in verschiedenen Größen (10–40 px hoch) und Formen
+  • LC1: 32–48 kleine „Coins“ in verschiedenen Größen (10–40 px hoch) und Formen
     von 1:1 (rund) bis 1:3 (schmal oval) starten oben (leicht versetzt) und
     fallen mit unterschiedlichen Fall- und Drehgeschwindigkeiten nach unten;
     unten ausgeblendet, oben sanft wieder rein.
+  • LC1-L (`loop`): LC1 endlos – Coins sind sofort über die Höhe verteilt
+    (negative Startphasen) und laufen dauerhaft weiter.
+  • LC1-L2 (`loop` + `lite`): Loop mit 12–18 leichten Coins, ohne Glanz-DOM,
+    Filter/Backdrop und mit 20-FPS-Paint (weniger UI-Last).
+  • LC1-L3 (`loop` + `sizeScale < 1`, `fallScale > 1`): LC1-L mit kleineren
+    Coins und längerer Animation (längerer Lauf/ langsamere Fälle).
+  • LC1-L4: LC1-L3 mit zusätzlich deutlich schnellerer Coin-Drehung (`spinScale`).
+  • Die ganze Seite ist Spielfeld; Coins fallen über die volle Viewport-Höhe.
   • Jede Coin hat eigene Phase, Fallzeit und Drehgeschwindigkeit – so drehen
     und blitzen sie asynchron; genau ein innerer Kreis pro Coin.
   • Lichtseiten: Wird die Münze schmaler, wird die Vorderseite (cos > 0) heller
@@ -22,7 +25,10 @@
     den Untergrund durchscheinen.
 -->
 <template>
-  <Teleport to="body">
+  <Teleport
+    to="body"
+    :disabled="within"
+  >
     <Transition
       name="coins-fade"
       appear
@@ -30,6 +36,11 @@
       <div
         v-if="active"
         class="light-coins"
+        :class="{
+          'light-coins--lite': lite,
+          'light-coins--within': within,
+          'light-coins--over-header': overHeader
+        }"
         aria-hidden="true"
       >
         <div class="light-coins__ellipse">
@@ -41,7 +52,10 @@
             :style="coin.style"
           >
             <span class="light-coins__coin-disc" />
-            <span class="light-coins__coin-glint" />
+            <span
+              v-if="!lite"
+              class="light-coins__coin-glint"
+            />
           </span>
         </div>
       </div>
@@ -56,11 +70,26 @@ const props = defineProps({
   // true = Overlay sichtbar (Elternteil steuert die Sequenz).
   active: {type: Boolean, default: false},
 
-  // true = LC2: einzelner großer Coin, langsam mittig nach unten.
-  single: {type: Boolean, default: false},
+  // true = Loop-Variante (LC1-L): endlos, Coins direkt über die Fläche verteilt.
+  loop: {type: Boolean, default: false},
 
-  // true = LC3: immer dichter werdender Coin-Regen über die ganze Seite.
-  rain: {type: Boolean, default: false}
+  // true = LC1-L2: weniger Coins und leichtere Darstellung (ohne Filter/Backdrop/DOM-Glint).
+  lite: {type: Boolean, default: false},
+
+  // true = im Container der Testbühne statt bildschirmfüllend.
+  within: {type: Boolean, default: false},
+
+  // true = Vollbild über dem Header (z-index 9992); false = darunter.
+  overHeader: {type: Boolean, default: true},
+
+  // LC1-L3/L4: Coin-Größe skalieren (<1 = kleiner).
+  sizeScale: {type: Number, default: 1},
+
+  // LC1-L4: Drehgeschwindigkeit der Coins skalieren (>1 = schneller).
+  spinScale: {type: Number, default: 1},
+
+  // LC1-L3/L4: Fallzeit skalieren (>1 = länger langsamer).
+  fallScale: {type: Number, default: 1}
 })
 
 const coins = ref([])
@@ -86,6 +115,7 @@ let frame = null
 let startedAt = 0
 let lastPaint = 0
 const PAINT_MS = 33
+const PAINT_MS_LITE = 50
 
 /**
  * Zahl zwischen min und max (beide inklusive).
@@ -103,110 +133,41 @@ function randomBetween(min, max) {
  * eigene Drehphase/-geschwindigkeit.
  */
 function buildCoins() {
-  if (props.single) {
-    // LC2: ein großer runder Coin, mittig, langsam von oben nach unten.
-    const viewportWidth = typeof window === 'undefined' ? 1200 : window.innerWidth
-    const large = Math.max(110, Math.min(190, viewportWidth * 0.34))
-
-    coins.value = [{
-      id: 'single',
-      xBase: 50,
-      startDelay: 0.05,
-      fallDuration: 5.4,
-      swayAmp: 0,
-      swayFreq: 0,
-      swayOffset: 0,
-      spinSpeed: 1.05,
-      spinOffset: randomBetween(0, Math.PI * 2),
-      baseOpacity: 0.62,
-      style: {
-        '--coin-size': `${large.toFixed(0)}px`,
-        '--coin-ratio': '1',
-        left: '50%',
-        top: '-10%',
-        '--sx': '1',
-        '--glint': '0',
-        '--coin-light': '1',
-        '--coin-opacity': '0',
-        '--core-dur': '3.2s',
-        '--core-delay': '0s'
-      }
-    }]
-
-    return
-  }
-
-  if (props.rain) {
-    // LC3: Coin-Regen – startet oben, mehr mittig als außen verteilt, anfangs
-    // wenige und über ~3,4 s immer dichter werdend.
-    const count = Math.round(randomBetween(88, 118))
-    const rampSeconds = 3.4
-    const list = []
-
-    for (let index = 0; index < count; index += 1) {
-      const ratioIndex = (index + 1) / count
-      // Beschleunigender Start: erst wenige, dann immer mehr.
-      const startDelay = rampSeconds * (1 - Math.pow(1 - ratioIndex, 2)) + randomBetween(0, 0.06)
-      // Dreiecksverteilung: mehr Coins in der Mitte, weniger an den Rändern.
-      const xBase = 50 + (Math.random() + Math.random() - 1) * 47
-      const sizeRoll = Math.random()
-      const height = sizeRoll < 0.45
-        ? randomBetween(10, 18)
-        : (sizeRoll < 0.8 ? randomBetween(18, 28) : randomBetween(28, 40))
-      const ratio = randomBetween(1 / 3, 1)
-
-      list.push({
-        id: index,
-        xBase,
-        startDelay,
-        fallDuration: randomBetween(3.8, 10),
-        swayAmp: randomBetween(0.6, 2.6),
-        swayFreq: randomBetween(0.35, 0.8),
-        swayOffset: randomBetween(0, Math.PI * 2),
-        spinSpeed: randomBetween(0.8, 3.4),
-        spinOffset: randomBetween(0, Math.PI * 2),
-        baseOpacity: randomBetween(0.36, 0.58),
-        style: {
-          '--coin-size': `${height.toFixed(0)}px`,
-          '--coin-ratio': ratio.toFixed(3),
-          left: `${xBase.toFixed(1)}%`,
-          top: '-10%',
-          '--sx': '1',
-          '--glint': '0',
-          '--coin-light': '1',
-          '--coin-opacity': '0',
-          '--core-dur': `${randomBetween(2.2, 3.4).toFixed(2)}s`,
-          '--core-delay': `-${randomBetween(0, 3).toFixed(2)}s`
-        }
-      })
-    }
-
-    coins.value = list
-
-    return
-  }
-
-  const count = Math.round(randomBetween(32, 48))
+  const lite = props.lite
+  const sizeScale = Math.max(0.2, Number(props.sizeScale) || 1)
+  const spinScale = Math.max(0.1, Number(props.spinScale) || 1)
+  const fallScale = Math.max(0.2, Number(props.fallScale) || 1)
+  const count = Math.round(
+    lite
+      ? randomBetween(12, 18)
+      : randomBetween(32, 48)
+  )
   const list = []
 
   for (let index = 0; index < count; index += 1) {
     const xBase = randomBetween(4, 96)
     const sizeRoll = Math.random()
-    const height = sizeRoll < 0.45
+    const baseHeight = sizeRoll < 0.45
       ? randomBetween(10, 18)
       : (sizeRoll < 0.8 ? randomBetween(18, 28) : randomBetween(28, 40))
+    const height = Math.max(4, baseHeight * sizeScale)
     const ratio = randomBetween(1 / 3, 1)
+    const fallDuration = randomBetween(4, 11.5) * fallScale
+    // Loop: negative Startphasen verteilen die Coins sofort über die ganze Höhe;
+    // jede Coin läuft danach endlos weiter.
+    const startDelay = props.loop
+      ? -randomBetween(0, fallDuration)
+      : (index / count) * 2.4 + randomBetween(0, 0.35)
 
     list.push({
       id: index,
       xBase,
-      // Alle starten oben; gleichmäßig versetzt, damit ein Strom entsteht.
-      startDelay: (index / count) * 2.4 + randomBetween(0, 0.35),
-      fallDuration: randomBetween(4, 11.5),
+      startDelay,
+      fallDuration,
       swayAmp: randomBetween(0.6, 2.6),
       swayFreq: randomBetween(0.35, 0.8),
       swayOffset: randomBetween(0, Math.PI * 2),
-      spinSpeed: randomBetween(0.8, 3.4),
+      spinSpeed: randomBetween(0.8, 3.4) * spinScale,
       spinOffset: randomBetween(0, Math.PI * 2),
       baseOpacity: randomBetween(0.36, 0.58),
       style: {
@@ -219,8 +180,10 @@ function buildCoins() {
         '--glint': '0',
         '--coin-light': '1',
         '--coin-opacity': '0',
-        '--core-dur': `${randomBetween(2.2, 3.4).toFixed(2)}s`,
-        '--core-delay': `-${randomBetween(0, 3).toFixed(2)}s`
+        ...(lite ? {} : {
+          '--core-dur': `${randomBetween(2.2, 3.4).toFixed(2)}s`,
+          '--core-delay': `-${randomBetween(0, 3).toFixed(2)}s`
+        })
       }
     })
   }
@@ -244,14 +207,7 @@ function paintCoin(elapsed, coin) {
   // cos = 1 → Coin frontal (breit), 0 → Kante (schmal); Vorzeichen = Seite.
   const signedFace = Math.cos(angle)
   const face = Math.abs(signedFace)
-  const narrow = 1 - face
-  // Vorderseite (cos > 0): schmaler = heller; Rückseite (cos < 0): schmaler
-  // = dunkler. Beim Breiterwerden läuft beides zu 1 (Default-Farbe) zurück.
-  const coinLight = signedFace >= 0
-    ? 1 + narrow * 0.38
-    : 1 - narrow * 0.42
   const scaleX = 0.18 + 0.82 * face
-  const glint = Math.pow(face, 12)
   // An Ober- und Unterkante sanft ein-/ausblenden, damit der Loop nicht springt.
   const edgeFade = started ? Math.max(0, Math.sin(Math.PI * progress)) : 0
 
@@ -266,9 +222,20 @@ function paintCoin(elapsed, coin) {
   style.left = `${x.toFixed(2)}%`
   style.top = `${y.toFixed(2)}%`
   style.setProperty('--sx', scaleX.toFixed(3))
-  style.setProperty('--glint', glint.toFixed(3))
-  style.setProperty('--coin-light', coinLight.toFixed(3))
   style.setProperty('--coin-opacity', (coin.baseOpacity * edgeFade).toFixed(3))
+
+  if (!props.lite) {
+    const narrow = 1 - face
+    // Vorderseite (cos > 0): schmaler = heller; Rückseite (cos < 0): schmaler
+    // = dunkler. Beim Breiterwerden läuft beides zu 1 (Default-Farbe) zurück.
+    const coinLight = signedFace >= 0
+      ? 1 + narrow * 0.38
+      : 1 - narrow * 0.42
+    const glint = Math.pow(face, 12)
+
+    style.setProperty('--glint', glint.toFixed(3))
+    style.setProperty('--coin-light', coinLight.toFixed(3))
+  }
 }
 
 /**
@@ -302,9 +269,10 @@ function startCoinsLoop() {
 
   startedAt = performance.now()
   lastPaint = 0
+  const paintMs = props.lite ? PAINT_MS_LITE : PAINT_MS
 
   const tick = now => {
-    if (now - lastPaint >= PAINT_MS) {
+    if (now - lastPaint >= paintMs) {
       lastPaint = now
       paintCoins((now - startedAt) / 1000)
     }
@@ -339,10 +307,19 @@ onBeforeUnmount(stopCoinsLoop)
 .light-coins {
   position: fixed;
   inset: 0;
-  z-index: 9990;
+  z-index: 1002;
 
   overflow: hidden;
   pointer-events: none;
+}
+
+.light-coins--over-header:not(.light-coins--within) {
+  z-index: 9992;
+}
+
+.light-coins--within {
+  position: absolute;
+  z-index: 3;
 }
 
 /* Full-Page-Spielfeld: kein Oval, kein Radius, keine Maske. */
@@ -525,6 +502,28 @@ onBeforeUnmount(stopCoinsLoop)
 
 .light-coins__coin-glint::after {
   transform: translate(-50%, -50%) rotate(90deg);
+}
+
+/* LC1-L2: leichte Variante – keine Filter/Backdrops, weniger Style-Writes. */
+.light-coins--lite .light-coins__coin {
+  filter: none;
+
+  will-change: transform, opacity;
+}
+
+.light-coins--lite .light-coins__coin-disc {
+  box-shadow: 0 0 4px rgba(255, 226, 150, 0.3);
+
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.light-coins--lite .light-coins__coin-disc::after {
+  opacity: 0.45;
+
+  transform: rotate(35deg);
+
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

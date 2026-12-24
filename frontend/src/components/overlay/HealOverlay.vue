@@ -2,17 +2,23 @@
   Heal-Overlay – Teil der Belohnungs-Animationen (Design-Test HE1–HE7).
 
   Varianten:
-  • `neon` (HE1): geschwungene SVG-Linien, kräftiges Neon-Grün, Glow.
-  • `aqua` (HE2): weiche `skew`-Bänder, blasses Wasser-Grün, starker Blur.
+  • `neon` (HE1): sanft fallende, leuchtende Heilungs-Sporen (ohne Linienfäden).
+  • `neon-aqua` (HE1+2): HE1 + HE2 kombiniert – nur Partikel (Neon-Grün und
+    Wasser-Grün gleichzeitig).
+  • `aqua-motes` (HE2): nur die fallenden Partikel (Sporen) in Wasser-Grün
+    – ohne Bänder.
+  • `aqua` (HE2-2): weiche `skew`-Bänder, blasses Wasser-Grün, starker Blur.
+  • `aqua-grow` (HE2-3): Bänder werden beim Fallen länger/breiter.
+  • `aqua-rays` (HE2-4): Kopie von HE2-2; Bänder bleiben an der oberen
+    Bildschirmkante verankert, werden nach unten länger und richten sich
+    langsam fast vertikal aus (nur minimal randomisiert).
+  • `aqua-rays-long` (HE2-5): Kopie von HE2-4, komplett langsamer/länger
+    gezogen (Bänder und Sporen mit ~1,9-facher Laufzeit und Delay).
   • `breathe` (HE3): Atemlicht, mint, aufsteigende Fäden + atmender Kern.
   • `breathe-fade` (HE3-2): HE3-Kopie; Linien sind im Kern gesättigt und
     laufen nach außen in dunkles, transparenteres Grün aus (Radialmaske am
     SVG, Übergang etwa auf Höhe des inneren Glows).
   • `neon-flex` (HE4): HE1, Linien verbiegen sich asynchron.
-  • `neon-shift` (HE4-2): halbe Bühnenhöhe, mittig; die Kurvenwerte
-    pendeln live über einige Sekunden (Bezier-S-Form), Linien verschieben
-    sich sichtbar, ohne neu aufzublitzen.
-  • `aqua-grow` (HE2-2): Bänder werden beim Fallen länger/breiter.
   • `dawn` (HE5): Sonnenaufgang, warme Lichtschäfte steigen von unten.
   • `well` (HE6): Quelle, konzentrische Ringe breiten sich aus.
   • `pulse` (HE7): Herzlicht, weicher Doppelpuls mit Beat-Ringen.
@@ -34,13 +40,16 @@
         class="heal-overlay"
         :class="[
           `heal-overlay--${variant}`,
-          {'heal-overlay--within': within}
+          {
+            'heal-overlay--within': within,
+            'heal-overlay--over-header': overHeader
+          }
         ]"
         :style="{'--heal-fade': `${fadeOut}ms`}"
         aria-hidden="true"
       >
         <svg
-          v-if="variant === 'neon' || variant === 'neon-flex' || variant === 'neon-shift' || variant === 'breathe' || variant === 'breathe-fade'"
+          v-if="variant === 'neon-flex' || variant === 'breathe' || variant === 'breathe-fade'"
           class="heal-overlay__svg"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -65,7 +74,7 @@
           class="heal-overlay__orb"
         />
 
-        <template v-if="variant === 'aqua' || variant === 'aqua-grow'">
+        <template v-if="['aqua', 'aqua-grow', 'aqua-rays', 'aqua-rays-long'].includes(variant)">
           <span
             v-for="band in bands"
             :key="band.id"
@@ -110,35 +119,63 @@
           />
         </template>
 
-        <span
-          v-for="mote in motes"
-          :key="mote.id"
-          class="heal-overlay__mote"
-          :style="mote.style"
-        />
+        <!-- HE1+2: beide Partikel-Systeme parallel, jeweils 1:1 wie HE1/HE2. -->
+        <template v-if="variant === 'neon-aqua'">
+          <div class="heal-overlay__layer heal-overlay__layer--neon">
+            <span
+              v-for="mote in neonMotes"
+              :key="mote.id"
+              class="heal-overlay__mote"
+              :style="mote.style"
+            />
+          </div>
+          <div class="heal-overlay__layer heal-overlay__layer--aqua">
+            <span
+              v-for="mote in aquaMotes"
+              :key="mote.id"
+              class="heal-overlay__mote"
+              :style="mote.style"
+            />
+          </div>
+        </template>
+
+        <template v-else>
+          <span
+            v-for="mote in motes"
+            :key="mote.id"
+            class="heal-overlay__mote"
+            :style="mote.style"
+          />
+        </template>
       </div>
     </Transition>
   </Teleport>
 </template>
 
 <script setup>
-import {onBeforeUnmount, ref, watch} from 'vue'
+import {ref, watch} from 'vue'
 
 const props = defineProps({
   // true = Overlay sichtbar (Elternteil steuert die Sequenz).
   active: {type: Boolean, default: false},
 
-  // 'neon' = HE1 (kräftig, SVG-Linien), 'aqua' = HE2 (blass, Skew-Bänder),
+  // 'neon' = HE1 (kräftig, fallende Sporen), 'neon-aqua' = HE1+2 (HE1 + HE2
+  // als gemischte Partikel), 'aqua-motes' = HE2 (nur fallende Partikel, ohne Bänder), 'aqua' = HE2-2 (blass, Skew-Bänder),
   // 'breathe' = HE3 (Atemlicht), 'neon-flex' = HE4 (HE1 + verbiegende Linien),
-  // 'aqua-grow' = HE2-2 (Bänder werden beim Fallen länger und breiter),
+  // 'aqua-grow' = HE2-3 (Bänder werden beim Fallen länger und breiter),
+  // 'aqua-rays' = HE2-4 (Kopie von HE2-2: oben verankerte, länger werdende
+  // Lichtstrahlen, die sich am Ende fast vertikal ausrichten),
+  // 'aqua-rays-long' = HE2-5 (Kopie von HE2-4 mit ~1,9-fach gestreckter Zeit),
   // 'dawn' = HE5 (Sonnenaufgang), 'well' = HE6 (Quelle/Ringe),
   // 'pulse' = HE7 (Herzlicht/Doppelpuls), 'breathe-fade' = HE3-2 (HE3 mit
-  // gesättigtem Kern und transparentem, dunklem Grün nach außen),
-  // 'neon-shift' = HE4-2 (halbe Höhe, live verschobene Bezier-Kurven).
+  // gesättigtem Kern und transparentem, dunklem Grün nach außen).
   variant: {type: String, default: 'neon'},
 
   // true = im Container der Testbühne statt bildschirmfüllend.
   within: {type: Boolean, default: false},
+
+  // true = Vollbild über dem Header (z-index 9991); false = darunter.
+  overHeader: {type: Boolean, default: false},
 
   // Ausblenddauer in ms.
   fadeOut: {type: Number, default: 1000}
@@ -147,6 +184,9 @@ const props = defineProps({
 const lines = ref([])
 const bands = ref([])
 const motes = ref([])
+// HE1+2: zwei getrennte Partikel-Systeme (HE1 und HE2) laufen parallel.
+const neonMotes = ref([])
+const aquaMotes = ref([])
 // HE5–HE7: eigene Bausteine je Szene.
 const shafts = ref([])
 const rings = ref([])
@@ -172,39 +212,6 @@ const FLEX_SCALE_MAX = 1.1
 const FLEX_ROTATE_MIN = -1.4
 const FLEX_ROTATE_MAX = 1.4
 
-// HE4-2: halbe Bühnenhöhe, mittig; Kurven pendeln über 3–6 s.
-const SHIFT_PERIOD_MIN = 3
-const SHIFT_PERIOD_MAX = 6
-const SHIFT_AMPLITUDE_MIN = 2
-const SHIFT_AMPLITUDE_MAX = 5
-const SHIFT_PAINT_MS = 33
-
-/**
- * Bezier-S-Kurve für HE4-2. `time` verschiebt die Kontrollpunkte, sodass
- * die Linie über mehrere Sekunden live neue Kurvenwerte bekommt.
- *
- * @param {{x:number, top:number, bottom:number, amplitude:number, phase:number, period:number}} meta
- * @param {number} time Sekunden seit Loop-Start
- * @returns {string} SVG-Pfad
- */
-function shiftPath(meta, time) {
-  const phase = meta.phase + (time / meta.period) * Math.PI * 2
-  const height = meta.bottom - meta.top
-  const y1 = meta.top + height * 0.25
-  const y2 = meta.top + height * 0.5
-  const y3 = meta.top + height * 0.75
-  const a1 = meta.amplitude * Math.sin(phase)
-  const a2 = -meta.amplitude * Math.sin(phase + 1.4)
-  const a3 = meta.amplitude * Math.sin(phase + 2.8)
-
-  return `M ${meta.x.toFixed(1)} ${meta.top.toFixed(1)} ` +
-    `C ${(meta.x + a1).toFixed(1)} ${y1.toFixed(1)}, ` +
-    `${(meta.x + a2).toFixed(1)} ${y2.toFixed(1)}, ` +
-    `${meta.x.toFixed(1)} ${y2.toFixed(1)} ` +
-    `S ${(meta.x + a3).toFixed(1)} ${y3.toFixed(1)}, ` +
-    `${meta.x.toFixed(1)} ${meta.bottom.toFixed(1)}`
-}
-
 /**
  * HE1: leicht geschwungene, senkrechte Linien (nur milde Wellen, keine
  * Sinuskurve). Stroke-Breiten und Tempo variieren pro Linie.
@@ -217,7 +224,6 @@ function buildLines() {
   const isBreath = props.variant === 'breathe' || props.variant === 'breathe-fade'
   const isFade = props.variant === 'breathe-fade'
   const isFlex = props.variant === 'neon-flex'
-  const isShift = props.variant === 'neon-shift'
   const count = Math.round(
     isBreath ? randomBetween(8, 12) : randomBetween(12, 18)
   )
@@ -266,32 +272,6 @@ function buildLines() {
       style['--flex-rotate'] = `${randomBetween(FLEX_ROTATE_MIN, FLEX_ROTATE_MAX).toFixed(2)}deg`
     }
 
-    if (isShift) {
-      // HE4-2: Höhe ≈ halbe Bühne, mittig mit leichtem Y-Versatz.
-      const height = randomBetween(46, 54)
-      const center = 50 + randomBetween(-3, 3)
-      const top = center - height / 2
-      const bottom = top + height
-      const meta = {
-        x,
-        top,
-        bottom,
-        amplitude: randomBetween(SHIFT_AMPLITUDE_MIN, SHIFT_AMPLITUDE_MAX),
-        phase: randomBetween(0, Math.PI * 2),
-        period: randomBetween(SHIFT_PERIOD_MIN, SHIFT_PERIOD_MAX)
-      }
-
-      list.push({
-        id: `line-${index}`,
-        d: shiftPath(meta, 0),
-        style,
-        groupStyle: {},
-        meta
-      })
-
-      continue
-    }
-
     list.push({
       id: `line-${index}`,
       d: `M ${x.toFixed(1)} -12 ` +
@@ -315,16 +295,24 @@ function buildLines() {
  */
 function buildBands() {
   const isGrow = props.variant === 'aqua-grow'
+  const isRays = props.variant === 'aqua-rays' || props.variant === 'aqua-rays-long'
+  // HE2-5: gleiche Lichtstrahlen wie HE2-4, nur die Zeitachse ist länger.
+  const rayTimeScale = props.variant === 'aqua-rays-long' ? 1.9 : 1
   const count = Math.round(randomBetween(26, 40))
   const list = []
 
   for (let index = 0; index < count; index += 1) {
     const width = randomBetween(4, 26)
-    const height = randomBetween(18, 60)
+    const height = randomBetween(
+      isRays ? 38 : 18,
+      isRays ? 72 : 60
+    )
     const left = randomBetween(0, 100)
     const skew = randomBetween(-6, 6)
-    const duration = randomBetween(4, 8)
-    const delay = randomBetween(0, 1.6)
+    const duration = (isRays
+      ? randomBetween(5.5, 8)
+      : randomBetween(4, 8)) * (isRays ? rayTimeScale : 1)
+    const delay = randomBetween(0, 1.6) * (isRays ? rayTimeScale : 1)
     const opacity = randomBetween(0.12, 0.35)
 
     const style = {
@@ -335,6 +323,22 @@ function buildBands() {
       '--band-skew': `${skew.toFixed(1)}deg`,
       animationDuration: `${duration.toFixed(2)}s`,
       animationDelay: `${delay.toFixed(2)}s`
+    }
+
+    if (isRays) {
+      // HE2-4/HE2-5: oben hinter der Bildschirmkante verankert; nur nach unten
+      // wachsend (scaleY mit transform-origin top), Drehung endet nahe 0°.
+      const endSkew = randomBetween(-0.6, 0.6)
+      const startScale = randomBetween(0.22, 0.42)
+      const endScale = randomBetween(1.15, 1.55)
+      const midScale = startScale + (endScale - startScale) * 0.55
+
+      style.top = `${(-randomBetween(10, 22)).toFixed(1)}%`
+      style['--band-end-skew'] = `${endSkew.toFixed(2)}deg`
+      style['--band-mid-skew'] = `${(skew * 0.55).toFixed(2)}deg`
+      style['--band-start-scale'] = startScale.toFixed(3)
+      style['--band-mid-scale'] = midScale.toFixed(3)
+      style['--band-end-scale'] = endScale.toFixed(3)
     }
 
     if (isGrow) {
@@ -424,25 +428,27 @@ function buildBeats() {
 }
 
 /**
- * Kleine Lichtsporen für beide Varianten – langsam sinkende Punkte.
+ * Kleine Lichtsporen – langsam sinkende Punkte.
+ * Baut eine Gruppe Sporen mit den Parametern der jeweiligen Basis-Variante.
  */
-function buildMotes() {
-  const isBreath = props.variant === 'breathe'
+function createMoteGroup(isBreath, idPrefix = 'mote') {
   const count = Math.round(
     isBreath ? randomBetween(10, 18) : randomBetween(18, 30)
   )
+  // HE2-5: Sporen wie HE2-4, nur langsamer (gleiche 1,9-fache Zeitstreckung).
+  const timeScale = props.variant === 'aqua-rays-long' ? 1.9 : 1
   const list = []
 
   for (let index = 0; index < count; index += 1) {
     const size = randomBetween(1.5, isBreath ? 3.5 : 5)
-    const duration = isBreath
+    const duration = (isBreath
       ? randomBetween(6, 11)
-      : randomBetween(3, 7)
-    const delay = randomBetween(0, isBreath ? 2.8 : 1.8)
+      : randomBetween(3, 7)) * timeScale
+    const delay = randomBetween(0, isBreath ? 2.8 : 1.8) * timeScale
     const drift = randomBetween(-18, 18)
 
     list.push({
-      id: `mote-${index}`,
+      id: `${idPrefix}-${index}`,
       style: {
         left: `${randomBetween(4, 96).toFixed(1)}%`,
         width: `${size.toFixed(1)}px`,
@@ -458,51 +464,25 @@ function buildMotes() {
     })
   }
 
-  motes.value = list
+  return list
 }
 
-let shiftFrame = null
-let shiftStart = 0
-let shiftLastPaint = 0
+function buildMotes() {
+  if (props.variant === 'neon-aqua') {
+    // HE1+2: HE1 und HE2 getrennt aufbauen (eigene Layer/Farben/Systeme),
+    // beide laufen gleichzeitig mit identischen Regeln wie ihre Basis.
+    neonMotes.value = createMoteGroup(false, 'mote-neon')
+    aquaMotes.value = createMoteGroup(false, 'mote-aqua')
 
-function stopShiftLoop() {
-  if (shiftFrame !== null) {
-    window.cancelAnimationFrame(shiftFrame)
-    shiftFrame = null
-  }
-}
-
-function startShiftLoop() {
-  stopShiftLoop()
-
-  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
     return
   }
 
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-    return
-  }
+  neonMotes.value = []
+  aquaMotes.value = []
 
-  shiftStart = performance.now()
-  shiftLastPaint = 0
+  const isBreath = props.variant === 'breathe'
 
-  const tick = now => {
-    // ~30 fps reichen für die langsamen Kurvenbewegungen.
-    if (now - shiftLastPaint >= SHIFT_PAINT_MS) {
-      shiftLastPaint = now
-      const time = (now - shiftStart) / 1000
-
-      lines.value.forEach(line => {
-        if (line.meta) {
-          line.d = shiftPath(line.meta, time)
-        }
-      })
-    }
-
-    shiftFrame = window.requestAnimationFrame(tick)
-  }
-
-  shiftFrame = window.requestAnimationFrame(tick)
+  motes.value = createMoteGroup(isBreath)
 }
 
 watch(
@@ -511,20 +491,24 @@ watch(
     if (!value) {
       // Arrays bewusst stehen lassen: Das Overlay blendet per Transition aus,
       // die Kinder müssen dafür bis zum Ende sichtbar bleiben.
-      stopShiftLoop()
-
       return
     }
 
-    buildLines()
-    buildBands()
-    buildMotes()
-
-    if (props.variant === 'neon-shift') {
-      startShiftLoop()
+    if (props.variant === 'neon') {
+      // HE1: nur fallende Heilungs-Sporen, keine vertikalen Linienfäden.
+      lines.value = []
     } else {
-      stopShiftLoop()
+      buildLines()
     }
+
+    if (props.variant === 'aqua-motes') {
+      // HE2: nur Partikel, keine Bänder.
+      bands.value = []
+    } else {
+      buildBands()
+    }
+
+    buildMotes()
 
     if (props.variant === 'dawn') {
       buildShafts()
@@ -540,8 +524,6 @@ watch(
   },
   {immediate: true}
 )
-
-onBeforeUnmount(stopShiftLoop)
 </script>
 
 <style scoped>
@@ -560,6 +542,10 @@ onBeforeUnmount(stopShiftLoop)
 .heal-overlay--within {
   position: absolute;
   z-index: 3;
+}
+
+.heal-overlay--over-header:not(.heal-overlay--within) {
+  z-index: 9991;
 }
 
 .heal-fade-enter-active {
@@ -593,28 +579,13 @@ onBeforeUnmount(stopShiftLoop)
   stroke-linecap: round;
 }
 
-.heal-overlay--neon .heal-overlay__flow,
 .heal-overlay--neon-flex .heal-overlay__flow {
   animation-name: heal-path-fall;
   animation-timing-function: linear;
   animation-fill-mode: both;
 }
 
-.heal-overlay--neon .heal-overlay__path,
 .heal-overlay--neon-flex .heal-overlay__path {
-  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.75));
-}
-
-/* HE4-2: Pfadform kommt live aus JS (Bezier-S), keine CSS-Fallanimation. */
-.heal-overlay--neon-shift {
-  color: #4ade80;
-}
-
-.heal-overlay--neon-shift .heal-overlay__path {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-
   filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.75));
 }
 
@@ -768,8 +739,10 @@ onBeforeUnmount(stopShiftLoop)
   }
 }
 
-/* ── HE2: Wasser-Grün, Skew-Bänder ──────────────────────────── */
-.heal-overlay--aqua .heal-overlay__band {
+/* ── HE2-2: Wasser-Grün, Skew-Bänder ────────────────────────── */
+.heal-overlay--aqua .heal-overlay__band,
+.heal-overlay--aqua-rays .heal-overlay__band,
+.heal-overlay--aqua-rays-long .heal-overlay__band {
   position: absolute;
   top: -30%;
 
@@ -786,14 +759,30 @@ onBeforeUnmount(stopShiftLoop)
 
   filter: blur(3px);
 
+  animation-fill-mode: both;
+}
+
+.heal-overlay--aqua .heal-overlay__band {
   transform: skewX(var(--band-skew, 0deg));
 
   animation-name: heal-band-fall;
   animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
-  animation-fill-mode: both;
 }
 
-/* HE2-2: dünn starten, beim Fallen länger und etwas breiter werden. */
+/* HE2-4: oben verankerte Lichtstrahlen, die nach unten länger werden und
+   sich langsam fast vertikal ausrichten (kein Überdrehen in Gegenrichtung). */
+.heal-overlay--aqua-rays .heal-overlay__band,
+.heal-overlay--aqua-rays-long .heal-overlay__band {
+  top: var(--band-top, -16%);
+
+  transform-origin: top center;
+  transform: scaleY(var(--band-start-scale, 0.3)) skewX(var(--band-skew, 0deg));
+
+  animation-name: heal-band-ray;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* HE2-3: dünn starten, beim Fallen länger und etwas breiter werden. */
 .heal-overlay--aqua-grow .heal-overlay__band {
   position: absolute;
   top: -30%;
@@ -839,7 +828,7 @@ onBeforeUnmount(stopShiftLoop)
 }
 
 /*
- * HE2-2: Glow startet leise (10 %) und wächst pro Band bis zu einem
+ * HE2-3: Glow startet leise (10 %) und wächst pro Band bis zu einem
  * zufälligen Ziel (30 %–200 %). >100 % wird über Scale + Blur spürbar.
  */
 .heal-overlay--aqua-grow .heal-overlay__band::before {
@@ -906,6 +895,32 @@ onBeforeUnmount(stopShiftLoop)
 
   to {
     opacity: 0.35;
+  }
+}
+
+@keyframes heal-band-ray {
+  0% {
+    transform: scaleY(var(--band-start-scale, 0.3)) skewX(var(--band-skew, 0deg));
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  55% {
+    transform: scaleY(var(--band-mid-scale, 0.85)) skewX(var(--band-mid-skew, 0deg));
+    opacity: 0.95;
+  }
+
+  86% {
+    transform: scaleY(var(--band-end-scale, 1.3)) skewX(var(--band-end-skew, 0deg));
+    opacity: 0.95;
+  }
+
+  100% {
+    transform: scaleY(calc(var(--band-end-scale, 1.3) * 1.03)) skewX(var(--band-end-skew, 0deg));
+    opacity: 0;
   }
 }
 
@@ -1202,6 +1217,24 @@ onBeforeUnmount(stopShiftLoop)
   }
 }
 
+/* HE1+2: zwei getrennte Partikel-Layer – Farben wie HE1 bzw. HE2. */
+.heal-overlay__layer {
+  position: absolute;
+  inset: 0;
+
+  overflow: hidden;
+
+  pointer-events: none;
+}
+
+.heal-overlay__layer--neon {
+  color: #4ade80;
+}
+
+.heal-overlay__layer--aqua {
+  color: #99f6e4;
+}
+
 /* ── Sporen (alle Varianten) ───────────────────────────────── */
 .heal-overlay__mote {
   position: absolute;
@@ -1220,7 +1253,10 @@ onBeforeUnmount(stopShiftLoop)
   animation-fill-mode: both;
 }
 
-.heal-overlay--aqua .heal-overlay__mote {
+.heal-overlay--aqua .heal-overlay__mote,
+.heal-overlay--aqua-rays .heal-overlay__mote,
+.heal-overlay--aqua-rays-long .heal-overlay__mote,
+.heal-overlay--aqua-motes .heal-overlay__mote {
   color: #99f6e4;
 }
 

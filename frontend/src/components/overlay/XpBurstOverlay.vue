@@ -10,10 +10,17 @@
   Rein visuell: kein Store, keine Buchung. Liegt unter den Belohnungszahlen.
 -->
 <template>
-  <Teleport to="body">
+  <Teleport
+    to="body"
+    :disabled="within"
+  >
     <div
       v-if="active"
       class="xp-burst"
+      :class="{
+        'xp-burst--within': within,
+        'xp-burst--over-header': overHeader
+      }"
       :style="{color}"
       aria-hidden="true"
     >
@@ -58,7 +65,13 @@ const props = defineProps({
   flash: {type: Boolean, default: false},
 
   // true = zusätzlich aufsteigende Leuchtpartikel (XP6).
-  particles: {type: Boolean, default: false}
+  particles: {type: Boolean, default: false},
+
+  // true = im Container der Testbühne statt bildschirmfüllend.
+  within: {type: Boolean, default: false},
+
+  // true = Vollbild über dem Header (z-index 9992); false = darunter.
+  overHeader: {type: Boolean, default: true}
 })
 
 const stars = ref([])
@@ -158,10 +171,19 @@ watch(
 .xp-burst {
   position: fixed;
   inset: 0;
-  z-index: 9990;
+  z-index: 1002;
 
   overflow: hidden;
   pointer-events: none;
+}
+
+.xp-burst--over-header:not(.xp-burst--within) {
+  z-index: 9992;
+}
+
+.xp-burst--within {
+  position: absolute;
+  z-index: 3;
 }
 
 /* Sterne: vom Startpunkt nach außen, kurz auf- und wieder abzoomen. */

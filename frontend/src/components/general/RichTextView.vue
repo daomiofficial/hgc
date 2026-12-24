@@ -170,6 +170,36 @@ onBeforeUnmount(() => {
     margin: 0.1em 0;
   }
 
+  // Schriftgrößen aus dem Editor (<font size="2..6">): gleiche Pixelwerte
+  // wie in RichTextInput, damit Vorschau und Ansicht identisch sind.
+  :deep(font[size="1"]) {
+    font-size: 10px;
+  }
+
+  :deep(font[size="2"]) {
+    font-size: 12px;
+  }
+
+  :deep(font[size="3"]) {
+    font-size: 14px;
+  }
+
+  :deep(font[size="4"]) {
+    font-size: 17px;
+  }
+
+  :deep(font[size="5"]) {
+    font-size: 21px;
+  }
+
+  :deep(font[size="6"]) {
+    font-size: 26px;
+  }
+
+  :deep(font[size="7"]) {
+    font-size: 32px;
+  }
+
   // `body { font-weight: 300 }` macht `<b>` sonst nur zu 400.
   :deep(b),
   :deep(strong) {

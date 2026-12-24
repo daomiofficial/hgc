@@ -93,6 +93,7 @@
         :icon="$q.screen.lt.sm ? 'mdi-file-tree' : undefined"
         :icon-right="$q.screen.lt.sm ? undefined : 'mdi-menu-down'"
         no-caps
+        no-wrap
         dense
         flat
         :aria-label="$q.screen.lt.sm
@@ -498,23 +499,24 @@
                   </div>
 
                   <div class="skill-tree-settings__field skill-tree-settings__field--tight">
-                    <q-select
-                      v-model="imageEditMode"
-                      :options="imageEditModeOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Bild verschieben & zoomen"
-                      class="skill-tree-settings__select"
-                    />
+                    <div class="skill-tree-settings__control-row">
+                      <q-select
+                        v-model="imageEditMode"
+                        :options="imageEditModeOptions"
+                        emit-value
+                        map-options
+                        dense
+                        outlined
+                        options-dense
+                        hide-bottom-space
+                        label="Bild verschieben & zoomen"
+                        class="skill-tree-settings__select"
+                      />
 
-                    <div class="skill-tree-settings__hint">
-                      Auto: Bilder lassen sich im Edit-Modus direkt ziehen und
-                      zoomen; gespeichert wird automatisch. Die anderen Modi
-                      brauchen den Menüpunkt „Bild verschieben“.
+                      <MiniInfoIcon
+                        text="Auto: Bilder lassen sich im Edit-Modus direkt ziehen und zoomen; gespeichert wird automatisch. Die anderen Modi brauchen den Menüpunkt „Bild verschieben“."
+                        class="skill-tree-settings__hint-icon"
+                      />
                     </div>
                   </div>
 
@@ -523,16 +525,18 @@
                       Bild-Auflösung beim Upload
                     </div>
 
-                    <BtnTabs
-                      v-model="imageUploadSize"
-                      :options="imageUploadSizeOptions"
-                      spread
-                      class="skill-tree-settings__shape-toggle"
-                    />
+                    <div class="skill-tree-settings__control-row">
+                      <BtnTabs
+                        v-model="imageUploadSize"
+                        :options="imageUploadSizeOptions"
+                        spread
+                        class="skill-tree-settings__shape-toggle"
+                      />
 
-                    <div class="skill-tree-settings__hint">
-                      Gilt für Skill-, Klassen- und Inhalte-Bilder. Standard
-                      1024 px; 2K/4K nur bei Bedarf (mehr Speicher).
+                      <MiniInfoIcon
+                        text="Gilt für Skill-, Klassen- und Inhalte-Bilder. Standard 1024 px; 2K/4K nur bei Bedarf (mehr Speicher)."
+                        class="skill-tree-settings__hint-icon"
+                      />
                     </div>
                   </div>
 
@@ -544,38 +548,21 @@
                       Vergrößern-Button am Node
                     </div>
 
-                    <q-toggle
-                      v-model="showNodeZoomButton"
-                      dense
-                      size="32px"
-                      color="primary"
-                      aria-label="Vergrößern-Button am Node anzeigen"
-                      @click.stop
-                    />
-                  </div>
+                    <div class="skill-tree-settings__toggle-control">
+                      <q-toggle
+                        v-model="showNodeZoomButton"
+                        dense
+                        size="32px"
+                        color="primary"
+                        aria-label="Vergrößern-Button am Node anzeigen"
+                        @click.stop
+                      />
 
-                  <div class="skill-tree-settings__hint">
-                    Standard aus – Doppelklick oder Doppeltipp auf den Node
-                    vergrößert ihn auf 2×.
-                  </div>
-
-                  <div class="skill-tree-settings__field skill-tree-settings__field--tight">
-                    <q-select
-                      v-model="treeMode"
-                      :options="treeModeOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Verbindungsmodus"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      360° schaltet auf runde Nodes und verbindet direkt in
-                      der Mitte; links/rechts sind reine Verbindungen.
+                      <MiniInfoIcon
+                        text="Standard aus – Doppelklick oder Doppeltipp auf den Node vergrößert ihn auf 2×."
+                        class="skill-tree-settings__hint-icon"
+                        @click.stop
+                      />
                     </div>
                   </div>
 
@@ -1107,48 +1094,6 @@
                     <q-tooltip>{{ t('SkillTree.settings.arrowsHint') }}</q-tooltip>
                   </q-item>
 
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.defaultEdgeType"
-                      :options="edgeTypeOptions"
-                      option-label="label"
-                      option-value="value"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      :label="t('SkillTree.settings.defaultEdgeType')"
-                      class="skill-tree-settings__select"
-                    >
-                      <template #selected>
-                        <span class="skill-tree-settings__edge-value">
-                          <span
-                            class="skill-edge-type-line"
-                            :class="`skill-edge-type-line--${skillTreeSettingsStore.defaultEdgeType}`"
-                          />
-
-                          {{ defaultEdgeTypeLabel }}
-                        </span>
-                      </template>
-
-                      <template #option="scope">
-                        <q-item v-bind="scope.itemProps" dense>
-                          <q-item-section avatar>
-                            <span
-                              class="skill-edge-type-line"
-                              :class="`skill-edge-type-line--${scope.opt.value}`"
-                            />
-                          </q-item-section>
-
-                          <q-item-section>
-                            <q-item-label>{{ scope.opt.label }}</q-item-label>
-                            
-                          </q-item-section>
-                        </q-item>
-                      </template>
-                    </q-select>
-                  </div>
                 </q-list>
               </q-expansion-item>
 
@@ -1951,174 +1896,309 @@
                   </q-btn>
                 </div>
 
-                <div class="skill-layout-menu__layers">
-                  <q-item
-                    v-for="layer in LAYOUT_FIXED_LAYER_ENTRIES"
-                    :key="layer.value"
-                    clickable
-                    dense
-                    class="skill-layout-menu__layer"
-                    :class="{
-                      'skill-layout-menu__layer--active':
-                        layoutActiveLayer === layer.value
-                    }"
-                    @click="activateLayoutLayer(layer.value)"
-                  >
-                    <q-item-section avatar>
-                      <q-icon :name="layer.icon" size="16px" />
-                    </q-item-section>
-
-                    <q-item-section>
-                      {{ layer.label }}
-                      <span
-                        v-if="layoutActiveLayer === layer.value"
-                        class="skill-layout-menu__layer-state"
-                      >
-                        (aktiv)
-                      </span>
-                    </q-item-section>
-
-                    <q-item-section
-                      v-if="layoutActiveLayer === layer.value"
-                      side
-                    >
-                      <q-icon name="mdi-check" size="14px" />
-                    </q-item-section>
-                  </q-item>
-
-                  <VueDraggable
-                    v-model="layoutCustomLayers"
-                    :animation="140"
-                    :disabled="!layoutLayerDragUnlocked"
-                    handle=".skill-layout-menu__layer-drag"
-                    filter=".no-drag"
-                    :prevent-on-filter="false"
-                    :fallback-tolerance="4"
-                    force-fallback
-                    fallback-on-body
-                    ghost-class="skill-layout-menu__layer--drag-ghost"
-                    class="skill-layout-menu__layers skill-layout-menu__layers--custom"
-                    @end="handleLayoutLayerReorder"
-                  >
+                <q-expansion-item
+                  v-model="layoutLayersExpanded"
+                  dense
+                  class="skill-layout-menu__expansion"
+                  icon="mdi-layers-outline"
+                  expand-icon="mdi-chevron-right"
+                  expanded-icon="mdi-chevron-down"
+                  label="Layouts"
+                  :caption="layoutActiveLayerLabel"
+                >
+                  <div class="skill-layout-menu__layers">
                     <q-item
-                      v-for="layer in layoutCustomLayers"
-                      :key="layer.id"
+                      v-for="layer in LAYOUT_FIXED_LAYER_ENTRIES"
+                      :key="layer.value"
                       clickable
                       dense
                       class="skill-layout-menu__layer"
                       :class="{
                         'skill-layout-menu__layer--active':
-                          layoutActiveLayer === layer.id
+                          layoutActiveLayer === layer.value
                       }"
-                      @click="activateLayoutLayer(layer.id)"
+                      @click="activateLayoutLayer(layer.value)"
                     >
-                      <q-item-section
-                        v-if="layoutLayerDragUnlocked"
-                        avatar
-                        class="skill-layout-menu__layer-drag no-drag"
-                        @click.stop.prevent
-                      >
-                        <q-icon name="mdi-drag-vertical" size="16px" />
-                      </q-item-section>
-
                       <q-item-section avatar>
-                        <q-icon name="mdi-layers-outline" size="16px" />
+                        <q-icon :name="layer.icon" size="16px" />
                       </q-item-section>
 
                       <q-item-section>
                         {{ layer.label }}
                         <span
-                          v-if="layoutActiveLayer === layer.id"
+                          v-if="layoutActiveLayer === layer.value"
                           class="skill-layout-menu__layer-state"
                         >
-                          ({{ layoutLayerDirty
-                            ? 'aktuell geändert'
-                            : 'aktiv' }})
+                          (aktiv)
                         </span>
                       </q-item-section>
 
                       <q-item-section
-                        v-if="layoutActiveLayer === layer.id"
+                        v-if="layoutActiveLayer === layer.value"
                         side
                       >
                         <q-icon name="mdi-check" size="14px" />
                       </q-item-section>
+                    </q-item>
 
-                      <q-item-section
-                        side
-                        class="skill-layout-menu__layer-actions"
+                    <VueDraggable
+                      v-model="layoutCustomLayers"
+                      :animation="140"
+                      :disabled="!layoutLayerDragUnlocked"
+                      handle=".skill-layout-menu__layer-drag"
+                      filter=".no-drag"
+                      :prevent-on-filter="false"
+                      :fallback-tolerance="4"
+                      force-fallback
+                      fallback-on-body
+                      ghost-class="skill-layout-menu__layer--drag-ghost"
+                      class="skill-layout-menu__layers skill-layout-menu__layers--custom"
+                      @end="handleLayoutLayerReorder"
+                    >
+                      <q-item
+                        v-for="layer in layoutCustomLayers"
+                        :key="layer.id"
+                        clickable
+                        dense
+                        class="skill-layout-menu__layer"
+                        :class="{
+                          'skill-layout-menu__layer--active':
+                            layoutActiveLayer === layer.id
+                        }"
+                        @click="activateLayoutLayer(layer.id)"
                       >
-                        <q-btn
-                          class="toolbar-btn no-drag"
-                          flat
-                          dense
-                          round
-                          size="sm"
-                          icon="mdi-pencil-outline"
-                          aria-label="Layout umbenennen"
-                          @click.stop="startLayoutRename(layer)"
-                        />
+                        <q-item-section
+                          v-if="layoutLayerDragUnlocked"
+                          avatar
+                          class="skill-layout-menu__layer-drag no-drag"
+                          @click.stop.prevent
+                        >
+                          <q-icon name="mdi-drag-vertical" size="16px" />
+                        </q-item-section>
 
-                        <q-btn
-                          class="toolbar-btn no-drag"
-                          flat
-                          dense
-                          round
-                          size="sm"
-                          icon="mdi-trash-can-outline"
-                          aria-label="Layout löschen"
-                          @click.stop="requestLayoutDelete(layer)"
-                        />
+                        <q-item-section avatar>
+                          <q-icon name="mdi-layers-outline" size="16px" />
+                        </q-item-section>
+
+                        <q-item-section>
+                          {{ layer.label }}
+                          <span
+                            v-if="layoutActiveLayer === layer.id"
+                            class="skill-layout-menu__layer-state"
+                          >
+                            ({{ layoutLayerDirty
+                              ? 'aktuell geändert'
+                              : 'aktiv' }})
+                          </span>
+                        </q-item-section>
+
+                        <q-item-section
+                          v-if="layoutActiveLayer === layer.id"
+                          side
+                        >
+                          <q-icon name="mdi-check" size="14px" />
+                        </q-item-section>
+
+                        <q-item-section
+                          side
+                          class="skill-layout-menu__layer-actions"
+                        >
+                          <q-btn
+                            class="toolbar-btn no-drag"
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            icon="mdi-pencil-outline"
+                            aria-label="Layout umbenennen"
+                            @click.stop="startLayoutRename(layer)"
+                          />
+
+                          <q-btn
+                            class="toolbar-btn no-drag"
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            icon="mdi-trash-can-outline"
+                            aria-label="Layout löschen"
+                            @click.stop="requestLayoutDelete(layer)"
+                          />
+                        </q-item-section>
+                      </q-item>
+                    </VueDraggable>
+
+                    <q-item
+                      clickable
+                      dense
+                      class="skill-layout-menu__layer skill-layout-menu__layer--add"
+                      @click="addLayoutLayer"
+                    >
+                      <q-item-section avatar>
+                        <q-icon name="mdi-plus" size="16px" />
+                      </q-item-section>
+
+                      <q-item-section>
+                        Layout hinzufügen
                       </q-item-section>
                     </q-item>
-                  </VueDraggable>
+                  </div>
 
                   <q-item
                     clickable
                     dense
-                    class="skill-layout-menu__layer skill-layout-menu__layer--add"
-                    @click="addLayoutLayer"
+                    class="skill-layout-menu__layer"
+                    @click="resetDefaultLayoutLayer"
                   >
                     <q-item-section avatar>
-                      <q-icon name="mdi-plus" size="16px" />
+                      <q-icon name="mdi-auto-fix" size="16px" />
                     </q-item-section>
 
                     <q-item-section>
-                      Layout hinzufügen
+                      Default neu layouten
                     </q-item-section>
                   </q-item>
-                </div>
 
-                <q-item
-                  clickable
+                  <q-item
+                    v-if="layoutActiveLayer === 'manual'"
+                    clickable
+                    dense
+                    class="skill-layout-menu__layer"
+                    @click="showManualLayoutResetConfirm = true"
+                  >
+                    <q-item-section avatar>
+                      <q-icon name="mdi-backup-restore" size="16px" />
+                    </q-item-section>
+
+                    <q-item-section>
+                      Manuell auf Default zurücksetzen
+                    </q-item-section>
+                  </q-item>
+                </q-expansion-item>
+
+                <q-separator />
+
+                <q-expansion-item
+                  v-model="layoutConnectionsExpanded"
                   dense
-                  class="skill-layout-menu__layer"
-                  @click="resetDefaultLayoutLayer"
+                  class="skill-layout-menu__expansion"
+                  icon="mdi-vector-polyline"
+                  expand-icon="mdi-chevron-right"
+                  expanded-icon="mdi-chevron-down"
+                  label="Verbindungen"
+                  :caption="layoutConnectionsCaption"
                 >
-                  <q-item-section avatar>
-                    <q-icon name="mdi-auto-fix" size="16px" />
-                  </q-item-section>
+                  <div class="skill-layout-menu__connections">
+                    <div class="skill-layout-menu__field">
+                      <q-toggle
+                        v-model="layoutEdgeStrengthModel"
+                        dense
+                        :label="layoutEdgeStrengthLabel"
+                        class="skill-layout-menu__toggle"
+                      />
+                    </div>
 
-                  <q-item-section>
-                    Default neu layouten
-                  </q-item-section>
-                </q-item>
+                    <div class="skill-layout-menu__field">
+                      <div class="skill-layout-menu__label">Verbindungsmodus</div>
 
-                <q-item
-                  v-if="layoutActiveLayer === 'manual'"
-                  clickable
-                  dense
-                  class="skill-layout-menu__layer"
-                  @click="showManualLayoutResetConfirm = true"
-                >
-                  <q-item-section avatar>
-                    <q-icon name="mdi-backup-restore" size="16px" />
-                  </q-item-section>
+                      <BtnTabs
+                        v-model="treeMode"
+                        :options="treeModeOptions"
+                        design="a"
+                        spread
+                        class="skill-layout-menu__mode-tabs"
+                      />
+                    </div>
 
-                  <q-item-section>
-                    Manuell auf Default zurücksetzen
-                  </q-item-section>
-                </q-item>
+                    <div class="skill-layout-menu__field">
+                      <q-select
+                        v-model="skillTreeSettingsStore.defaultEdgeType"
+                        :options="edgeTypeOptions"
+                        option-label="label"
+                        option-value="value"
+                        emit-value
+                        map-options
+                        dense
+                        outlined
+                        options-dense
+                        label="Neue Verbindungen"
+                      >
+                        <template #selected>
+                          <span class="skill-tree-settings__edge-value">
+                            <span
+                              class="skill-edge-type-line"
+                              :class="`skill-edge-type-line--${skillTreeSettingsStore.defaultEdgeType}`"
+                            />
+
+                            <span class="skill-edge-type-code">
+                              {{ defaultEdgeTypeCode }}
+                            </span>
+
+                            {{ defaultEdgeTypeLabel }}
+                          </span>
+                        </template>
+
+                        <template #option="scope">
+                          <q-item v-bind="scope.itemProps" dense>
+                            <q-item-section avatar>
+                              <span class="skill-edge-type-avatar">
+                                <span
+                                  class="skill-edge-type-line"
+                                  :class="`skill-edge-type-line--${scope.opt.value}`"
+                                />
+
+                                <span class="skill-edge-type-code">
+                                  {{ scope.opt.code }}
+                                </span>
+                              </span>
+                            </q-item-section>
+
+                            <q-item-section>
+                              <q-item-label>{{ scope.opt.label }}</q-item-label>
+                            </q-item-section>
+                          </q-item>
+                        </template>
+                      </q-select>
+                    </div>
+
+                    <div class="skill-layout-menu__field">
+                      <q-select
+                        v-model="skillTreeSettingsStore.hauptpfadLayout"
+                        :options="hauptpfadLayoutOptions"
+                        option-label="label"
+                        option-value="value"
+                        emit-value
+                        map-options
+                        dense
+                        outlined
+                        label="Q-Nodes anordnen"
+                      >
+                        <template #option="scope">
+                          <q-item v-bind="scope.itemProps">
+                            <q-item-section>
+                              <q-item-label>{{ scope.opt.label }}</q-item-label>
+                              <q-item-label caption>
+                                {{ scope.opt.caption }}
+                              </q-item-label>
+                            </q-item-section>
+                          </q-item>
+                        </template>
+                      </q-select>
+
+                      <div class="skill-layout-menu__caption">
+                        {{ hauptpfadLayoutCaption }}
+                      </div>
+
+                      <div
+                        v-if="hauptpfadComponents.count > 0 && hauptpfadComponents.components > 1"
+                        class="skill-layout-menu__caption skill-layout-menu__caption--warn"
+                      >
+                        Q-Kette unterbrochen: {{ hauptpfadComponents.count }}
+                        Q-Nodes in {{ hauptpfadComponents.components }} Gruppen.
+                      </div>
+                    </div>
+                  </div>
+                </q-expansion-item>
 
                 <q-separator />
 
@@ -2184,41 +2264,6 @@
                 <div class="skill-layout-menu__caption">
                   Auto ordnet nach dem Ausklappen eines Zweigs oder einer neuen
                   Verbindung neu an (nur im Edit-Modus, nie beim Einklappen).
-                </div>
-
-                <q-select
-                  v-model="skillTreeSettingsStore.hauptpfadLayout"
-                  :options="hauptpfadLayoutOptions"
-                  option-label="label"
-                  option-value="value"
-                  emit-value
-                  map-options
-                  dense
-                  outlined
-                  label="Hauptpfad (Q)"
-                >
-                  <template #option="scope">
-                    <q-item v-bind="scope.itemProps">
-                      <q-item-section>
-                        <q-item-label>{{ scope.opt.label }}</q-item-label>
-                        <q-item-label caption>
-                          {{ scope.opt.caption }}
-                        </q-item-label>
-                      </q-item-section>
-                    </q-item>
-                  </template>
-                </q-select>
-
-                <div class="skill-layout-menu__caption">
-                  {{ hauptpfadLayoutCaption }}
-                </div>
-
-                <div
-                  v-if="hauptpfadComponents.count > 0 && hauptpfadComponents.components > 1"
-                  class="skill-layout-menu__caption skill-layout-menu__caption--warn"
-                >
-                  Hauptpfad unterbrochen: {{ hauptpfadComponents.count }} Q-Nodes
-                  in {{ hauptpfadComponents.components }} Gruppen.
                 </div>
 
                 <template v-if="pendingLayoutNeedsFocus">
@@ -2747,14 +2792,20 @@
               @click="setEdgeType(hoveredEdge.id, option.value)"
             >
               <q-item-section avatar>
-                <span
-                  class="skill-edge-type-line"
-                  :class="`skill-edge-type-line--${option.value}`"
-                />
+                <span class="skill-edge-type-avatar">
+                  <span
+                    class="skill-edge-type-line"
+                    :class="`skill-edge-type-line--${option.value}`"
+                  />
+
+                  <span class="skill-edge-type-code">
+                    {{ option.code }}
+                  </span>
+                </span>
               </q-item-section>
 
               <q-item-section>
-                {{ option.label }}
+                <q-item-label>{{ option.label }}</q-item-label>
               </q-item-section>
 
               <q-item-section
@@ -2814,6 +2865,8 @@
       :nodes-connectable="isEditMode"
       :elements-selectable="isEditMode || isSelectionMode || multiSelectModifierActive"
       :delete-key-code="isEditMode ? 'Backspace' : null"
+      :node-drag-threshold="nodeDragThreshold"
+      :pane-click-distance="CLICK_TOLERANCE_PX"
       @node-click="handleNodeClick"
       @node-dblclick="handleNodeDoubleClick"
       @node-mouse-enter="handleNodeMouseEnter"
@@ -4274,11 +4327,41 @@
               />
             </div>
 
+            <textarea
+              v-if="selectedNode.data.multiline"
+              rows="2"
+              class="skill-detail-panel__title-textarea"
+              :value="selectedNode.data.title"
+              @input="updateSkill('title', $event.target.value)"
+            />
+
             <input
+              v-else
               :value="selectedNode.data.title"
               type="text"
               @input="updateSkill('title', $event.target.value)"
             />
+
+            <div class="skill-detail-panel__header-options">
+              <div class="skill-detail-panel__header-option">
+                <div class="skill-detail-panel__header-option-text">
+                  <span class="skill-detail-panel__header-option-label">
+                    Mehrzeilig
+                  </span>
+                  <span class="skill-detail-panel__header-option-hint">
+                    Titel darf über mehrere Zeilen laufen.
+                  </span>
+                </div>
+
+                <q-checkbox
+                  dense
+                  size="sm"
+                  aria-label="Titel mehrzeilig"
+                  :model-value="Boolean(selectedNode.data.multiline)"
+                  @update:model-value="updateSkill('multiline', $event)"
+                />
+              </div>
+            </div>
           </div>
 
           <!-- DESCRIPTION -->
@@ -5741,9 +5824,9 @@ const treeMode = computed({
 })
 
 const treeModeOptions = computed(() => [
-  {label: 'Klassisch (oben/unten)', value: 'default'},
-  {label: '4 Himmelsrichtungen', value: 'compass'},
-  {label: '360° (Universum)', value: 'universe'}
+  {label: 'Oben & unten', value: 'default', icon: 'mdi-arrow-up-down'},
+  {label: '4 Richtungen', value: 'compass', icon: 'mdi-arrow-all'},
+  {label: 'Frei 360°', value: 'universe', icon: 'mdi-orbit'}
 ])
 
 const defaultTreeView = computed({
@@ -6433,10 +6516,41 @@ let layoutButtonFadeTimer = null
 const LAYOUT_BUTTON_FADE_MS = 1200
 const pendingLayoutStrategy = ref(skillTreeSettingsStore.skillLayoutPreset)
 
+// Nur ein ausdrückliches false schaltet ab; fehlend/null = priorisieren.
+const layoutEdgeStrengthModel = computed({
+  get: () => skillTreeSettingsStore.layoutEdgeStrength !== false,
+  set: value => {
+    skillTreeSettingsStore.layoutEdgeStrength = value === true
+  }
+})
+
+// Toggle-Label nennt den aktiven Zustand, statt einen Erklärtext zu brauchen.
+const layoutEdgeStrengthLabel = computed(
+  () => layoutEdgeStrengthModel.value
+    ? 'Verbindungstyp priorisieren'
+    : 'Verbindungstyp ignorieren'
+)
+
+// Caption der eingeklappten Verbindungs-Sektion: Modus + Typ-Priorität.
+const layoutConnectionsCaption = computed(() => {
+  const mode = treeModeOptions.value.find(
+    option => option.value === treeMode.value
+  )?.label ?? ''
+  const strength = layoutEdgeStrengthModel.value
+    ? 'Typ priorisieren'
+    : 'Typ ignorieren'
+
+  return mode ? `${mode} · ${strength}` : strength
+})
+
 // Zwei Positions-Ebenen pro Tree: Default (Auto-Layout) und Manuell.
 const LAYOUT_LAYER_DEFAULT = 'default'
 const LAYOUT_LAYER_MANUAL = 'manual'
 const layoutActiveLayer = ref(LAYOUT_LAYER_DEFAULT)
+// Layout-Vorlagenliste im ✨-Menü startet eingeklappt.
+const layoutLayersExpanded = ref(false)
+// Verbindungs-Sektion (Typ, Modus, neue Verbindungen) startet eingeklappt.
+const layoutConnectionsExpanded = ref(false)
 const layoutLayerSnapshots = ref({
   [LAYOUT_LAYER_DEFAULT]: null,
   [LAYOUT_LAYER_MANUAL]: null
@@ -6453,6 +6567,21 @@ const LAYOUT_FIXED_LAYER_ENTRIES = [
   {value: LAYOUT_LAYER_MANUAL, label: 'Manuell', icon: 'mdi-gesture'}
 ]
 
+// Caption der eingeklappten Vorlagen-Sektion: zeigt die aktive Ebene.
+const layoutActiveLayerLabel = computed(() => {
+  const activeId = layoutActiveLayer.value
+  const fixed = LAYOUT_FIXED_LAYER_ENTRIES.find(layer => layer.value === activeId)
+  const label = fixed?.label ??
+    layoutCustomLayers.value.find(layer => layer.id === activeId)?.label ??
+    'Default'
+
+  if (activeId === LAYOUT_LAYER_DEFAULT && layoutLayerDirty.value) {
+    return `Aktiv: ${label} (geändert)`
+  }
+
+  return `Aktiv: ${label}`
+})
+
 // Abstand: zuletzt gewählter Wert liegt im Settings-Store (persistiert).
 const layoutSpacingOptions = computed(() => [
   {label: 'Max', value: 'max'},
@@ -6468,20 +6597,21 @@ const layoutAutoOptions = [
   {label: 'Auto', value: 'auto'}
 ]
 
-const hauptpfadLayoutOptions = [  {
+const hauptpfadLayoutOptions = [
+  {
     value: 'center',
-    label: 'Mitte',
-    caption: 'Hauptpfad zentral, der Rest baut sich drumherum.'
+    label: 'Mittig',
+    caption: 'Q-Nodes mittig in der Reihe, Rest verteilt sich links/rechts.'
   },
   {
     value: 'first',
-    label: 'Zuerst',
-    caption: 'Hauptpfad steht in der Reihe vorn (links).'
+    label: 'Vorn',
+    caption: 'Q-Nodes stehen vorn (links) in der Reihe.'
   },
   {
     value: 'off',
     label: 'Aus',
-    caption: 'Kein Einfluss auf das Layout.'
+    caption: 'Q-Nodes werden nicht speziell angeordnet.'
   }
 ]
 
@@ -8021,6 +8151,20 @@ const minZoom = 0.2
 const maxZoom = 8
 const pinchZoomFactor = 4
 
+// Klick-Toleranz in Bildschirm-Pixeln: Kleine Mausbewegung beim Klicken darf
+// weder einen Node-Drag noch einen Canvas-Pan starten und den Klick schlucken.
+const CLICK_TOLERANCE_PX = 6
+const nodeDragThreshold = computed(() => {
+  const zoom = Math.min(
+    maxZoom,
+    Math.max(minZoom, Number(viewportZoom.value) || 1)
+  )
+
+  // Vue Flow rechnet den Threshold in Flow-Einheiten -> Zoom herausrechnen,
+  // damit die Toleranz bei jedem Zoom gleich ~6 Bildschirm-Pixel bleibt.
+  return Math.max(0.75, CLICK_TOLERANCE_PX / zoom)
+})
+
 // HYDRATION
 const isHydrating = ref(false)
 
@@ -8137,7 +8281,7 @@ function SkillNodeWithDesign(props) {
     },
     // Direkt aus dem Node (nicht über Vue Flow): In der Ansicht ist der
     // Node nicht draggable, deshalb feuert Vue Flows nodeClick dort nicht.
-    onSelect: nodeId => {
+    onSelect: (nodeId, event) => {
       if (embedded) {
         return
       }
@@ -8145,7 +8289,7 @@ function SkillNodeWithDesign(props) {
       const node = nodes.value.find(item => item.id === nodeId)
 
       if (node) {
-        handleNodeClick({node, event: {}})
+        handleNodeClick({node, event: event ?? {}})
       }
     },
     onCycleTitle: nodeId => {
@@ -9690,7 +9834,7 @@ const primaryParentMap = computed(() => {
       continue
     }
 
-    const priority = layoutEdgePriority(edge)
+    const priority = rawLayoutEdgePriority(edge)
 
     if (!priority) {
       continue
@@ -16975,6 +17119,9 @@ function confirmLayout() {
 }
 
 function prepareLayoutMenu() {
+  layoutLayersExpanded.value = false
+  layoutConnectionsExpanded.value = false
+
   const allowed = layoutStrategyOptions.value.map(option => option.value)
   const current = normalizeLayoutStrategy(
     skillTreeSettingsStore.skillLayoutPreset
@@ -17262,8 +17409,23 @@ const LAYOUT_EDGE_PRIORITY = {
   related: 1
 }
 
-function layoutEdgePriority(edge) {
+function rawLayoutEdgePriority(edge) {
   return LAYOUT_EDGE_PRIORITY[edge.data?.type] ?? 0
+}
+
+/**
+ * Layout-Priorität: Mit „Verbindungstyp priorisieren“ (Default an) zählt der
+ * Kantentyp (Voraussetzung > Empfohlen > Möglichkeit > Verwandt); aus
+ * („Verbindungstyp ignorieren“) = alle Verbindungen gleich stark.
+ */
+function layoutEdgePriority(edge) {
+  const priority = rawLayoutEdgePriority(edge)
+
+  if (!priority) {
+    return 0
+  }
+
+  return skillTreeSettingsStore.layoutEdgeStrength === false ? 1 : priority
 }
 
 /**
@@ -17899,6 +18061,11 @@ function buildDagreTargets(mode, spacing, layoutNodes = nodes.value) {
       }
     })
 
+    // Ohne Verbindungsstärke gibt es keine „stärkste“ Kante: Je Ziel zählt
+    // dann nur die zuerst angelegte, sonst wären alle Kanten gleichwertig.
+    const respectStrength = skillTreeSettingsStore.layoutEdgeStrength !== false
+    const rankedTargets = new Set()
+
     layoutEdges.forEach(edge => {
       if (!isLayoutEdge(edge)) {
         return
@@ -17910,6 +18077,14 @@ function buildDagreTargets(mode, spacing, layoutNodes = nodes.value) {
       // Kanten bleiben beide drin (Mehrfach-Eltern bleiben sichtbar).
       if (!priority || priority !== bestIncomingPriority.get(edge.target)) {
         return
+      }
+
+      if (!respectStrength) {
+        if (rankedTargets.has(edge.target)) {
+          return
+        }
+
+        rankedTargets.add(edge.target)
       }
 
       graph.setEdge(edge.source, edge.target)
@@ -17961,24 +18136,6 @@ function layoutUniverseNodes(strategy) {
     : null
   const viewCenter = getViewportCenterPosition()
 
-  const boundsCenter = () => {
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-
-    for (const node of list) {
-      const size = sizeOf(node)
-
-      minX = Math.min(minX, node.position.x - size.width / 2)
-      minY = Math.min(minY, node.position.y - size.height / 2)
-      maxX = Math.max(maxX, node.position.x + size.width / 2)
-      maxY = Math.max(maxY, node.position.y + size.height / 2)
-    }
-
-    return {x: (minX + maxX) / 2, y: (minY + maxY) / 2}
-  }
-
   if (strategy === 'universe-focus') {
     const selectedId = selectedSkillId ?? list[0].id
     const centerNode = list.find(node => node.id === selectedId) ?? list[0]
@@ -18013,21 +18170,6 @@ function layoutUniverseNodes(strategy) {
 
       ring += 1
     }
-  } else if (strategy === 'universe-circle') {
-    const center = selectedSkillId ? boundsCenter() : viewCenter
-    const radius = Math.max(
-      maxWidth + gap,
-      (list.length * (maxWidth + gap)) / (2 * Math.PI)
-    )
-
-    list.forEach((node, index) => {
-      const angle = -Math.PI / 2 + (index / list.length) * Math.PI * 2
-
-      positions.set(node.id, {
-        x: Math.round(center.x + Math.cos(angle) * radius),
-        y: Math.round(center.y + Math.sin(angle) * radius)
-      })
-    })
   } else if (strategy === 'universe-radial') {
     // Path-of-Exile-Radial: ein Zentrum, Äste wachsen nach außen.
     const nodeIds = new Set(list.map(node => node.id))
@@ -18175,25 +18317,6 @@ function layoutUniverseNodes(strategy) {
     }
 
     assignSector(rootId, 0, -Math.PI / 2, Math.PI * 1.5)
-  } else {
-    // universe-grid
-    const center = selectedSkillId ? boundsCenter() : viewCenter
-    const columns = Math.ceil(Math.sqrt(list.length))
-    const rows = Math.ceil(list.length / columns)
-    const stepX = maxWidth + gap
-    const stepY = maxHeight + gap
-    const startX = center.x - ((columns - 1) * stepX) / 2
-    const startY = center.y - ((rows - 1) * stepY) / 2
-
-    list.forEach((node, index) => {
-      const column = index % columns
-      const row = Math.floor(index / columns)
-
-      positions.set(node.id, {
-        x: Math.round(startX + column * stepX),
-        y: Math.round(startY + row * stepY)
-      })
-    })
   }
 
   nodes.value = nodes.value.map(node => positions.has(node.id)
@@ -19570,6 +19693,15 @@ watch(activeSkillTreeId, () => stopLearningTour())
 // Handles wechseln mit dem Baum-Modus (links/rechts/center): Bounds neu messen.
 watch(treeMode, () => {
   nextTick(() => updateNodeInternals())
+
+  // Strategien hängen am Modus: ungültige Auswahl im offenen Layout-Menü ersetzen.
+  const allowed = layoutStrategyOptions.value.map(option => option.value)
+
+  if (!allowed.includes(pendingLayoutStrategy.value)) {
+    pendingLayoutStrategy.value = treeMode.value === 'universe'
+      ? 'universe-focus'
+      : 'tree'
+  }
 })
 
 // Mitwachsen: nach dem Zoom die Handle-Bounds neu messen, damit Kanten
@@ -20385,15 +20517,17 @@ function normalizeEdges(edgeList) {
 // region KANTEN-BEARBEITUNG (Edit-Modus)
 
 const edgeTypeOptions = computed(() => [
-  {value: 'prerequisite', label: t('SkillTree.edgeTypes.prerequisite')},
-  {value: 'recommended', label: t('SkillTree.edgeTypes.recommended')},
+  {value: 'prerequisite', code: 'V1', label: t('SkillTree.edgeTypes.prerequisite')},
+  {value: 'recommended', code: 'V2', label: t('SkillTree.edgeTypes.recommended')},
   {
     value: 'possibility',
+    code: 'V3',
     label: t('SkillTree.edgeTypes.possibility'),
     hint: 'Neutraler Weg – kein Muss, keine Empfehlung.'
   },
   {
     value: 'related',
+    code: 'V4',
     label: t('SkillTree.edgeTypes.related'),
     hint: 'Nur assoziativ – sehr dezent.'
   }
@@ -20403,6 +20537,12 @@ const defaultEdgeTypeLabel = computed(
   () => edgeTypeOptions.value.find(
     option => option.value === skillTreeSettingsStore.defaultEdgeType
   )?.label ?? t('SkillTree.edgeTypes.related')
+)
+
+const defaultEdgeTypeCode = computed(
+  () => edgeTypeOptions.value.find(
+    option => option.value === skillTreeSettingsStore.defaultEdgeType
+  )?.code ?? ''
 )
 
 // region KOLLEKTIVES KANTEN-UMWANDELN (Auswahlmodus)
@@ -23435,6 +23575,27 @@ body.body--dark .skill-edge-bubble__btn {
   color: #f0f0f0 !important;
 }
 
+// Kurz-Kürzel der Verbindungstypen (V1–V4) sitzen direkt rechts am
+// Linien-Icon (feste Avatar-Spalte): dadurch stehen alle Codes untereinander
+// auf gleicher Höhe, unabhängig von der Länge des Labels.
+.skill-edge-type-avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.skill-edge-type-code {
+  flex: 0 0 auto;
+
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+
+  opacity: 0.55;
+}
+
 // Linien-Vorschau im Kanten-Menü: zeigt die Strichart, nicht die Farbe.
 .skill-edge-type-line {
   display: block;
@@ -23514,6 +23675,7 @@ body.body--dark .skill-edge-bubble__btn {
   justify-content: space-between;
 
   :deep(.q-btn__content) {
+    flex-wrap: nowrap;
     justify-content: flex-start;
     overflow: hidden;
 
@@ -23523,13 +23685,18 @@ body.body--dark .skill-edge-bubble__btn {
   // Quasar legt den Label-Text in einen inneren `.block`-Span.
   :deep(.q-btn__content > .block) {
     display: block;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     overflow: hidden;
 
     min-width: 0;
 
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  // Chevron bleibt fest rechts und bricht nie in die nächste Zeile um.
+  :deep(.q-btn__content > .q-icon) {
+    flex: 0 0 auto;
   }
 }
 
@@ -23548,6 +23715,10 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
   padding: 0 !important;
 
   justify-content: center;
+
+  :deep(.q-btn__content) {
+    justify-content: center;
+  }
 }
 
 // HINZUFÜGEN-MENÜ
@@ -24274,6 +24445,64 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
   opacity: 0.7;
 }
 
+// Eingeklappte Layout-Vorlagen-Sektion im Layout-Menü (kompakter Kopf).
+:global(.skill-layout-menu__expansion
+  > .q-expansion-item__container > .q-item) {
+  min-height: 32px;
+
+  padding: 2px 6px;
+}
+
+:global(.skill-layout-menu__expansion .q-expansion-item__icon-section) {
+  min-width: 24px;
+
+  padding: 0;
+}
+
+:global(.skill-layout-menu__expansion
+  .q-expansion-item__icon-section .q-icon) {
+  font-size: 16px;
+}
+
+:global(.skill-layout-menu__expansion .q-item__label) {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+:global(.skill-layout-menu__expansion .q-item__label--caption) {
+  margin-top: 1px;
+
+  font-size: 10px;
+  font-weight: 400;
+
+  opacity: 0.55;
+}
+
+:global(.skill-layout-menu__expansion .q-expansion-item__toggle-section) {
+  min-width: 20px;
+
+  margin-left: auto;
+}
+
+:global(.skill-layout-menu__expansion .q-expansion-item__toggle-icon) {
+  font-size: 18px;
+
+  opacity: 0.65;
+}
+
+:global(.skill-layout-menu__expansion .q-expansion-item__content) {
+  padding-top: 2px;
+}
+
+:global(.skill-layout-menu__connections) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  padding-top: 2px;
+}
+
 :global(.skill-layout-menu__layers) {
   display: flex;
   flex-direction: column;
@@ -24362,6 +24591,40 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
   text-transform: uppercase;
 
   opacity: 0.55;
+}
+
+:global(.skill-layout-menu__toggle) {
+  min-height: 28px;
+  padding: 0;
+}
+
+:global(.skill-layout-menu__toggle .q-toggle__label) {
+  font-size: 12px;
+}
+
+:global(.skill-layout-menu__mode-tabs) {
+  width: 100%;
+}
+
+:global(.skill-layout-menu__mode-tabs .q-btn) {
+  min-width: 0;
+  padding: 0 3px;
+  font-size: 10.5px;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+
+:global(.skill-layout-menu__mode-tabs .q-btn__content) {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+:global(.skill-layout-menu__mode-tabs .q-btn .q-icon) {
+  font-size: 13px;
+}
+
+:global(.skill-layout-menu__mode-tabs .q-btn .q-icon.on-left) {
+  margin-right: 4px;
 }
 
 :global(.skill-layout-menu__actions) {
@@ -24732,6 +24995,37 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
   line-height: 1.35;
 
   opacity: 0.55;
+}
+
+// Einzeilige Steuerzeile: Control nimmt den Platz, MiniInfoIcon sitzt rechts
+// daneben in derselben Zeile (ersetzt Beschreibungen unter dem Feld).
+.skill-tree-settings__control-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+
+  .skill-tree-settings__select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .skill-tree-settings__shape-toggle {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+.skill-tree-settings__toggle-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.skill-tree-settings__hint-icon {
+  flex: 0 0 auto;
 }
 
 /* Kopf: Tree-Name + Scope-Badge. */

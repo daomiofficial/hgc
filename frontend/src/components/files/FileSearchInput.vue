@@ -8,7 +8,7 @@
     clear-icon="mdi-close"
     :hide-bottom-space="hideBottomSpace"
     :placeholder="placeholder"
-    :label="label"
+    :label="label || undefined"
     @update:model-value="updateQuery"
   >
     <template #prepend>
@@ -118,6 +118,7 @@ const props = defineProps({
     type: String,
     default: 'Dateien suchen…'
   },
+  // Leer lassen statt '', sonst setzt Quasar q-field--labeled (Text rutscht nach unten).
   label: {
     type: String,
     default: ''

@@ -28,7 +28,10 @@
         class="vignette-layer"
         :class="[
           `vignette-layer--design-${design}`,
-          {'vignette-layer--within': within}
+          {
+            'vignette-layer--within': within,
+            'vignette-layer--over-header': overHeader
+          }
         ]"
         role="presentation"
         :style="{'--vignette-fade-leave': `${fadeOut}ms`}"
@@ -61,6 +64,9 @@ defineProps({
   // true = im Container der Seite (Testbühne) statt global über allem.
   within: {type: Boolean, default: false},
 
+  // true = Vollbild über dem Header (z-index 9990); false = darunter.
+  overHeader: {type: Boolean, default: false},
+
   // Ausblenddauer in ms (Standard 1 s, VG5 nutzt 2 s).
   fadeOut: {type: Number, default: 1000}
 })
@@ -85,6 +91,10 @@ const emit = defineEmits(['close'])
 .vignette-layer--within {
   position: absolute;
   z-index: 2;
+}
+
+.vignette-layer--over-header:not(.vignette-layer--within) {
+  z-index: 9990;
 }
 
 /* Fade rein/schwarz raus – lineares Tempo, kein Schwung. */

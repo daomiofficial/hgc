@@ -323,7 +323,10 @@
                 <MusicLibraryTrackThumb :track="track" />
 
                 <q-item-section>
-                  <q-item-label :class="{ 'text-grey-5': track.missing }">
+                  <q-item-label :class="{
+                    'text-grey-5': track.missing,
+                    'music-library__item-title--active': isCurrent(track)
+                  }">
                     {{ trackTitle(track) }}
                     <span
                       v-if="listView === 'compact' && track.tags?.length"
@@ -852,6 +855,8 @@
               :key="track.id"
               :data-music-track-id="track.id"
               class="library-list-item"
+              :active="isCurrent(track)"
+              active-class="music-library__item--active"
             >
               <q-item-section
                 v-if="playlistDragEnabled && selectedPlaylist.type === 'manual'"
@@ -864,7 +869,10 @@
               <MusicLibraryTrackThumb :track="track" />
 
               <q-item-section @click="playPlaylistTrack(track)">
-                <q-item-label :class="{ 'text-grey-5': track.missing }">
+                <q-item-label :class="{
+                  'text-grey-5': track.missing,
+                  'music-library__item-title--active': isCurrent(track)
+                }">
                   {{ trackTitle(track) }}
                 </q-item-label>
                 <q-item-label
@@ -4052,7 +4060,12 @@ body.body--dark .music-library__resizer .q-separator {
 }
 
 .music-library__item--active {
-  background: rgba(124, 58, 237, 0.12);
+  background: color-mix(in srgb, var(--q-primary) 14%, transparent);
+}
+
+.music-library__item-title--active {
+  color: var(--q-primary);
+  font-weight: 600;
 }
 </style>
 

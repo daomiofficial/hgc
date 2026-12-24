@@ -149,7 +149,7 @@ export function getTrackingDisplay() {
 }
 
 /**
- * Setzt, ob Punkte einzeln (20 × „+1 XP") animiert werden.
+ * Setzt, ob Punkte einzeln (hochzählende Hauptzahl statt Gesamtzahl) animiert werden.
  *
  * @param {{animateIndividually?: boolean}} display
  * @returns {Promise<{animateIndividually: boolean}>}
