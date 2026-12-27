@@ -6,8 +6,8 @@
  * - `data.title` bleibt der kanonische Main-Title.
  * - `data.titleVariants` hält die übrigen Titel (Reihenfolge = Cycle-Reihenfolge).
  *
- * Regeln: trimmen, leere Titel verwerfen, case-insensitive Duplikate
- * entfernen, maximal 10 Titel je Node, je Titel max. 120 Zeichen.
+ * Regeln: trimmen, leere Titel verwerfen, maximal 10 Titel je Node,
+ * je Titel max. 120 Zeichen. Doppelte Titel bleiben erlaubt (User entscheidet).
  * -------------------------------------------------------------------------
  */
 
@@ -28,9 +28,9 @@ export function normalizeTitleText(value) {
 }
 
 /**
- * Normalisiert eine Titel-Liste: leere Titel raus, Duplikate
- * (case-insensitive) raus, Limit beachten. Ist die Liste leer, greift
- * optional der Fallback (z. B. der bisherige Main-Title).
+ * Normalisiert eine Titel-Liste: leere Titel raus, Limit beachten.
+ * Doppelte Titel bleiben erhalten (der Nutzer entscheidet über Duplikate).
+ * Ist die Liste leer, greift optional der Fallback (z. B. der bisherige Main-Title).
  *
  * @param {*} values
  * @param {{fallback?: string, limit?: number}} [options]
@@ -40,7 +40,6 @@ export function normalizeTitleList(values, options = {}) {
   const limit = Number.isFinite(Number(options.limit))
     ? Math.max(1, Math.trunc(Number(options.limit)))
     : MAX_TITLE_COUNT
-  const seen = new Set()
   const result = []
 
   for (const raw of Array.isArray(values) ? values : []) {
@@ -50,13 +49,6 @@ export function normalizeTitleList(values, options = {}) {
       continue
     }
 
-    const key = text.toLowerCase()
-
-    if (seen.has(key)) {
-      continue
-    }
-
-    seen.add(key)
     result.push(text)
 
     if (result.length >= limit) {

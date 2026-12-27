@@ -153,9 +153,14 @@ const bottomSpace = computed(() => {
   return extra + overlayBottomSpace.value
 })
 
-const wrapperStyle = computed(() => ({
-  paddingBottom: `${(hasMargin.value ? 16 : 0) + bottomSpace.value}px`
-}))
+const wrapperStyle = computed(() => {
+  const edge = hasMargin.value ? 16 : 0
+
+  return {
+    '--wrapper-edge-padding': `${edge}px`,
+    '--wrapper-padding-bottom': `${edge + bottomSpace.value}px`
+  }
+})
 
 const cardFlags = computed(() => {
   switch (props.appearance) {
@@ -194,14 +199,30 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .wrapper-card {
+  --wrapper-edge-padding: 16px;
+  --wrapper-padding-bottom: 16px;
+
   padding: 16px;
+  padding-bottom: var(--wrapper-padding-bottom);
 
   /* Narrator-/Player-Freiraum unten weich nachziehen. */
   transition: padding-bottom 0.25s ease;
 }
 
+/*
+ * Mehrere Karten auf einer Seite (z. B. Library-Karte + In-Page-Player):
+ * Der Overlay-/Audio-Player-Freiraum gehört nur unter die letzte Karte,
+ * nicht als Abstand zwischen den Karten.
+ */
+.wrapper-card:has(~ .wrapper-card) {
+  padding-bottom: var(--wrapper-edge-padding);
+}
+
 .wrapper-card--no-margin {
-  padding: 0;
+  padding-top: 0;
+  padding-right: 0;
+  padding-left: 0;
+  padding-bottom: var(--wrapper-padding-bottom);
 }
 
 /* Default: 800-px-Karte, zentriert (bisheriges Verhalten). */
@@ -671,6 +692,7 @@ body.body--dark .wrapper-card__card--plain.wrapper-card__card--soft
 @media (max-width: 799px) {
   .wrapper-card {
     padding: 0;
+    padding-bottom: var(--wrapper-padding-bottom);
   }
 }
 
@@ -680,6 +702,7 @@ body.body--dark .wrapper-card__card--plain.wrapper-card__card--soft
 
     min-height: calc(100dvh - 44px);
     padding: 0;
+    padding-bottom: var(--wrapper-padding-bottom);
   }
 
   .wrapper-card--mobile-full .wrapper-card__card {

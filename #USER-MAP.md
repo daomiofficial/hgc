@@ -126,6 +126,10 @@ MAIN NAVIGATION:
 - ``LifestyleToolsMenu.vue``
 - -> using ``lifestyleTools.js`` as source for labels/etc.
 
+Funktion für Padding/Fitting der Page Cards:
+**Viewport-Fit**
+für spacing bei aktivem audio player / dialogshell, etc.
+
 ##### BACKEND
 
 **Backend Layer 1: Local Browser-Cache**
@@ -350,10 +354,15 @@ UX:
 
 ###### Modul: Skilltree
 
-Skilltree.vue
+``Skilltree.vue``
 
 **Toolbar**
-skillTreeList.vue - Liste der Skilltrees für settings dialog und select in toolbar
+Skilltree Menu & List:
+``SkillTreeMenu.vue`` (QMenuWrapper for skilltrees)
+^-> ``skillTreeList.vue`` (Filter Toolbar, List Wrapper)
+^-> ``skillTreeManager.vue`` (actual LIST)
+^-> ``SortableList.vue``
+
 
 **selection**:
 - multi-select connection change: ``bulkEdgeBuckets`` (bucket = temp data bucket of edges)
@@ -365,6 +374,9 @@ hat verschiedene Node Types untergeordnet wie z.B.:
 - skillHeaderNode.vue (header)
 - skillTextNode.vue (text)
 - usw.
+
+**CONNECTION-LINES "edges"**
+func: ``setEdgeType`` / ``convertSelectedEdges``
 
 ###### Modul: Musik-Bibliothek & -Player
 route ``/music-library`` = Musikbibliothek

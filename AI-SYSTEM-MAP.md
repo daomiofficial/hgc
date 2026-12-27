@@ -86,6 +86,8 @@
 - **Profil-XP-HUD (15.12.2026, CharacterProfilePage):** Die Level-/XP-Zeile ist ein Game-HUD: großer Gradient-„Level“-Schriftzug (ohne Emblem/Orb links), Prozent-Chip und „Noch X XP bis Level N“, dunkler Rail mit Primary→Cyan-Fill, weich geblurrten langsamen Streifen-Waves, Shine-Sweep, Funken-Sparkles und XP-Wert (`1.250 / 2.000 XP`) direkt im Balken; ARIA-Progressbar, Mobile-Padding, `prefers-reduced-motion` schaltet Effekte ab. Rein dekorativ, keine Datenänderung.
 - **Label „Level“ statt „Stufe“ (15.12.2026, global DE/EN):** Fortschritts-/Rang-Labels heißen überall „Level“ (statt „Stufe/Stufen“), u. a. Profil, Statistik (Mastery-/XP-Level), Vitals, Skilltree (ARIA/Tooltips, Fokus-Level, Level-Modus, Meisterschafts-Level), Erfolgs-/Reward-Texte, Systemkarte, Tools-Test, Algorithmen-Hinweise, Storyline-Wertebericht und Template-/Style-Beschreibungen. Nicht gemeint sind generische „Stufen“ (z. B. Rezeptgrößen, Schwierigkeitsstufen, Altersstufen, Log-Stufe) und interne Keys (`levels`, `focusTier`). EN-Texte nutzen entsprechend `level(s)` statt `tier(s)`.
 - **Settings-Profil-Button & Wortwahl (15.12.2026, LayoutSettings/CharacterProfilePage):** Links am Profil-Button im Settings-Menü steht bevorzugt das Profilbild (rund, gleiche Größe wie das Icon, `avatarFit`-Ausschnitt), sonst bei echtem Namen (kein Platzhalter wie „Neuer Charakter“) der erste Buchstabe als runde Initiale, sonst das bisherige `mdi-account-circle-outline`-Icon. `/profile`-Kopfzeile und Button nutzen standardmäßig „Charakter“ (EN „Character“), alternativ „Profil“ (EN „Profile“); der Button zeigt kurz „Char“ bzw. „Profil“. Umgeschaltet wird über das Zahnrad rechts im `/profile`-Header (links vom Info-Icon, `BtnWrapper` default, 50 % Opacity, `QMenuWrapper` + `QSelectWrapper`); `profile.labelWord` steuert Titel + Settings-Button (alte `labelMode`-Werte werden ignoriert). Kein Klick-Toggle auf dem Seitentitel mehr; die Eyebrow „Charakterprofil“ im Hero bleibt unverändert. Datenquelle `hgc-character-profile`.
+- **WrapperCard Overlay-Padding nur unten (26.12.2026, WrapperCard/useOverlayLayer):** `overlaySpace` wird als CSS-Variable (`--wrapper-padding-bottom` = Rand + Overlay-Höhe, `--wrapper-edge-padding` = normaler Rand) gesetzt; `.wrapper-card:has(~ .wrapper-card)` setzt bei Mehrkarten-Seiten (Video Library, Workout Builder, Challenges/Statistics) für alle bis auf die letzte Karte nur den normalen Rand. Der Audio-Player-Freiraum liegt dadurch ausschließlich unter der letzten Karte/am Seitenende, nicht zwischen Library-Karte und In-Page-Player.
+- **Viewport-Fit (26.12.2026, MusicPage/Library-Seiten/WrapperCard/useOverlayLayer):** Gemeinsames `useViewportFitPage` (`composables/useViewportFitPage.js`) misst den Seiten-Offset in `pageTop` (`measurePageTop`, `scheduleMeasurePageTop` mit rAF + 80/220/380-ms-Timeouts, Header-/Fullscreen-Watcher, resize; `null` = ungemessen/Fallback 84 px, `0` = Header hidden gültig) und setzt `--viewport-fit-top` (MusicPage: `--music-page-top`). Desktop `/music` endet oberhalb des Audio-Players ohne Page-Scroll: `.music-page` hat ab 900 px `height: calc(100dvh - var(--music-page-top, 84px))`, `overflow: hidden`; WrapperCard hält die Overlay-Höhe (`overlayBottomSpace`) als `padding-bottom` frei; Wrapper/Grid schrumpfen per Flex (`min-height: 0`, `grid-template-rows: minmax(0, 1fr)`), Playlist-Body scrollt intern. Cover/Video (`flex:1 1 0`, `container-type:size`) füllen den Kartenplatz über `--cover-max-h: 100cqh`; Labels bleiben Flow-Geschwister. Ab 600 px nutzen zudem `MusicLibraryPage`, `SourcesPage`, `FileLinksPage` und die Library-Karte von `VideoLibraryPage` `height: calc(100dvh - var(--viewport-fit-top, 84px))` + Flex-Karte/Inhalt: Padding inkl. Audio-Player bleibt im Viewport, Listen/Baum scrollen intern; die Video-Library scrollt weiter zur Player-Karte darunter. Unter 600 px bleiben gestapelte Scroll-Layouts. `resize` reiht sich in `scheduleMeasurePageTop` ein (rAF + 80/220/380 ms), damit eine geänderte Header-Höhe nicht mit altem Offset hängen bleibt; schmale Karten bleiben per `align-items: center` zentriert.
 - **Audio + Video parallel (19.12.2026, useMusicPlayer/useVideoMiniPlayer):** Lokales Audio (`<audio>` in `useMusicPlayer`) und Video-Wiedergabe (VideoPlayer/VideoMiniPlayer) sind unabhängige Tonspuren und dürfen gleichzeitig laufen; `loadQueueIndex()` schließt den Video-Mini-Player nicht mehr. Nur dieselbe Wiedergabe wird beim Handoff an die Music-Page-Stage nicht doppelt gestartet; die Music-Page-Bühne Cover/Video bleibt ein Umschalter.
 
 ## Wie der User die App betrachtet (Referenz für Antworten)
@@ -657,12 +659,21 @@ flowchart LR
   YouTube-iframes erreicht das Dokument nicht (kein Abfangen ohne Overlay).
 - **Tastatur (Video/Audio):** `VideoPlayer.handleKeyboardShortcuts` (global, `capture`) – Leertaste/K Play/Pause, M Mute, L Loop, F Vollbild
   (`togglePlayerFullscreen`), C YouTube-Untertitel via API, 0–9 Sprungmarken (0–90 %), Esc
-  Vollbild verlassen, ←/→ ±5 s (Shift ±30 s; am Anfang zurück → `previous`, am Ende vor →
-  `next`, von den Eltern an die Playlist/Queue gehängt), ↑/↓ ±5 % Lautstärke. Buchstaben/Ziffern
-  nur bei `activeMedia === 'video'`/Fokus (F zusätzlich im lokalen Auto-Mini; iframe-Fokus wird beim
-  Andocken auf den Player-Container umgelegt); Doppelklick aufs `<video>` öffnet das Player-Layout.
-  `AudioPlayer`: Leertaste, ←/→ mit Randwechsel (Anfang → vorheriger, Ende → nächster Titel),
-  ↑/↓ ±0,05, M/L, 0–9. `MusicPage`-Bühne: Video-Ende → nächster Queue-Eintrag, Autoplay bleibt
+  Vollbild verlassen, ←/→ & A/D ±5 s (am Anfang zurück → `previous`, am Ende vor →
+  `next`, von den Eltern an die Playlist/Queue gehängt), Shift/Strg + ←/→/A/D ±10 % (geklemmt,
+  kein Eintragswechsel), ↑/↓ & W/S ±5 % Lautstärke; Strg+←/→ (Vor/Zurück) entfernt, Buttons bleiben.
+  Buchstaben/Ziffern nur bei `activeMedia === 'video'`/Fokus (F zusätzlich im lokalen Auto-Mini;
+  iframe-Fokus wird beim Andocken auf den Player-Container umgelegt); gemeinsamer Guard
+  `isMediaShortcutBlockedTarget` blendet Inputs/Menüs/Dialoge aus; Doppelklick aufs `<video>` öffnet
+  das Player-Layout.
+  `AudioPlayer`: gemeinsame Keymap für global + Karte (`handleAudioShortcut`), nur bei sichtbarem Player
+  (`showPlayer`) und `activeMedia === 'audio'`; ←/→ & A/D ±5 s mit Randwechsel (Anfang → vorheriger,
+  Ende → nächster Titel), Shift/Strg + ←/→/A/D ±10 % (geklemmt, kein Titelwechsel), ↑/↓ & W/S ±5 %
+  Lautstärke, Leertaste, M/L, 0–9; gemeinsamer Guard `isMediaShortcutBlockedTarget` (Inputs/Selects/Menüs/Dialoge,
+  jetzt auch im `VideoPlayer`) ausgenommen, Strg+←/→ (Titelwechsel) und
+  Strg+↑ (Music-Page) entfernt. Bei gleichzeitigem Audio/Video gewinnt der zuletzt aktive Player;
+  per „Nur schließen“ ausgeblendetes Audio hat keine Kürzel, bis der Player wieder sichtbar ist.
+  `MusicPage`-Bühne: Video-Ende → nächster Queue-Eintrag, Autoplay bleibt
   im Video-Blick. Mini-Player: Esc klappt ein bzw. springt zum Ursprungs-Player zurück.
 - **Vergrößern-Gesten (Mini-Player):** `services/ui/gestureService.js` →
   `bindFullscreenGesture(element, {isActive, enlarge, shrink})` erkennt

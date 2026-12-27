@@ -91,8 +91,13 @@ body.body--dark .skill-header-node {
  * Compositing-Budget nicht mehr.
  */
 .is-vueflow-interacting {
-  .skill-orb,
-  .skill-orb *,
+  /*
+   * Einmalige Aktivierungs-/Deaktivierungs-Animationen des Orbs sind
+   * ausgenommen: Sie müssen sofort nach dem Klick laufen, auch wenn eine
+   * Freischalt-Sequenz gleichzeitig den Viewport bewegt.
+   */
+  .skill-orb:not(.skill-orb--animation-activate):not(.skill-orb--animation-deactivate),
+  .skill-orb:not(.skill-orb--animation-activate):not(.skill-orb--animation-deactivate) *,
   .skill-node__mastery-bar--shine .skill-node__mastery-bar-progress::after,
   .skill-node--mastered,
   .skill-node--mastered::after,
@@ -110,8 +115,8 @@ body.body--dark .skill-header-node {
    * transparenten Orb-Button – das erzeugte den abgesetzten Halo).
    * Die Orb-Animationen sind währenddessen pausiert.
    */
-  .skill-orb,
-  .skill-orb * {
+  .skill-orb:not(.skill-orb--animation-activate):not(.skill-orb--animation-deactivate),
+  .skill-orb:not(.skill-orb--animation-activate):not(.skill-orb--animation-deactivate) * {
     filter: none !important;
     text-shadow: none !important;
   }
@@ -123,8 +128,8 @@ body.body--dark .skill-header-node {
    * Halo/Ring) und kein Filter (Rasterkosten). Ein radialer Verlauf ist
    * günstig, mittig und ohne Kante.
    */
-  .skill-orb--gem::before,
-  .skill-orb--crystal::before {
+  .skill-orb--gem:not(.skill-orb--animation-activate):not(.skill-orb--animation-deactivate)::before,
+  .skill-orb--crystal:not(.skill-orb--animation-activate):not(.skill-orb--animation-deactivate)::before {
     content: '';
 
     position: absolute;

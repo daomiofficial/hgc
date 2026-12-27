@@ -761,7 +761,10 @@ import {useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
-import {useMediaFocus} from '@/composables/useMediaFocus'
+import {
+  isMediaShortcutBlockedTarget,
+  useMediaFocus
+} from '@/composables/useMediaFocus'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useMusicSeek} from '@/composables/useMusicSeek'
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -891,42 +894,154 @@ watch(isPlaying, playing => {
 })
 
 /*
+ * Audio-Tastaturkürzel (global + Fokus auf der Karte), nur wenn der
+ * Audio-Player sichtbar ist (`showPlayer`) und das aktive Medium ist
+ * (`activeMedia === 'audio'`). Bei gleichzeitigem Video gewinnt immer der
+ * zuletzt benutzte Player; ausgeblendet (nur geschlossen) = keine Kürzel.
+ *
+ *   ←/→, A/D             ±5 s
+ *   Shift/Strg + ←/→,A/D ±10 % der Track-Länge (an den Grenzen geklemmt)
+ *   ↑/↓, W/S             Lautstärke ±5 %
+ *   Space Play/Pause · M Mute · L Loop · 0–9 Sprungmarken
+ *
+ * Eingabefelder, Menüs und Dialoge bleiben unangetastet.
+ */
+const SEEK_STEP = 5
+const SEEK_FRACTION_STEP = 0.1
+const VOLUME_STEP = 0.05
+
+function clampVolume(value) {
+  return Math.min(1, Math.max(0, value))
+}
+
+/** Sprungmarke 0–9: Anteil der Track-Länge (0 = Anfang). */
+function seekFraction(fraction) {
+  const length = Number(duration.value) || 0
+
+  if (length <= 0) {
+    return
+  }
+
+  seek(Math.max(0, Math.min(length - 0.25, length * fraction)))
+}
+
+/**
+ * Pfeiltasten-Sprung: am Anfang führt „zurück“ zum vorherigen Titel, am Ende
+ * „vor“ zum nächsten (wie zweimal zurück). Sonst normal um ±step.
+ */
+function seekByStep(step) {
+  const time = Number(currentTime.value) || 0
+  const length = Number(duration.value) || 0
+
+  if (step < 0 && time <= 0.5) {
+    previous()
+    return
+  }
+
+  if (step > 0 && length > 0 && time + step >= length) {
+    next()
+    return
+  }
+
+  seek(time + step)
+}
+
+/** 10-%-Sprung (Shift/Strg): bleibt innerhalb des Tracks, kein Titelwechsel. */
+function seekByFraction(fraction) {
+  const length = Number(duration.value) || 0
+
+  if (length <= 0) {
+    return
+  }
+
+  const time = Number(currentTime.value) || 0
+  const max = Math.max(0, length - 0.25)
+
+  seek(Math.max(0, Math.min(time + length * fraction, max)))
+}
+
+function handleAudioShortcut(event) {
+  if (!showPlayer.value || activeMedia.value !== 'audio') {
+    return false
+  }
+
+  if (event.altKey || event.metaKey) {
+    return false
+  }
+
+  if (isMediaShortcutBlockedTarget(event.target)) {
+    return false
+  }
+
+  const key = event.key
+  const code = event.code
+  const lowerKey = key.toLowerCase()
+  const isSpace = code === 'Space' || key === ' '
+  const isSeekBackward = key === 'ArrowLeft' || code === 'KeyA'
+  const isSeekForward = key === 'ArrowRight' || code === 'KeyD'
+  const isSeek = isSeekBackward || isSeekForward
+  const isVolumeUp = key === 'ArrowUp' || code === 'KeyW'
+  const isVolumeDown = key === 'ArrowDown' || code === 'KeyS'
+  const isVolume = isVolumeUp || isVolumeDown
+  const isMute = code === 'KeyM' || lowerKey === 'm'
+  const isLoop = code === 'KeyL' || lowerKey === 'l'
+  const isDigit = /^[0-9]$/.test(key)
+
+  if (!isSpace && !isSeek && !isVolume && !isMute && !isLoop && !isDigit) {
+    return false
+  }
+
+  // Strg ist nur für den 10-%-Sprung reserviert; andere Strg-Kürzel nicht kapern.
+  if (!isSeek && event.ctrlKey) {
+    return false
+  }
+
+  if (isSpace) {
+    togglePlay()
+    return true
+  }
+
+  if (isDigit) {
+    seekFraction(Number(key) / 10)
+    return true
+  }
+
+  if (isMute) {
+    toggleMute()
+    return true
+  }
+
+  if (isLoop) {
+    toggleLoop()
+    return true
+  }
+
+  if (isSeek) {
+    const direction = isSeekForward ? 1 : -1
+
+    if (event.shiftKey || event.ctrlKey) {
+      seekByFraction(direction * SEEK_FRACTION_STEP)
+    } else {
+      seekByStep(direction * SEEK_STEP)
+    }
+
+    return true
+  }
+
+  volume.value = clampVolume(
+    (Number(volume.value) || 0) + (isVolumeUp ? VOLUME_STEP : -VOLUME_STEP)
+  )
+
+  return true
+}
+
+/*
  * Globale Tasten: steuern den zuletzt benutzten Player (Audio/Video),
  * auch nach einem Klick irgendwo auf die Seite. Läuft in der Capture-Phase,
  * weil Header-Buttons (Quasar) das Event sonst konsumieren.
  * Innerhalb der Player-Karte übernimmt der lokale Handler.
  */
 function handleGlobalMediaKeys(event) {
-  if (!showPlayer.value) {
-    return
-  }
-
-  if (event.altKey || event.metaKey || event.ctrlKey) {
-    return
-  }
-
-  const key = event.key
-  const isSpace = event.code === 'Space' || key === ' '
-  const isArrow = [
-    'ArrowLeft',
-    'ArrowRight',
-    'ArrowUp',
-    'ArrowDown'
-  ].includes(key)
-  // Buchstaben-Kürzel wie im lokalen Handler der Karte (M = Mute, L = Loop).
-  const letterKey = key.toLowerCase()
-  const isLetter = letterKey === 'm' || letterKey === 'l'
-  // 0–9 = Sprungmarken im Track (0 %, 10 %, … 90 %).
-  const isDigit = /^[0-9]$/.test(key)
-
-  if (!isSpace && !isArrow && !isLetter && !isDigit) {
-    return
-  }
-
-  if (activeMedia.value !== 'audio') {
-    return
-  }
-
   const target = event.target
   const cardElement = playerCard.value?.$el
 
@@ -934,61 +1049,13 @@ function handleGlobalMediaKeys(event) {
     return
   }
 
-  const tag = target?.tagName?.toLowerCase()
-
-  if (
-    tag === 'input' || tag === 'textarea' || tag === 'select' ||
-    target?.isContentEditable
-  ) {
-    return
-  }
-
-  // Pfeile in offenen Menüs bleiben der Menü-Navigation vorbehalten.
-  if (isArrow && target instanceof Element && target.closest('[role="menu"]')) {
-    return
-  }
-
-  if (isSpace) {
-    event.preventDefault()
-    event.stopPropagation()
-    togglePlay()
-    return
-  }
-
-  if (isLetter) {
-    event.preventDefault()
-    event.stopPropagation()
-
-    if (letterKey === 'm') {
-      toggleMute()
-      return
-    }
-
-    toggleLoop()
-    return
-  }
-
-  if (isDigit) {
-    event.preventDefault()
-    event.stopPropagation()
-    seekFraction(Number(key) / 10)
-    return
-  }
-
-  const step = event.shiftKey ? SEEK_STEP_LARGE : SEEK_STEP
-
-  if (key === 'ArrowLeft' || key === 'ArrowRight') {
-    event.preventDefault()
-    event.stopPropagation()
-    seekByStep(key === 'ArrowRight' ? step : -step)
+  if (!handleAudioShortcut(event)) {
     return
   }
 
   event.preventDefault()
   event.stopPropagation()
-  volume.value = clampVolume(
-    (Number(volume.value) || 0) + (key === 'ArrowUp' ? VOLUME_STEP : -VOLUME_STEP)
-  )
+  event.stopImmediatePropagation()
 }
 
 onMounted(() => {
@@ -1666,8 +1733,7 @@ watch([isPlayerVisible, volumeMenuMode], ([visible, menuMode]) => {
 const edgeOptions = computed(() => [
   {value: 'fade', label: t('audioPlayer.edgeFade')},
   {value: 'soft', label: t('audioPlayer.edgeSoft')},
-  {value: 'classic', label: t('audioPlayer.edgeClassic')},
-  {value: 'hard', label: t('audioPlayer.edgeHard')}
+  {value: 'classic', label: t('audioPlayer.edgeClassic')}
 ])
 
 // Wird der Player geschlossen, ist die nächste Öffnung wieder mittig.
@@ -2056,132 +2122,16 @@ const stageSelection = computed({
 })
 
 /*
- * Tastaturkürzel – greifen nur, wenn die Player-Karte (oder ein Button darin)
- * den Fokus hat. Eingabefelder sind ausgenommen.
+ * Lokale Tasten auf der fokussierten Player-Karte nutzen dieselbe Keymap wie
+ * der globale Handler (inkl. aktivem Medium, Menü-/Dialog-Schutz).
  */
-const SEEK_STEP = 5
-const SEEK_STEP_LARGE = 30
-const VOLUME_STEP = 0.05
-
-function clampVolume(value) {
-  return Math.min(1, Math.max(0, value))
-}
-
-/** Sprungmarke 0–9: Anteil der Track-Länge (0 = Anfang). */
-function seekFraction(fraction) {
-  const length = Number(duration.value) || 0
-
-  if (length <= 0) {
-    return
-  }
-
-  seek(Math.max(0, Math.min(length - 0.25, length * fraction)))
-}
-
-/**
- * Pfeiltasten-Sprung: am Anfang führt „zurück“ zum vorherigen Titel, am Ende
- * „vor“ zum nächsten (wie zweimal zurück). Sonst normal um ±step.
- */
-function seekByStep(step) {
-  const time = Number(currentTime.value) || 0
-  const length = Number(duration.value) || 0
-
-  if (step < 0 && time <= 0.5) {
-    previous()
-    return
-  }
-
-  if (step > 0 && length > 0 && time + step >= length) {
-    next()
-    return
-  }
-
-  seek(time + step)
-}
-
 function handlePlayerKeydown(event) {
-  if (event.altKey || event.metaKey) {
+  if (!handleAudioShortcut(event)) {
     return
   }
 
-  const target = event.target
-  const tag = target?.tagName?.toLowerCase()
-
-  if (
-    tag === 'input' || tag === 'textarea' || tag === 'select' ||
-    target?.isContentEditable
-  ) {
-    return
-  }
-
-  const step = event.shiftKey ? SEEK_STEP_LARGE : SEEK_STEP
-
-  // 0–9 = Sprungmarken im Track (0 %, 10 %, … 90 %).
-  if (/^[0-9]$/.test(event.key)) {
-    event.preventDefault()
-    seekFraction(Number(event.key) / 10)
-    return
-  }
-
-  switch (event.key) {
-    case ' ':
-    case 'Spacebar':
-      event.preventDefault()
-      togglePlay()
-      return
-
-    case 'ArrowLeft':
-      event.preventDefault()
-
-      if (event.ctrlKey) {
-        previous()
-        return
-      }
-
-      seekByStep(-step)
-      return
-
-    case 'ArrowRight':
-      event.preventDefault()
-
-      if (event.ctrlKey) {
-        next()
-        return
-      }
-
-      seekByStep(step)
-      return
-
-    case 'ArrowUp':
-      event.preventDefault()
-
-      if (event.ctrlKey) {
-        goToMusicPage()
-        return
-      }
-
-      volume.value = clampVolume((Number(volume.value) || 0) + VOLUME_STEP)
-      return
-
-    case 'ArrowDown':
-      event.preventDefault()
-      volume.value = clampVolume((Number(volume.value) || 0) - VOLUME_STEP)
-      return
-
-    case 'm':
-    case 'M':
-      event.preventDefault()
-      toggleMute()
-      return
-
-    case 'l':
-    case 'L':
-      event.preventDefault()
-      toggleLoop()
-      return
-
-    default:
-  }
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 onMounted(async () => {
@@ -2380,7 +2330,6 @@ body.body--dark .audio-player-overlay .wrapper {
  *   fade    Bloom + Blur + weicher Verlauf (Default)
  *   soft    leichter Verlauf, etwas Blur
  *   classic alte Optik: runde Kante, keine Maske
- *   hard    keine Rundung, kein Verlauf, harte Kante
  */
 .audio-player-overlay--edge-fade .wrapper {
   background: color-mix(in srgb, var(--q-primary) 9%, transparent);
@@ -2403,11 +2352,6 @@ body.body--dark .audio-player-overlay .wrapper {
 
 .audio-player-overlay--edge-classic .wrapper {
   background: color-mix(in srgb, var(--q-primary) 6%, transparent);
-}
-
-.audio-player-overlay--edge-hard .wrapper {
-  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
-  border-radius: 0;
 }
 
 /* Aktueller Titel in der Wiedergabeliste: Text primary + dezenter Tint. */

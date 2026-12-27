@@ -1,7 +1,15 @@
 <template>
-  <q-page class="video-library-page">
+  <q-page
+    ref="pageRef"
+    class="video-library-page"
+    :style="pageStyle"
+  >
     <!-- VIDEO LIBRARY -->
-    <wrapper-card :width="isWide ? 'full' : 'narrow'" mobile-full>
+    <wrapper-card
+      :width="isWide ? 'full' : 'narrow'"
+      mobile-full
+      class="video-library-page__library-card"
+    >
       <wrapper-header :title="$t('navigation.libraries.video')">
         <template #actions>
           <BtnWrapper
@@ -84,9 +92,11 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {isSameVideo, useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useVideoPlayerHeaderCollapse} from '@/composables/useVideoPlayerHeaderCollapse'
+import {useViewportFitPage} from '@/composables/useViewportFitPage'
 // endregion
 
 // region VARIABLES
+const {pageRef, pageStyle} = useViewportFitPage()
 const storeVideoLibrary = useStoreVideoLibrary()
 const configStore = useStoreConfig()
 const contentRef = ref(null)
@@ -206,5 +216,52 @@ function playSiblingVideo(direction) {
 .video-library__player-slot {
   width: 100%;
   aspect-ratio: 16 / 9;
+}
+
+/*
+ * Desktop-Viewport-Fit der Library-Karte: füllt die Viewport-Höhe abzüglich
+ * Header/Audio-Player-Padding; der Player bleibt als zweite Karte darunter
+ * scrollbar, die Library-Liste scrollt intern.
+ */
+@media (min-width: 600px) {
+  .video-library-page .video-library-page__library-card {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+
+    height: calc(100dvh - var(--viewport-fit-top, 84px));
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .video-library-page .video-library-page__library-card .wrapper-card__card {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .video-library-page .video-library-page__library-card .video-library__body {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+
+  .video-library-page .video-library-page__library-card .video-library__playlists-tab {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .video-library-page .video-library-page__library-card .video-library__playlist-list,
+  .video-library-page .video-library-page__library-card .video-library__playlist-videos {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
 }
 </style>

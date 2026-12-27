@@ -8,10 +8,10 @@
     :aria-label="text"
   >
     <q-tooltip
-      v-if="text"
+      v-if="text || $slots.default"
       max-width="260px"
     >
-      {{ text }}
+      <slot>{{ text }}</slot>
     </q-tooltip>
   </q-icon>
 </template>

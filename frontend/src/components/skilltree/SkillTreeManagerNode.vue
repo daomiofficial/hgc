@@ -105,8 +105,20 @@
         Sub
       </span>
 
+      <span
+        v-if="!ctx.dragUnlocked && ctx.isPinned(node.id)"
+        class="skill-tree-manager__pin-indicator"
+        :title="`${node.title} ist angepinnt`"
+      >
+        <q-icon
+          name="mdi-pin"
+          size="16px"
+          color="primary"
+        />
+      </span>
+
       <q-btn
-        v-if="!ctx.dragUnlocked"
+        v-if="ctx.dragUnlocked"
         class="toolbar-btn skill-tree-manager__pin no-drag"
         :class="{
           'skill-tree-manager__pin--off': !ctx.isPinned(node.id)
@@ -387,6 +399,16 @@ onBeforeUnmount(() => {
   min-height: 28px;
 
   padding: 0;
+}
+
+.skill-tree-manager__pin-indicator {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+
+  width: 28px;
+  height: 28px;
 }
 
 // Aus = neutrales Grau (auch im Dark Mode nicht weiß).

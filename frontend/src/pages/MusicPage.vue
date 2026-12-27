@@ -1,11 +1,16 @@
 <template>
-  <q-page class="music-page">
+  <q-page
+    ref="pageRef"
+    class="music-page"
+    :style="musicPageStyle"
+  >
     <!-- Default-Page-Wrapper: randlos, volle Breite, ohne Karten-Chrome. -->
     <wrapper-card
-      :width="showCard ? 'narrow' : 'full'"
-      :margin="showCard"
-      :appearance="showCard ? 'auto' : 'plain'"
-      :no-header="design !== 'default'"
+      class="music-page__wrapper"
+      width="full"
+      :margin="false"
+      appearance="plain"
+      no-header
     >
       <wrapper-header :title="$t('musicPage.title')" />
 
@@ -27,24 +32,55 @@
 
           <template v-if="currentTrack">
             <!-- Cover/Video: Audio bleibt primär, Video ist der zweite Blick. -->
-            <q-btn-toggle
-              v-model="stageSelection"
-              :options="mediaViewOptions"
-              dense
-              no-caps
-              rounded
-              unelevated
-              toggle-color="primary"
-              class="music-page__media-toggle"
-            />
-
-            <!-- Vergleich: BtnTabs Design B (gleiches Design, aber Wrapper) -->
             <BtnTabs
               v-model="stageSelection"
               :options="mediaViewOptions"
               design="b"
               class="music-page__media-toggle"
-            />
+            >
+              <template #cover-option>
+                <q-icon
+                  v-if="showMediaTabIcons"
+                  name="mdi-album"
+                  size="16px"
+                />
+                <span
+                  v-if="showMediaTabLabels"
+                  :class="{ 'q-ml-xs': showMediaTabIcons }"
+                >
+                  {{ $t('musicPage.mediaCover') }}
+                </span>
+                <q-tooltip v-if="!showMediaTabLabels">
+                  {{ $t('musicPage.mediaCover') }}
+                </q-tooltip>
+              </template>
+
+              <template #video-option>
+                <q-icon
+                  v-if="showMediaTabIcons"
+                  :name="currentVideo ? 'mdi-video-outline' : 'mdi-video-off-outline'"
+                  size="16px"
+                />
+                <span
+                  v-if="showMediaTabLabels"
+                  :class="{
+                    'q-ml-xs': showMediaTabIcons,
+                    'music-page__video-tab-struck':
+                      !currentVideo && mediaTabDisabledStyle === 'strike'
+                  }"
+                >
+                  {{ !currentVideo && mediaTabDisabledStyle === 'strike'
+                    ? $t('musicPage.mediaVideo')
+                    : videoTabLabel }}
+                </span>
+                <q-tooltip v-if="!currentVideo">
+                  {{ $t('musicPage.mediaVideoUnavailableHint') }}
+                </q-tooltip>
+                <q-tooltip v-else-if="!showMediaTabLabels">
+                  {{ $t('musicPage.mediaVideo') }}
+                </q-tooltip>
+              </template>
+            </BtnTabs>
 
             <div
               v-if="showVideo"
@@ -149,6 +185,19 @@
 
             <div class="music-list__actions">
               <q-btn
+                v-if="canUndoQueueClear"
+                flat
+                round
+                dense
+                icon="mdi-undo"
+                class="toolbar-btn"
+                :aria-label="$t('musicPage.undoClearQueue')"
+                @click="undoQueueClear"
+              >
+                <q-tooltip>{{ $t('musicPage.undoClearQueue') }}</q-tooltip>
+              </q-btn>
+
+              <q-btn
                 v-if="queue.length"
                 flat
                 round
@@ -167,87 +216,70 @@
                 dense
                 icon="settings"
                 class="music-list__settings toolbar-btn"
-                :aria-label="$t('musicPage.playlistDesign')"
+                :aria-label="$t('musicPage.displaySettings')"
               >
-                <q-tooltip>{{ $t('musicPage.design') }}</q-tooltip>
+                <q-tooltip>{{ $t('musicPage.displaySettings') }}</q-tooltip>
 
                 <q-menu anchor="bottom right" self="top right">
-                  <q-list style="min-width: 280px; max-width: 340px">
-                    <q-item-label header>
-                      {{ $t('musicPage.pageDesign') }}
-                    </q-item-label>
+                  <div class="music-list__settings-menu">
+                    <div class="music-list__settings-field music-list__settings-field--stacked">
+                      <span class="music-list__settings-label">
+                        {{ $t('musicPage.mediaTabStyle') }}
+                      </span>
 
-                    <q-item
-                      v-for="option in designOptions"
-                      :key="option.value"
-                      clickable
-                      v-close-popup
-                      :active="design === option.value"
-                      active-class="music-list__design-active"
-                      @click="selectDesign(option.value)"
-                    >
-                      <q-item-section avatar>
-                        <q-icon :name="option.icon"/>
-                      </q-item-section>
+                      <BtnTabs
+                        v-model="mediaTabStyle"
+                        :options="mediaTabStyleOptions"
+                        design="a"
+                        spread
+                        class="music-list__media-style-tabs"
+                      />
+                    </div>
 
-                      <q-item-section>
-                        <q-item-label>{{ option.label }}</q-item-label>
-                        <q-item-label caption>{{ option.caption }}</q-item-label>
-                      </q-item-section>
+                    <div class="music-list__settings-field music-list__settings-field--stacked">
+                      <span class="music-list__settings-label">
+                        {{ $t('musicPage.mediaTabDisabledStyle') }}
+                      </span>
 
-                      <q-item-section v-if="design === option.value" side>
-                        <q-icon name="mdi-check"/>
-                      </q-item-section>
-                    </q-item>
-
-                    <q-separator/>
-
-                    <q-item tag="label" v-ripple>
-                      <q-item-section>
-                        <q-item-label>{{ $t('musicPage.showCard') }}</q-item-label>
-                        <q-item-label caption>
-                          {{ $t('musicPage.showCardCaption') }}
-                        </q-item-label>
-                      </q-item-section>
-
-                      <q-item-section side>
-                        <q-toggle
-                          v-model="cardEnabled"
-                          :disable="design === 'fullscreen'"
-                        />
-                      </q-item-section>
-                    </q-item>
-                  </q-list>
+                      <BtnTabs
+                        v-model="mediaTabDisabledStyle"
+                        :options="mediaTabDisabledStyleOptions"
+                        :disable="mediaTabStyle === 'icons'"
+                        design="a"
+                        spread
+                        class="music-list__media-style-tabs"
+                      />
+                    </div>
+                  </div>
                 </q-menu>
               </q-btn>
 
-              <!-- Nur bei verstecktem App-Header: Direktzugänge zurück -->
-              <template v-if="!headerVisible">
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="mdi-chevron-down"
-                  class="toolbar-btn"
-                  :aria-label="$t('header.show')"
-                  @click="revealAppHeader"
-                >
-                  <q-tooltip>{{ $t('header.show') }}</q-tooltip>
-                </q-btn>
+              <!-- Nur bei verstecktem App-Header: Chevron holt den Header zurück -->
+              <q-btn
+                v-if="!headerVisible"
+                flat
+                round
+                dense
+                icon="mdi-chevron-down"
+                class="toolbar-btn"
+                :aria-label="$t('header.show')"
+                @click="revealAppHeader"
+              >
+                <q-tooltip>{{ $t('header.show') }}</q-tooltip>
+              </q-btn>
 
-                <q-btn
-                  v-if="AppFullscreen.isCapable"
-                  flat
-                  round
-                  dense
-                  :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
-                  class="toolbar-btn"
-                  :aria-label="isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen')"
-                  @click="toggleWebsiteFullscreen"
-                >
-                  <q-tooltip>{{ isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen') }}</q-tooltip>
-                </q-btn>
-              </template>
+              <q-btn
+                v-if="AppFullscreen.isCapable"
+                flat
+                round
+                dense
+                :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                class="toolbar-btn"
+                :aria-label="isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen')"
+                @click="toggleWebsiteFullscreen"
+              >
+                <q-tooltip>{{ isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen') }}</q-tooltip>
+              </q-btn>
             </div>
           </header>
 
@@ -465,6 +497,7 @@ import {useMusicCover} from '@/composables/useMusicCover'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useMusicPlaylistActions} from '@/composables/useMusicPlaylistActions'
+import {useViewportFitPage} from '@/composables/useViewportFitPage'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
@@ -495,12 +528,25 @@ const {
   focusPlayer,
   removeFromQueue,
   clearQueue,
+  restoreClearedQueue,
   queueFocusRequest,
   isCurrentQueueIndex
 } = useMusicPlayer()
 
 const {coverUrl} = useMusicCover()
 const queueListBodyRef = ref(null)
+
+// Viewport-Fit auf /music: Seite endet oberhalb des Audio-Players; WrapperCard
+// hält dessen Höhe als padding-bottom frei, der Inhalt (Grid/Karten) schrumpft
+// mit und scrollt nicht die Seite.
+const {
+  pageRef,
+  pageStyle: musicPageStyle,
+  headerVisible,
+  isFullscreen
+} = useViewportFitPage({cssVar: '--music-page-top'})
+
+
 
 async function scrollToCurrentQueueTrack() {
   await nextTick()
@@ -542,13 +588,51 @@ async function removeQueueEntry(index) {
   await removeFromQueue(index)
 }
 
+// Undo-Snapshot nur für die offene Music-Page (wird beim Verlassen verworfen).
+const clearedQueueSnapshot = ref(null)
+
+const canUndoQueueClear = computed(
+  () => Boolean(clearedQueueSnapshot.value) && !queue.value.length
+)
+
+watch(
+  () => queue.value.length,
+  length => {
+    if (length > 0 && clearedQueueSnapshot.value) {
+      clearedQueueSnapshot.value = null
+    }
+  }
+)
+
 function clearQueueWithNotice() {
   if (!queue.value.length) {
     return
   }
 
+  clearedQueueSnapshot.value = {
+    queue: [...queue.value],
+    queueIndex: queueIndex.value,
+    queueLabel: queueLabel.value,
+    queueOrigin: queueOrigin.value,
+    currentTrack: currentTrack.value
+  }
+
   clearQueue()
   Notify.create({type: 'positive', message: t('musicPage.queueCleared')})
+}
+
+function undoQueueClear() {
+  const snapshot = clearedQueueSnapshot.value
+
+  if (!snapshot) {
+    return
+  }
+
+  clearedQueueSnapshot.value = null
+
+  if (restoreClearedQueue(snapshot)) {
+    Notify.create({type: 'positive', message: t('musicPage.queueRestored')})
+  }
 }
 
 // „Eintrag bearbeiten" (3-Punkte-Menü in der Playlist) – gemeinsamer Editor.
@@ -584,13 +668,69 @@ const {
   setMediaView,
   markVideoPlayback
 } = useMusicStage()
+const videoTabLabel = computed(
+  () => currentVideo.value
+    ? t('musicPage.mediaVideo')
+    : t('musicPage.mediaVideoUnavailable')
+)
+
+const mediaTabStyle = computed({
+  get: () => ['both', 'labels', 'icons'].includes(
+    storeConfig.settings.musicPageMediaTabStyle
+  )
+    ? storeConfig.settings.musicPageMediaTabStyle
+    : 'both',
+  set: value => {
+    storeConfig.settings.musicPageMediaTabStyle = ['both', 'labels', 'icons'].includes(value)
+      ? value
+      : 'both'
+    storeConfig.saveStore?.()
+  }
+})
+
+const showMediaTabIcons = computed(() => mediaTabStyle.value !== 'labels')
+const showMediaTabLabels = computed(() => mediaTabStyle.value !== 'icons')
+
+const mediaTabStyleOptions = computed(() => [
+  {label: t('musicPage.mediaTabStyleBoth'), value: 'both'},
+  {label: t('musicPage.mediaTabStyleLabels'), value: 'labels'},
+  {label: t('musicPage.mediaTabStyleIcons'), value: 'icons'}
+])
+
+const mediaTabDisabledStyle = computed({
+  get: () => storeConfig.settings.musicPageMediaTabDisabledStyle === 'no-video'
+    ? 'no-video'
+    : 'strike',
+  set: value => {
+    storeConfig.settings.musicPageMediaTabDisabledStyle = value === 'no-video'
+      ? 'no-video'
+      : 'strike'
+    storeConfig.saveStore?.()
+  }
+})
+
+const mediaTabDisabledStyleOptions = computed(() => [
+  {label: t('musicPage.mediaTabDisabledStrike'), value: 'strike'},
+  {label: t('musicPage.mediaTabDisabledNoVideo'), value: 'no-video'}
+])
+
 const mediaViewOptions = computed(() => [
-  {label: t('musicPage.mediaCover'), value: 'cover', class: 'toolbar-btn'},
   {
-    label: t('musicPage.mediaVideo'),
+    value: 'cover',
+    slot: 'cover-option',
+    class: 'toolbar-btn music-page__cover-tab',
+    attrs: {
+      'aria-label': t('musicPage.mediaCover')
+    }
+  },
+  {
     value: 'video',
-    class: 'toolbar-btn',
-    disable: !currentVideo.value
+    slot: 'video-option',
+    class: 'toolbar-btn music-page__video-tab',
+    disable: !currentVideo.value,
+    attrs: {
+      'aria-label': videoTabLabel.value
+    }
   }
 ])
 const showVideo = computed(
@@ -836,109 +976,15 @@ if (currentVideo.value &&
 
 const layoutHeaderStore = useLayoutHeaderStore()
 
-// App-Header versteckt? Dann erscheinen die Direktzugänge im Playlist-Kopf.
-const headerVisible = computed(() => layoutHeaderStore.headerVisible)
-const isFullscreen = computed(() => storeConfig.fullscreen)
-
 function revealAppHeader() {
   layoutHeaderStore.revealHeader(true)
 }
 
 /*
- * Seiten-Design (gerätespezifisch in `hgc-config`):
- *   default    = Karte + Standard-Margin + Seitenkopf
- *   no-header  = Karte + Standard-Margin, ohne Seitenkopf
- *   fullscreen = randlos ohne Karte/Kopf + Browser-Vollbild
- * Der Karten-Toggle überlagert `default`/`no-header`.
+ * Anzeige-Menü der Music-Page: Cover/Video-Tab-Stil + Vollbild-Button
+ * (kein gespeichertes Vollbild-Preset; Seite bleibt randlos ohne Karte/Kopf).
  */
-const designOptions = computed(() => [
-  {
-    value: 'default',
-    label: t('musicPage.designDefault'),
-    caption: t('musicPage.designDefaultCaption'),
-    icon: 'mdi-card-outline'
-  },
-  {
-    value: 'no-header',
-    label: t('musicPage.designNoHeader'),
-    caption: t('musicPage.designNoHeaderCaption'),
-    icon: 'mdi-card-text-outline'
-  },
-  {
-    value: 'fullscreen',
-    label: t('musicPage.designFullscreen'),
-    caption: t('musicPage.designFullscreenCaption'),
-    icon: 'mdi-fullscreen'
-  }
-])
-
-const design = computed(() => storeConfig.settings.musicPageDesign)
-
-const cardEnabled = computed({
-  get: () => storeConfig.settings.musicPageCard === true,
-  set: value => {
-    storeConfig.settings.musicPageCard = value === true
-  }
-})
-
-const showCard = computed(
-  () => cardEnabled.value && design.value !== 'fullscreen'
-)
-
-/**
- * Preset wechseln. Vollbild braucht einen Klick (User-Gesture) – der
- * Menüpunkt selbst liefert ihn. Beim Verlassen des Presets wird das
- * Browser-Vollbild wieder beendet.
- */
-async function selectDesign(value) {
-  storeConfig.settings.musicPageDesign = value
-  // Presets sind komplette Layouts: `default`/`no-header` zeigen die Karte,
-  // `fullscreen` ist immer randlos. Der Toggle darunter bleibt Override.
-  storeConfig.settings.musicPageCard = value !== 'fullscreen'
-
-  if (value === 'fullscreen') {
-    // Gemeinsamer Pfad: blendet den Header schon vor dem Browser-Wechsel aus
-    // und setzt den Config-Merker (F11-kompatibel).
-    await toggleWebsiteFullscreen()
-
-    return
-  }
-
-  if (storeConfig.fullscreen || AppFullscreen.isActive) {
-    await toggleWebsiteFullscreen()
-  }
-}
-
-/**
- * Verlässt der Nutzer das Vollbild (ESC/F11), fällt das Preset auf
- * `no-header` zurück – sonst stünde „Fullscreen" im Menü, ohne Vollbild.
- */
-function handleFullscreenChange() {
-  if (design.value !== 'fullscreen' || document.fullscreenElement) {
-    return
-  }
-
-  storeConfig.settings.musicPageDesign = 'no-header'
-}
-
-// F11 feuert kein `fullscreenchange` – der gemeinsame Merker schon.
-watch(
-  () => storeConfig.fullscreen,
-  active => {
-    if (!active && design.value === 'fullscreen') {
-      storeConfig.settings.musicPageDesign = 'no-header'
-    }
-  }
-)
-
 onMounted(async () => {
-  document.addEventListener('fullscreenchange', handleFullscreenChange)
-
-  // Nach einem Neustart ist kein Vollbild aktiv – dann auch kein Preset.
-  if (design.value === 'fullscreen' && !storeConfig.fullscreen) {
-    storeConfig.settings.musicPageDesign = 'no-header'
-  }
-
   await restoreLastPlaylist()
 
   // Mini-Player mit laufendem Musik-Track → Stage übernimmt nahtlos.
@@ -982,9 +1028,10 @@ async function restoreLastPlaylist() {
 }
 
 onUnmounted(() => {
-  document.removeEventListener('fullscreenchange', handleFullscreenChange)
   // Offene Übergabe nicht in andere Seiten tragen.
   clearVideoHandoff()
+  // Undo der geleerten Wiedergabeliste gilt nur auf der offenen Seite.
+  clearedQueueSnapshot.value = null
 })
 
 const coverAspect = computed({
@@ -1048,9 +1095,11 @@ const coverSize = computed({
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Inhalt oben unter der fixierten Toggle-Zeile halten (nicht vertikal
+     zentrieren – sonst rutscht das Cover bei langer Playlist nach unten). */
+  justify-content: flex-start;
   min-height: 320px;
-  padding: 20px;
+  padding: 48px 20px 20px;
 }
 
 /* Zurück-Pfeil oben links auf der Bühnen-Karte.
@@ -1071,11 +1120,17 @@ const coverSize = computed({
   background: rgba(0, 0, 0, 0.62);
 }
 
-/* Cover/Video-Umschalter über dem Cover: klein, zentriert, nah am Bild.
+/* Cover/Video-Umschalter: am Panel-Kopf zentriert und damit dauerhaft auf
+   Höhe des Zurück-Buttons (unabhängig von Covergröße/Playlist-Höhe).
    Kein Rahmen, kein Schatten; der aktive Tab ist primary eingefärbt. */
 .music-page__media-toggle {
-  align-self: center;
-  margin-bottom: 10px;
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  z-index: 3;
+
+  transform: translateX(-50%);
+  margin-bottom: 0;
 }
 
 .music-page__media-toggle :deep(.q-btn-group) {
@@ -1100,6 +1155,19 @@ const coverSize = computed({
   letter-spacing: 0.02em;
 }
 
+/* „Kein Video“-Tab: klar als nicht verfügbar erkennbar, Tooltip bleibt klickbar. */
+.music-page__media-toggle :deep(.music-page__video-tab.disabled[aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: 0.38 !important;
+  pointer-events: auto;
+}
+
+/* Deaktivierter Video-Tab im Strikethrough-Stil („Video“ statt „Kein Video“). */
+.music-page__video-tab-struck {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
 .music-panel--list {
   display: flex;
   flex-direction: column;
@@ -1115,19 +1183,6 @@ const coverSize = computed({
 
   .music-panel--now {
     min-height: 0;
-  }
-
-  /* Cover-Größen relativ zur Panelbreite (Pixel-Cap greift hier selten). */
-  .music-page__cover--a {
-    max-width: 96%;
-  }
-
-  .music-page__cover--c {
-    max-width: 78%;
-  }
-
-  .music-page__cover--b {
-    max-width: 58%;
   }
 }
 
@@ -1156,9 +1211,14 @@ const coverSize = computed({
   border: 0;
 }
 
-/* Cover-Größen A–C (Default B = bisherige 380 px) */
+/*
+ * Cover-Größen A–C (Default B = bisherige 380 px).
+ * A = randfüllend: volle Panelbreite, Höhe zusätzlich durch `60vh` in
+ * `MusicCover.frameStyle` begrenzt – so bleiben Titel/Interpret darunter
+ * im Viewport. C ≈ 480 px, B ≈ 380 px.
+ */
 .music-page__cover--a {
-  max-width: min(100%, 620px);
+  max-width: 100%;
 }
 
 .music-page__cover--b {
@@ -1167,6 +1227,122 @@ const coverSize = computed({
 
 .music-page__cover--c {
   max-width: min(100%, 480px);
+}
+
+/* Mobil: C/B relativ zur Panelbreite (muss NACH den Pixel-Caps stehen,
+   sonst überschreiben die Basis-Regeln die Prozentwerte). */
+@media (max-width: 899px) {
+  .music-page__cover--c {
+    max-width: 78%;
+  }
+
+  .music-page__cover--b {
+    max-width: 58%;
+  }
+}
+
+/*
+ * Desktop: Seite + Karten passen sich der Viewport-Höhe abzüglich
+ * Audio-Player an (WrapperCard hält dessen Höhe als padding-bottom frei).
+ * Kein Page-Scroll; Playlist scrollt intern, Cover skaliert über
+ * `--cover-max-h` in den verfügbaren Platz (Labels bleiben sichtbar).
+ */
+@media (min-width: 900px) {
+  .music-page {
+    height: calc(100dvh - var(--music-page-top, 84px));
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+
+  .music-page__wrapper {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .music-page__wrapper :deep(.wrapper-card__card) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+
+    min-height: 0;
+
+    overflow: hidden;
+  }
+
+  .music-page__grid {
+    flex: 1 1 0;
+
+    grid-template-rows: minmax(0, 1fr);
+
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .music-panel--now,
+  .music-panel--list {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .music-panel--list .music-list__body {
+    flex: 1 1 auto;
+
+    min-height: 0;
+    max-height: none;
+  }
+
+  /*
+   * Cover/Video füllen exakt den freien Platz der Karte zwischen Toggle und
+   * Labels (flex:1); `100cqh` ist die tatsächliche Wrapper-Höhe, nicht ein
+   * Viewport-Schätzwert. Labels sind normale Flow-Geschwister und bleiben
+   * dadurch immer sichtbar.
+   */
+  .music-page__cover,
+  .music-page__video {
+    flex: 1 1 0;
+
+    width: 100%;
+    min-height: 0;
+
+    container-type: size;
+  }
+
+  .music-page__cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    --cover-max-h: 100cqh;
+  }
+
+  .music-page__video {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    aspect-ratio: auto;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .music-page__video :deep(.video-container) {
+    width: min(100%, calc(100cqh * 16 / 9));
+    height: auto;
+    aspect-ratio: 16 / 9;
+
+    border-radius: 12px;
+    overflow: hidden;
+  }
 }
 
 .music-page__title {
@@ -1215,6 +1391,7 @@ const coverSize = computed({
   align-items: center;
   text-align: center;
   padding: 32px 8px;
+  margin-block: auto;
 }
 
 /* Playlist-Kopf: Eyebrow + Name + Anzahl, rechts das Design-Menü */
@@ -1270,8 +1447,41 @@ const coverSize = computed({
   margin-top: -4px;
 }
 
-.music-list__design-active {
-  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+.music-list__settings-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  min-width: 300px;
+  max-width: min(360px, 90vw);
+  padding: 10px 12px;
+}
+
+.music-list__settings-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 0 2px 2px 8px;
+}
+
+.music-list__settings-field--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+
+  padding: 0 2px 2px;
+}
+
+.music-list__media-style-tabs {
+  flex: 1 1 auto;
+}
+
+.music-list__settings-label {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
 }
 
 /* Scrollt unabhängig vom Cover, damit die Bühne stehen bleibt. */

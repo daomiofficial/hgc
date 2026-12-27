@@ -238,7 +238,7 @@
         class="fullscreen-btn q-mr-xs"
         @click="navigateVideo('previous')"
       >
-        <q-tooltip>{{ $t('videoPlayer.previous') }} (Strg+←)</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.previous') }}</q-tooltip>
       </q-btn>
 
       <!-- Button: Optionen (Wiedergabe-Optionen + Toolbar-Einstellungen) -->
@@ -427,7 +427,7 @@
         class="fullscreen-btn q-ml-xs"
         @click="navigateVideo('next')"
       >
-        <q-tooltip>{{ $t('videoPlayer.next') }} (Strg+→)</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.next') }}</q-tooltip>
       </q-btn>
     </div>
     </div>
@@ -456,7 +456,10 @@ import {
   setVideoPlayerPlaying
 } from '@/composables/useVideoPlaybackManager'
 import {useVideoMiniPlayer, isSameVideo} from '@/composables/useVideoMiniPlayer'
-import {useMediaFocus} from '@/composables/useMediaFocus'
+import {
+  isMediaShortcutBlockedTarget,
+  useMediaFocus
+} from '@/composables/useMediaFocus'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import VideoPlayerOptions from '@/components/VideoPlayerOptions.vue'
@@ -2001,6 +2004,8 @@ watch(autoMiniDocked, async docked => {
 
 // region CONTROLS
 
+const SEEK_STEP = 5
+const SEEK_FRACTION_STEP = 0.1
 
 function handleKeyboardShortcuts(event) {
   // Nur der zuletzt aktive Player reagiert – sonst würden mehrere inline
@@ -2009,31 +2014,35 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
-  // Nicht auslösen, wenn gerade in ein Eingabefeld getippt wird
-  const target = event.target
-
-  if (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target?.isContentEditable
-  ) {
+  // Eingabefelder, Menüs und Dialoge behalten ihre eigenen Tasten
+  // (gleicher Guard wie im Audio-Player).
+  if (isMediaShortcutBlockedTarget(event.target)) {
     return
   }
 
-  // Strg+←/→ = direkt vorheriges/nächstes Video (wie beim Audio-Player);
-  // andere Browser-/OS-Kürzel nicht kapern (Strg+M, Alt+F, Cmd+F …).
-  const isCtrlArrow = event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey &&
-    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+  // Alt/Meta nie kapern; Strg nur für den 10-%-Sprung (wie Audio-Player).
+  if (event.altKey || event.metaKey) {
+    return
+  }
 
-  if ((event.ctrlKey || event.metaKey || event.altKey) && !isCtrlArrow) {
+  const key = event.key
+  const code = event.code
+  const lowerKey = key.toLowerCase()
+  const isSpace = code === 'Space' || key === ' '
+  const isSeekBackward = key === 'ArrowLeft' || code === 'KeyA'
+  const isSeekForward = key === 'ArrowRight' || code === 'KeyD'
+  const isSeek = isSeekBackward || isSeekForward
+  const isVolumeUp = key === 'ArrowUp' || code === 'KeyW'
+  const isVolumeDown = key === 'ArrowDown' || code === 'KeyS'
+  const isVolume = isVolumeUp || isVolumeDown
+
+  if (event.ctrlKey && !isSeek) {
     return
   }
 
   // Leertaste: immer Play/Pause – auch bei offenem Menü. Ausnahme ist
   // der Mute-Button: hat er den Fokus, bleibt Space sein nativer Klick.
-  if (event.code === 'Space' || event.key === ' ') {
+  if (isSpace) {
     // Nur wenn der Video-Player zuletzt benutzt wurde (nicht der Audio-Player).
     if (activeMedia.value !== 'video') {
       return
@@ -2052,50 +2061,40 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
-  // Pfeiltasten: Lautstärke (↑/↓) und 5 s springen (←/→) – global, wenn
-  // dieser Player der zuletzt benutzte ist, sonst nur bei Hover/Fokus.
+  // Pfeile + A/D/W/S: Springen/Lautstärke global, wenn dieser Player der
+  // zuletzt benutzte ist, sonst nur bei Hover/Fokus.
   const playerIsActive =
     playerHovered ||
     activeMedia.value === 'video' ||
     videoContainer.value?.contains(document.activeElement)
 
-  if (
-    playerIsActive &&
-    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-  ) {
+  if (playerIsActive && isSeek) {
     event.preventDefault()
+    const direction = isSeekForward ? 1 : -1
 
-    if (isCtrlArrow) {
-      navigateVideo(event.key === 'ArrowRight' ? 'next' : 'previous')
-      return
+    if (event.shiftKey || event.ctrlKey) {
+      seekRelativeFraction(direction * SEEK_FRACTION_STEP)
+    } else {
+      seekRelative(direction * SEEK_STEP)
     }
 
-    // Wie im Audio-Player: Shift = großer Sprung.
-    const step = event.shiftKey ? 30 : 5
-
-    seekRelative(event.key === 'ArrowRight' ? step : -step)
     handleUserInteraction()
     return
   }
 
-  if (
-    playerIsActive &&
-    (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-  ) {
+  if (playerIsActive && isVolume) {
     event.preventDefault()
 
-    changeVolume(event.key === 'ArrowUp' ? 1 : -1)
+    changeVolume(isVolumeUp ? 1 : -1)
     handleUserInteraction()
     return
   }
-
-  const key = event.key.toLowerCase()
 
   // F = Vollbild dieses Players: im Vollbild immer verlassen (auch ohne
   // aktives Video-Medium/Fokus, z. B. bei Fokus in einem Menü) und im
   // Auto-Mini auch dann, wenn der Seitenfokus woanders liegt.
   if (
-    key === 'f' &&
+    lowerKey === 'f' &&
     (isFullscreen.value || (props.autoMini && autoMiniDocked.value))
   ) {
     event.preventDefault()
@@ -2114,21 +2113,21 @@ function handleKeyboardShortcuts(event) {
   }
 
   // M = Mute / Unmute
-  if (key === 'm') {
+  if (lowerKey === 'm') {
     event.preventDefault()
     toggleMute()
     return
   }
 
   // F = Vollbild dieses Players (nicht der Anzeige-Zyklus des Buttons)
-  if (key === 'f') {
+  if (lowerKey === 'f') {
     event.preventDefault()
     togglePlayerFullscreen()
     return
   }
 
   // K = Play/Pause (YouTube-Gewohnheit, wie Leertaste)
-  if (key === 'k') {
+  if (lowerKey === 'k') {
     event.preventDefault()
     togglePlayback()
     handleUserInteraction()
@@ -2136,7 +2135,7 @@ function handleKeyboardShortcuts(event) {
   }
 
   // L = Loop an/aus (wie im Audio-Player)
-  if (key === 'l') {
+  if (lowerKey === 'l') {
     event.preventDefault()
     toggleLoop()
     handleUserInteraction()
@@ -2144,23 +2143,23 @@ function handleKeyboardShortcuts(event) {
   }
 
   // C = Untertitel: YouTube schaltet über die Player-API, lokal gibt es keine.
-  if (key === 'c' && toggleYouTubeCaptions()) {
+  if (lowerKey === 'c' && toggleYouTubeCaptions()) {
     event.preventDefault()
     handleUserInteraction()
     return
   }
 
   // 0–9 = Sprungmarken (0 %, 10 %, … 90 %) wie bei YouTube.
-  if (/^[0-9]$/.test(event.key)) {
+  if (/^[0-9]$/.test(key)) {
     event.preventDefault()
 
-    seekToFraction(Number(event.key) / 10)
+    seekToFraction(Number(key) / 10)
     handleUserInteraction()
     return
   }
 
   // Esc = Vollbild verlassen (im Mini-Player übernimmt das Panel).
-  if (event.key === 'Escape' && isFullscreen.value && !props.miniPlayer) {
+  if (key === 'Escape' && isFullscreen.value && !props.miniPlayer) {
     event.preventDefault()
     leavePlayerFullscreen()
   }
@@ -2213,6 +2212,46 @@ function seekRelative(seconds) {
     }
 
     youtubePlayer.seekTo?.(Math.max(0, time + seconds), true)
+  }
+}
+
+/**
+ * Relativer Anteilssprung (Shift/Strg): bleibt innerhalb des Videos,
+ * kein Wechsel zum vorherigen/nächsten Eintrag.
+ */
+function seekRelativeFraction(fraction) {
+  if (localVideo.value) {
+    const durationValue = Number(localVideo.value.duration) || 0
+
+    if (durationValue <= 0) {
+      return
+    }
+
+    const time = Number(localVideo.value.currentTime) || 0
+    const max = Math.max(0, durationValue - 0.25)
+
+    localVideo.value.currentTime = Math.max(
+      0,
+      Math.min(time + durationValue * fraction, max)
+    )
+
+    return
+  }
+
+  if (youtubePlayer) {
+    const durationValue = Number(youtubePlayer.getDuration?.()) || 0
+
+    if (durationValue <= 0) {
+      return
+    }
+
+    const time = Number(youtubePlayer.getCurrentTime?.()) || 0
+    const max = Math.max(0, durationValue - 0.5)
+
+    youtubePlayer.seekTo?.(
+      Math.max(0, Math.min(time + durationValue * fraction, max)),
+      true
+    )
   }
 }
 

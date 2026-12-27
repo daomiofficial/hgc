@@ -1,5 +1,9 @@
 <template>
-  <q-page class="music-library-page">
+  <q-page
+    ref="pageRef"
+    class="music-library-page"
+    :style="pageStyle"
+  >
     <wrapper-card
       :width="isWide ? 'full' : 'narrow'"
       mobile-full
@@ -79,8 +83,10 @@ import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsB
 import MusicLibraryContent from '@/components/MusicLibraryContent.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
+import {useViewportFitPage} from '@/composables/useViewportFitPage'
 
 const $q = useQuasar()
+const {pageRef, pageStyle} = useViewportFitPage()
 const configStore = useStoreConfig()
 const musicStore = useStoreMusicLibrary()
 const contentRef = ref(null)
@@ -127,5 +133,49 @@ function toggleWidth() {
   width: 100%;
   max-width: var(--music-library-card-max, 800px);
   transition: max-width 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/*
+ * Desktop-Viewport-Fit: Seite endet oberhalb des Audio-Players; WrapperCard
+ * hält Overlay-/Padding-Platz innerhalb der 100dvh-Höhe frei, die Karte
+ * schrumpft mit und Baum/Liste scrollen intern.
+ */
+@media (min-width: 600px) {
+  .music-library-page {
+    height: calc(100dvh - var(--viewport-fit-top, 84px));
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+
+  .music-library-page__card {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .music-library-page__card :deep(.wrapper-card__card) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .music-library-page :deep(.music-library-content) {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+
+  .music-library-page :deep(.music-library__body) {
+    flex: 1 1 0;
+    min-height: 0;
+  }
 }
 </style>

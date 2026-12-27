@@ -42,6 +42,24 @@
           class="sleep-goal-menu"
         >
           <q-list dense class="sleep-goal-list">
+            <!-- Lokale Präsenz-Statistik (Default aus, nur auf diesem Gerät) -->
+            <q-item class="sleep-goal-row sleep-presence-row">
+              <q-item-section>
+                <q-toggle
+                  v-model="presenceEnabled"
+                  class="sleep-presence-toggle"
+                  dense
+                  :label="$t('RLG.sleep.presenceToggle')"
+                />
+
+                <q-item-label caption class="sleep-presence-hint">
+                  {{ $t('RLG.sleep.presenceHint') }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-separator/>
+
             <q-item class="sleep-goal-row">
               <q-item-section avatar class="sleep-goal-row__icon">
                 <q-icon name="mdi-target" size="18px"/>
@@ -144,24 +162,6 @@
 
                 <q-item-label caption class="sleep-presence-hint">
                   {{ $t('RLG.sleep.showStatChipsHint') }}
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-
-            <q-separator/>
-
-            <!-- Lokale Präsenz-Statistik (Default aus, nur auf diesem Gerät) -->
-            <q-item class="sleep-goal-row sleep-presence-row">
-              <q-item-section>
-                <q-toggle
-                  v-model="presenceEnabled"
-                  class="sleep-presence-toggle"
-                  dense
-                  :label="$t('RLG.sleep.presenceToggle')"
-                />
-
-                <q-item-label caption class="sleep-presence-hint">
-                  {{ $t('RLG.sleep.presenceHint') }}
                 </q-item-label>
               </q-item-section>
             </q-item>
@@ -1579,8 +1579,43 @@
           <div class="sleep-timeline sleep-wake-chart q-mt-sm">
             <div class="sleep-timeline__head">
               <span class="sleep-timeline__title">{{ $t('RLG.sleep.presenceChartTitle') }}</span>
-              <span class="sleep-timeline__range">
-                {{ formatShortDate(wakeChartStartDate) }} – {{ formatShortDate(wakeChartEndDate) }}
+
+              <span class="sleep-wake-chart__head-meta">
+                <span class="sleep-timeline__range">
+                  {{ formatShortDate(wakeChartStartDate) }} – {{ formatShortDate(wakeChartEndDate) }}
+                </span>
+
+                <MiniInfoIcon
+                  :text="$t('RLG.sleep.presencePhaseHelpAria')"
+                  class="sleep-wake-chart__info"
+                >
+                  <span class="sleep-phase-help">
+                    <span class="sleep-phase-help__row">
+                      <q-icon name="mdi-mouse-left-click" size="14px"/>
+                      <span>{{ $t('RLG.sleep.presencePhaseHelpConfirm') }}</span>
+                    </span>
+
+                    <span class="sleep-phase-help__row">
+                      <q-icon name="mdi-plus-circle-outline" size="14px"/>
+                      <span>{{ $t('RLG.sleep.presencePhaseHelpCreate') }}</span>
+                    </span>
+
+                    <span class="sleep-phase-help__row">
+                      <q-icon name="mdi-cursor-move" size="14px"/>
+                      <span>{{ $t('RLG.sleep.presencePhaseHelpMove') }}</span>
+                    </span>
+
+                    <span class="sleep-phase-help__row">
+                      <q-icon name="mdi-arrow-expand-horizontal" size="14px"/>
+                      <span>{{ $t('RLG.sleep.presencePhaseHelpResize') }}</span>
+                    </span>
+
+                    <span class="sleep-phase-help__row">
+                      <q-icon name="mdi-mouse-right-click" size="14px"/>
+                      <span>{{ $t('RLG.sleep.presencePhaseHelpDelete') }}</span>
+                    </span>
+                  </span>
+                </MiniInfoIcon>
               </span>
             </div>
 
@@ -1596,9 +1631,6 @@
               <span class="sleep-wake-chart__legend-item">
                 <span class="sleep-wake-chart__swatch sleep-wake-chart__swatch--proposal"/>
                 {{ $t('RLG.sleep.presenceLegendSleepProposal') }}
-              </span>
-              <span class="sleep-wake-chart__legend-hint">
-                {{ $t('RLG.sleep.presencePhaseHint') }}
               </span>
             </div>
 
@@ -1656,6 +1688,7 @@
                       @pointerdown="startSleepPhasePointer($event, segment.phaseId)"
                       @pointermove="handleSleepPhaseHover($event, segment.phase)"
                       @pointerleave="clearSleepPhaseHover($event, segment.phase)"
+                      @contextmenu="handleSleepPhaseContextMenu($event, segment.phase)"
                       @click.stop
                       @keydown.enter.prevent="toggleSleepPhaseConfirmed(segment.phase)"
                       @keydown.space.prevent="toggleSleepPhaseConfirmed(segment.phase)"
@@ -1890,6 +1923,7 @@ import {useStoreSleep} from '@/stores/RLG/storeSleep'
 
 import GlowWrapper from '@/components/general/GlowWrapper.vue'
 import GeolocationButton from '@/components/general/GeolocationButton.vue'
+import MiniInfoIcon from '@/components/general/MiniInfoIcon.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QDatePickerWrapper from '@/components/general/QDatePickerWrapper.vue'
 import QTimePickerWrapper from '@/components/general/QTimePickerWrapper.vue'
@@ -1909,6 +1943,7 @@ import {
   PRESENCE_PHASE_MIN_DURATION_MS,
   derivePresenceSleepPhases,
   normalizeSleepCustomPhases,
+  normalizeSleepHiddenPhases,
   normalizeSleepPhaseOverrides,
   snapPresenceTimestamp,
   splitSleepPhasesByDay
@@ -2826,6 +2861,7 @@ const presenceEnabled = computed({
       storeConfig.settings.sleepPresenceDays = []
       storeConfig.settings.sleepPresencePhaseOverrides = {}
       storeConfig.settings.sleepPresenceCustomPhases = []
+      storeConfig.settings.sleepPresenceHiddenPhases = []
     }
 
     storeConfig.saveStore()
@@ -2987,18 +3023,6 @@ function toggleDayQualityView() {
   dayQualityInline.value = !dayQualityInline.value
 }
 
-// Erfasste Nächte im Zeitraum (Tage mit mind. einer gültigen Session)
-const coverage = computed(() => {
-  const recorded = dayRows.value.length
-  const total = rangeDays.value
-
-  return {
-    recorded,
-    total,
-    percent: total > 0 ? Math.round((recorded / total) * 100) : 0
-  }
-})
-
 const maxDuration = computed(() =>
   Math.max(1, ...dayRows.value.map(row => row.duration))
 )
@@ -3085,6 +3109,33 @@ const live = computed(() => {
   }
 })
 
+// Durchschnitt Schlaf: letzte 3 Kalendertage (heute inklusive).
+const averageSleepWindowStart = computed(() => {
+  const start = new Date()
+
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - 2)
+
+  return start.getTime()
+})
+
+const averageSleep3Days = computed(() => {
+  const list = statsSessions.value.filter(
+    session => session.end >= averageSleepWindowStart.value
+  )
+
+  if (!list.length) {
+    return '—'
+  }
+
+  const averageMs = list.reduce(
+    (sum, session) => sum + session.duration,
+    0
+  ) / list.length
+
+  return formatDuration(averageMs / 1000)
+})
+
 // Schlafmenge der letzten 24 h (rollierend, nur plausible Sessions).
 const sleepLast24hMs = computed(() => {
   const end = now.value
@@ -3104,7 +3155,6 @@ const sleepLast24hMs = computed(() => {
 const sleepStatRows = computed(() => {
   const stats = live.value
   const avg = averages.value
-  const cover = coverage.value
 
   return [
     {
@@ -3115,11 +3165,11 @@ const sleepStatRows = computed(() => {
       hint: t('RLG.sleep.statsHintLast24h')
     },
     {
-      key: 'lastSleep',
-      label: t('RLG.sleep.lastSleep'),
-      value: stats.sleepDuration,
-      caption: stats.sleepRange,
-      hint: t('RLG.sleep.statsHintLastSleep')
+      key: 'averageSleep',
+      label: t('RLG.sleep.averageSleep'),
+      value: averageSleep3Days.value,
+      caption: t('RLG.sleep.last3Days'),
+      hint: t('RLG.sleep.statsHintAverageSleep')
     },
     {
       key: 'currentAwake',
@@ -3129,29 +3179,11 @@ const sleepStatRows = computed(() => {
       hint: t('RLG.sleep.statsHintCurrentAwake')
     },
     {
-      key: 'averageSleep',
-      label: t('RLG.sleep.averageSleep'),
-      value: avg.duration,
-      caption: '',
-      hint: t('RLG.sleep.statsHintAverageSleep')
-    },
-    {
       key: 'averageTimes',
       label: t('RLG.sleep.averageTimes'),
       value: avg.times,
       caption: '',
       hint: t('RLG.sleep.statsHintAverageTimes')
-    },
-    {
-      key: 'coverage',
-      label: t('RLG.sleep.coverageLabel'),
-      value: t('RLG.sleep.coverageShort', {
-        recorded: cover.recorded,
-        total: cover.total,
-        percent: cover.percent
-      }),
-      caption: '',
-      hint: t('RLG.sleep.statsHintSleepCoverage')
     }
   ]
 })
@@ -3219,6 +3251,7 @@ const sleepPhases = computed(() => derivePresenceSleepPhases({
   sessions: sleepStore.sessions,
   overrides: storeConfig.settings.sleepPresencePhaseOverrides,
   customPhases: storeConfig.settings.sleepPresenceCustomPhases,
+  hiddenPhases: storeConfig.settings.sleepPresenceHiddenPhases,
   now: now.value
 }))
 
@@ -3312,49 +3345,49 @@ const wakeAverageDayLabel = computed(() => {
   return minutes === null ? '—' : formatPresenceDuration(minutes)
 })
 
-// Feste, dünne Statistikliste der Wake-Ansicht (ersetzt die Kacheln).
-const wakeStatRows = computed(() => {
-  const summary = presenceSummary.value
+// Letztes Ende einer gültigen Schlafphase (für „Wach seit“).
+const lastSleepPhaseEnd = computed(() => {
+  let latest = 0
 
-  return [
-    {
-      key: 'today',
-      label: t('RLG.sleep.presenceToday'),
-      value: wakeTodayRange.value,
-      caption: wakeTodayCaption.value,
-      hint: t('RLG.sleep.statsHintWakeToday')
-    },
-    {
-      key: 'wakeStart',
-      label: t('RLG.sleep.presenceWakeStart'),
-      value: wakeMedianLabel.value,
-      caption: t('RLG.sleep.presenceWakeStartCaption', {
-        count: summary.recordedCount
-      }),
-      hint: t('RLG.sleep.statsHintWakeStart')
-    },
-    {
-      key: 'averageDay',
-      label: t('RLG.sleep.presenceAverageDay'),
-      value: wakeAverageDayLabel.value,
-      caption: t('RLG.sleep.presenceDaysRecorded', {
-        count: summary.recordedCount
-      }),
-      hint: t('RLG.sleep.statsHintWakeAverage')
-    },
-    {
-      key: 'coverage',
-      label: t('RLG.sleep.coverageLabel'),
-      value: t('RLG.sleep.coverageShort', {
-        recorded: summary.recordedCount,
-        total: summary.totalDays,
-        percent: summary.recordedPercent
-      }),
-      caption: '',
-      hint: t('RLG.sleep.statsHintWakeCoverage')
+  for (const session of statsSessions.value) {
+    if (Number.isFinite(session.end) && session.end > latest) {
+      latest = session.end
     }
-  ]
+  }
+
+  return latest || null
 })
+
+const awakeSince = computed(() => {
+  if (sleepStore.isSleeping) {
+    return {
+      value: '—',
+      caption: t('RLG.sleep.currentlySleeping')
+    }
+  }
+
+  const end = lastSleepPhaseEnd.value
+
+  if (!end) {
+    return {value: '—', caption: ''}
+  }
+
+  return {
+    value: formatDuration(Math.max(0, now.value - end) / 1000),
+    caption: t('RLG.sleep.sinceTime', {time: formatTime(end)})
+  }
+})
+
+// Feste, dünne Statistikliste der Wake-Ansicht (ersetzt die Kacheln).
+const wakeStatRows = computed(() => [
+  {
+    key: 'awakeSince',
+    label: t('RLG.sleep.awakeSince'),
+    value: awakeSince.value.value,
+    caption: awakeSince.value.caption,
+    hint: t('RLG.sleep.statsHintAwakeSince')
+  }
+])
 
 // Chart: eine Zeile je Tag im Zeitraum, 96 Slots (15 min) als Aktivitätsstreifen.
 const WAKE_AXIS_HOURS = [0, 6, 12, 18, 24]
@@ -3638,23 +3671,11 @@ function getSleepPhaseById(id) {
 }
 
 /**
- * Zeigt denselben Cursor-Tooltip wie die Präsenzwerte, aber mit Phasendaten.
+ * Schreibt den Schlafphasen-Tooltip (Hover oder laufender Drag).
  * @param {PointerEvent} event
  * @param {Object} phase
  */
-function handleSleepPhaseHover(event, phase) {
-  if (sleepDrag.active) {
-    // Nicht stopPropagation: Pointer-Capture leitet pointermove über das
-    // Segment; der globale Drag-Listener am Window braucht das Event.
-    return
-  }
-
-  event.stopPropagation()
-
-  if (event.pointerType && event.pointerType !== 'mouse') {
-    return
-  }
-
+function writeSleepPhaseHover(event, phase) {
   const bodyRect = wakeChartBodyRef.value?.getBoundingClientRect()
   const pointerX = bodyRect
     ? Math.min(bodyRect.width, Math.max(0, event.clientX - bodyRect.left))
@@ -3679,6 +3700,56 @@ function handleSleepPhaseHover(event, phase) {
     dayTotal: t('RLG.sleep.presencePhaseDuration', {
       duration: formatDuration((phase.end - phase.start) / 1000)
     })
+  }
+}
+
+/**
+ * Zeigt denselben Cursor-Tooltip wie die Präsenzwerte, aber mit Phasendaten.
+ * @param {PointerEvent} event
+ * @param {Object} phase
+ */
+function handleSleepPhaseHover(event, phase) {
+  if (sleepDrag.active) {
+    // Nicht stopPropagation: Pointer-Capture leitet pointermove über das
+    // Segment; der globale Drag-Listener am Window braucht das Event.
+    return
+  }
+
+  event.stopPropagation()
+
+  if (event.pointerType && event.pointerType !== 'mouse') {
+    return
+  }
+
+  writeSleepPhaseHover(event, phase)
+}
+
+/**
+ * Drag-Tooltip: zeigt während des Verschiebens laufend die Vorschauzeit
+ * (inkl. 15-min-Snapping) an der aktuellen Pointer-Position.
+ * @param {PointerEvent} event
+ */
+function updateSleepDragHover(event) {
+  if (!sleepDrag.active || !sleepDrag.moved) {
+    return
+  }
+
+  const phase = getSleepPhaseById(sleepDrag.phaseId)
+
+  if (!phase) {
+    return
+  }
+
+  writeSleepPhaseHover(event, {
+    ...phase,
+    start: sleepDrag.previewStart,
+    end: sleepDrag.previewEnd
+  })
+}
+
+function clearSleepDragHover() {
+  if (wakeHover.value?.kind === 'sleep') {
+    wakeHover.value = null
   }
 }
 
@@ -3859,6 +3930,7 @@ function onSleepDragWindowMove(event) {
   const deltaMs = (deltaX / sleepDrag.trackWidth) * DAY_MS
 
   updateSleepDragPreview(deltaMs)
+  updateSleepDragHover(event)
 }
 
 /**
@@ -3924,6 +3996,7 @@ function onSleepDragWindowUp(event) {
 
   removeSleepDragListeners()
   resetSleepDrag()
+  clearSleepDragHover()
 
   if (wasMoved) {
     sleepLastTap.phaseId = ''
@@ -3942,6 +4015,7 @@ function onSleepDragWindowCancel(event) {
   releaseSleepDragCapture(event)
   removeSleepDragListeners()
   resetSleepDrag()
+  clearSleepDragHover()
 }
 
 /**
@@ -3970,6 +4044,65 @@ function toggleSleepPhaseConfirmed(phase) {
   }
 
   sleepStore.createPresencePhaseEntries(current.start, current.end, current.id)
+}
+
+/**
+ * Rechtsklick auf einen unbestätigten Schlafphasen-Vorschlag löscht ihn:
+ * Custom-Fenster aus der Liste, Lücken-Vorschläge über die Hidden-Liste.
+ * Bestätigte Phasen bleiben unangetastet (Browser-Kontextmenü bleibt dort).
+ * @param {MouseEvent} event
+ * @param {Object} phase
+ */
+function handleSleepPhaseContextMenu(event, phase) {
+  const current = phase ? (getSleepPhaseById(phase.id) ?? phase) : null
+
+  if (!current || current.confirmed) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  wakeHover.value = null
+  sleepLastTap.phaseId = ''
+
+  if (current.origin === 'custom') {
+    const custom = normalizeSleepCustomPhases(
+      storeConfig.settings.sleepPresenceCustomPhases
+    )
+    const next = custom.filter(item => item.id !== current.id)
+
+    if (next.length !== custom.length) {
+      storeConfig.settings.sleepPresenceCustomPhases = next
+      storeConfig.saveStore()
+    }
+
+    return
+  }
+
+  if (current.origin !== 'gap') {
+    return
+  }
+
+  const id = current.proposalId || current.id
+  const hidden = normalizeSleepHiddenPhases(
+    storeConfig.settings.sleepPresenceHiddenPhases
+  )
+
+  if (!hidden.includes(id)) {
+    storeConfig.settings.sleepPresenceHiddenPhases = [...hidden, id]
+  }
+
+  const overrides = normalizeSleepPhaseOverrides(
+    storeConfig.settings.sleepPresencePhaseOverrides
+  )
+
+  if (overrides[id]) {
+    delete overrides[id]
+    storeConfig.settings.sleepPresencePhaseOverrides = overrides
+  }
+
+  storeConfig.saveStore()
 }
 
 function commitSleepPhaseDrag(phaseId, start, end) {
@@ -6058,6 +6191,40 @@ body.body--light .sleep-implausible {
   font-size: 0.7rem;
 }
 
+.sleep-wake-chart .sleep-timeline__head {
+  align-items: center;
+}
+
+.sleep-wake-chart__head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sleep-wake-chart__info {
+  flex: 0 0 auto;
+}
+
+/* Befehls-Tooltip der Schlafphasen: pro Zeile ein Icon + Label. */
+.sleep-phase-help {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sleep-phase-help__row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.sleep-phase-help__row .q-icon {
+  flex: none;
+  opacity: 0.7;
+}
+
 .sleep-timeline__title {
   font-weight: 500;
   opacity: 0.75;
@@ -6846,11 +7013,6 @@ body.body--light .sleep-wake-chart {
 .sleep-wake-chart__swatch--proposal {
   border: 1px dashed var(--sleep-phase-proposal);
   background: color-mix(in srgb, var(--sleep-phase-proposal) 16%, transparent);
-}
-
-.sleep-wake-chart__legend-hint {
-  flex: 1 1 100%;
-  opacity: 0.65;
 }
 
 .sleep-wake-chart__body {

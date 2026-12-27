@@ -445,6 +445,36 @@ function clearQueue() {
   error.value = ''
 }
 
+/**
+ * Stellt eine zuvor per clearQueue geleerte Wiedergabeliste wieder her
+ * (Queue, Index, Label, Herkunft, aktueller Titel). Die Wiedergabe bleibt
+ * gestoppt; Play lädt die Datei beim nächsten Klick neu.
+ */
+function restoreClearedQueue(snapshot) {
+  const tracks = Array.isArray(snapshot?.queue) ? [...snapshot.queue] : []
+
+  if (!tracks.length) {
+    return false
+  }
+
+  const index = Math.min(
+    Math.max(Number(snapshot.queueIndex) || 0, 0),
+    tracks.length - 1
+  )
+
+  queue.value = tracks
+  queueIndex.value = index
+  queueLabel.value = snapshot.queueLabel || ''
+  queueOrigin.value = snapshot.queueOrigin || ''
+  currentTrack.value = snapshot.currentTrack || tracks[index]
+  currentTime.value = 0
+  duration.value = 0
+  isPlaying.value = false
+  error.value = ''
+
+  return true
+}
+
 /** Verschiebt einen Eintrag in der Wiedergabeliste (aktueller folgt mit). */
 function moveQueueItem(from, to) {
   const length = queue.value.length
@@ -732,6 +762,7 @@ export function useMusicPlayer() {
     addToQueue,
     removeFromQueue,
     clearQueue,
+    restoreClearedQueue,
     moveQueueItem,
     togglePlay,
     seek,

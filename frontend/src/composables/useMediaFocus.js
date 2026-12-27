@@ -11,6 +11,25 @@ import {ref} from 'vue'
 
 const activeMedia = ref('')
 
+/**
+ * Tastendrücke in Eingabefeldern, Menüs und Dialogen gehören der jeweiligen
+ * Oberfläche – nicht den Media-Playern (globaler Capture-Handler).
+ */
+export function isMediaShortcutBlockedTarget(target) {
+  const tag = target?.tagName?.toLowerCase()
+
+  if (
+    tag === 'input' || tag === 'textarea' || tag === 'select' ||
+    target?.isContentEditable
+  ) {
+    return true
+  }
+
+  return target instanceof Element && Boolean(
+    target.closest('[role="menu"], [role="dialog"], .q-menu, .q-dialog, dialog')
+  )
+}
+
 export function useMediaFocus() {
   function setActiveMedia(kind) {
     if (kind === 'audio' || kind === 'video') {

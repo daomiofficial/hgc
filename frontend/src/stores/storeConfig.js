@@ -46,6 +46,7 @@ import {
 } from '@/data/themeColors'
 import {
   normalizeSleepCustomPhases,
+  normalizeSleepHiddenPhases,
   normalizeSleepPhaseOverrides
 } from '@/services/sleep/sleepPresencePhases'
 import {normalizeDayDataLocation} from '@/services/sky/dayDataService'
@@ -106,14 +107,20 @@ export const useStoreConfig = defineStore(
       // Music-Page: Cover-Größe (Design A–C, Default B = bisherige 380 px).
       musicCoverSize: 'b',
 
-      // Music-Page: Seiten-Layout (gerätespezifisch, kein Sync).
-      // 'default'    = Karte + Standard-Margin + Seitenkopf
-      // 'no-header'  = Karte + Standard-Margin, ohne Seitenkopf (Ausgangszustand)
-      // 'fullscreen' = randlos ohne Karte/Kopf + Browser-Vollbild
+      // Music-Page: Legacy-Preset (nur noch für alte Configs; die Seite ist
+      // randlos ohne Karte/Kopf).
       musicPageDesign: 'no-header',
 
-      // Music-Page: Karte mit Standard-Margin statt randlos.
+      // Music-Page: Legacy-Karten-Toggle (nicht mehr in der UI).
       musicPageCard: false,
+
+      // Music-Page: Cover/Video-BtnTabs über dem Cover – 'both' (Icons + Labels,
+      // Default), 'labels' (nur Labels) oder 'icons' (nur Icons).
+      musicPageMediaTabStyle: 'both',
+
+      // Music-Page: deaktivierter Video-Tab (kein Video verknüpft) –
+      // 'strike' (Default: „Video“ durchgestrichen) oder 'no-video' („Kein Video“).
+      musicPageMediaTabDisabledStyle: 'strike',
 
       // Musikbibliothek: Breite des Ordnerbaums links (px), per Trenner ziehbar.
       musicFolderWidth: 210,
@@ -256,7 +263,7 @@ export const useStoreConfig = defineStore(
 
       // Audio-Player (Overlay): Rand-Design.
       // 'fade' = Bloom + Transparenzverlauf (Default), 'soft' = leichter
-      // Verlauf, 'classic' = runde Kante ohne Maske, 'hard' = eckig, hart.
+      // Verlauf, 'classic' = runde Kante ohne Maske.
       audioPlayerEdge: 'fade',
 
       // Audio-Player (Overlay): Ansicht – 'full' = zwei Zeilen (A),
@@ -354,9 +361,11 @@ export const useStoreConfig = defineStore(
 
       // Präsenzrhythmus: lokale Schlafphasen-Vorschläge (nur Gerät, kein
       // Sync). Overrides = verschobene Lücken-Vorschläge (`gap:<start>`),
-      // CustomPhases = per Doppel-Tap ins Leere erzeugte 1,5-h-Fenster.
+      // CustomPhases = per Doppel-Tap ins Leere erzeugte 1,5-h-Fenster,
+      // HiddenPhases = per Rechtsklick gelöschte Vorschlags-IDs.
       sleepPresencePhaseOverrides: {},
       sleepPresenceCustomPhases: [],
+      sleepPresenceHiddenPhases: [],
 
       // Datums-/Zeit-Picker (QDatePickerWrapper/QTimePickerWrapper):
       // zuletzt genutzte Ansicht, gerätespezifisch, kein Sync.
@@ -499,8 +508,7 @@ export const useStoreConfig = defineStore(
         ? 'scroll'
         : normalizeHeaderModeId(settings.headerMode)
 
-      // Music-Page: Layout-Preset + Karten-Toggle (neue Felder, alte Configs
-      // landen auf dem bisherigen randlosen Zustand).
+      // Music-Page: Legacy-Layout-Preset + Karten-Toggle (alte Configs).
       if (!['default', 'no-header', 'fullscreen'].includes(settings.musicPageDesign)) {
         settings.musicPageDesign = 'no-header'
       }
@@ -508,6 +516,18 @@ export const useStoreConfig = defineStore(
       if (typeof settings.musicPageCard !== 'boolean') {
         settings.musicPageCard = false
       }
+
+      settings.musicPageMediaTabStyle = ['both', 'labels', 'icons'].includes(
+        settings.musicPageMediaTabStyle
+      )
+        ? settings.musicPageMediaTabStyle
+        : 'both'
+
+      settings.musicPageMediaTabDisabledStyle = ['strike', 'no-video'].includes(
+        settings.musicPageMediaTabDisabledStyle
+      )
+        ? settings.musicPageMediaTabDisabledStyle
+        : 'strike'
 
       if (!['a', 'b', 'c'].includes(settings.musicCoverSize)) {
         settings.musicCoverSize = 'b'
@@ -690,7 +710,7 @@ export const useStoreConfig = defineStore(
         settings.designTestList = 'b'
       }
 
-      if (!['fade', 'soft', 'classic', 'hard'].includes(settings.audioPlayerEdge)) {
+      if (!['fade', 'soft', 'classic'].includes(settings.audioPlayerEdge)) {
         settings.audioPlayerEdge = 'fade'
       }
 
@@ -871,6 +891,9 @@ export const useStoreConfig = defineStore(
       settings.sleepPresenceCustomPhases = normalizeSleepCustomPhases(
         settings.sleepPresenceCustomPhases
       )
+      settings.sleepPresenceHiddenPhases = normalizeSleepHiddenPhases(
+        settings.sleepPresenceHiddenPhases
+      )
 
       if (!['week', 'three-weeks', 'month'].includes(settings.datePickerView)) {
         settings.datePickerView = 'week'
@@ -902,6 +925,7 @@ export const useStoreConfig = defineStore(
       settings.sleepPresenceDays = []
       settings.sleepPresencePhaseOverrides = {}
       settings.sleepPresenceCustomPhases = []
+      settings.sleepPresenceHiddenPhases = []
       fullscreen.value = false
       applyColors()
       saveStore()

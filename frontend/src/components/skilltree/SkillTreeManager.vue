@@ -35,7 +35,9 @@
         >
           <q-tooltip>Sortierung: {{ sortLabel }}</q-tooltip>
 
-          <q-menu>
+          <!-- separate-close-popup: Das Sortier-Untermenü liegt im Trees-Menü;
+               v-close-popup darf nur dieses schließen, nicht das Elternmenü. -->
+          <q-menu separate-close-popup>
             <q-list dense style="min-width: 180px">
               <q-item
                 v-for="option in sortOptions"

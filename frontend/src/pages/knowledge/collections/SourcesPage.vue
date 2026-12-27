@@ -1,5 +1,11 @@
 <template>
-  <wrapper-card class="text-center sources-page" :width="isWide ? 'full' : 'narrow'" mobile-full>
+  <wrapper-card
+    ref="pageRef"
+    class="text-center sources-page"
+    :width="isWide ? 'full' : 'narrow'"
+    mobile-full
+    :style="pageStyle"
+  >
     <wrapper-header
       :title="$t('knowledge.sources.title')"
       enable-back-button
@@ -707,6 +713,7 @@ import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useLibraryTreeResize} from '@/composables/useLibraryTreeResize'
 import {useProgressiveList} from '@/composables/useProgressiveList'
+import {useViewportFitPage} from '@/composables/useViewportFitPage'
 import {
   createLibraryTreeSections,
   treeContainsNode
@@ -725,6 +732,7 @@ import {
 // VARIABLES
 // store
 const $q = useQuasar()
+const {pageRef, pageStyle} = useViewportFitPage()
 const store = useStoreSources()
 const {sources} = storeToRefs(store)
 const configStore = useStoreConfig()
@@ -2045,6 +2053,47 @@ onMounted(async () => {
   min-height: 0;
   max-height: none;
   overflow-y: auto;
+}
+
+/*
+ * Desktop-Viewport-Fit: Karte + Seite enden oberhalb des Audio-Players;
+ * Wrapper-Padding bleibt in der 100dvh-Höhe, Filter bleiben oben fix,
+ * Baum/Liste füllen den Rest und scrollen intern.
+ */
+@media (min-width: 600px) {
+  .sources-page {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+
+    height: calc(100dvh - var(--viewport-fit-top, 84px));
+    min-height: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .sources-page :deep(.wrapper-card__card) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sources-page__body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .sources-page__body :deep(.sources-page__layout) {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
 }
 
 @media (max-width: 1023.98px) {

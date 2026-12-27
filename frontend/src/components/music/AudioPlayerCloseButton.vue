@@ -7,10 +7,17 @@
     class="btn--no-hover toolbar-btn audio-player__close-btn"
     :class="{'audio-player__btn-menu-open': menuOpen}"
     icon="mdi-close"
+    @click="handleCloseClick"
   >
     <q-tooltip>{{ t('audioPlayer.close.tooltip') }}</q-tooltip>
 
-    <q-menu v-model="menuOpen" anchor="top right" self="bottom right">
+    <!-- Rückfrage nur bei laufender Wiedergabe; gestoppt/pausiert schließt X direkt. -->
+    <q-menu
+      v-if="isPlaying"
+      v-model="menuOpen"
+      anchor="top right"
+      self="bottom right"
+    >
       <q-list dense style="min-width: 240px">
         <q-item clickable dense v-close-popup @click="stopPlayer">
           <q-item-section avatar>
@@ -35,12 +42,24 @@
 </template>
 
 <script setup>
-import {ref} from 'vue'
+import {ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 
 const {t} = useI18n()
-const {closePlayer, stopPlayer} = useMusicPlayer()
+const {closePlayer, stopPlayer, isPlaying} = useMusicPlayer()
 
 const menuOpen = ref(false)
+
+function handleCloseClick() {
+  if (!isPlaying.value) {
+    closePlayer()
+  }
+}
+
+watch(isPlaying, playing => {
+  if (!playing) {
+    menuOpen.value = false
+  }
+})
 </script>

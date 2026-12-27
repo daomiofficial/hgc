@@ -9,8 +9,16 @@
   (inkl. Grabstein/Persistenz). Keine eigenen Storage-Keys oder Migrationen.
 -->
 <template>
-  <q-page>
-    <wrapper-card width="full" mobile-full>
+  <q-page
+    ref="pageRef"
+    class="file-links-page"
+    :style="pageStyle"
+  >
+    <wrapper-card
+      width="full"
+      mobile-full
+      class="file-links-page__card"
+    >
       <wrapper-header
         :title="$t('fileLinksPage.title')"
         enable-back-button
@@ -310,9 +318,11 @@ import FileLinkDialog from '@/components/files/FileLinkDialog.vue'
 import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 import {resolveFileLink} from '@/services/files/fileLinkService'
 import {useFileLinkActions} from '@/composables/useFileLinkActions'
+import {useViewportFitPage} from '@/composables/useViewportFitPage'
 import {assetRefKey} from '@/utils/files/fileLinks'
 
 const {t} = useI18n()
+const {pageRef, pageStyle} = useViewportFitPage()
 const fileLinks = useStoreFileLinks()
 const {openFileLinkAsset: launchFileLinkAsset} = useFileLinkActions()
 
@@ -803,6 +813,54 @@ body.body--dark .file-links__icon--missing {
 @media (max-width: 599px) {
   .file-links__asset-title {
     max-width: 140px;
+  }
+}
+
+/* Desktop-Viewport-Fit: Karte endet oberhalb des Audio-Players; Liste scrollt intern. */
+@media (min-width: 600px) {
+  .file-links-page {
+    height: calc(100dvh - var(--viewport-fit-top, 84px));
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+
+  .file-links-page__card {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .file-links-page__card :deep(.wrapper-card__card) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .file-links-page :deep(.wrapper-text-block) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .file-links-page :deep(.library-layout) {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+
+  .file-links-page :deep(.library-layout__main) {
+    min-height: 0;
+    overflow-y: auto;
   }
 }
 </style>

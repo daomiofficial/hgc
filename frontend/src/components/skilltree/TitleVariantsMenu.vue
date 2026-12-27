@@ -126,7 +126,7 @@
 </template>
 
 <script setup>
-import {computed, nextTick, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue'
 
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
@@ -139,6 +139,14 @@ import {
 } from '@/utils/skilltree/titleVariants'
 
 const props = defineProps({
+  // Ziel-Node: wird mit dem Update-Event übergeben, damit ein Flush beim
+  // Unmount (z. B. schneller Node-/Ansichtswechsel) nicht am inzwischen
+  // neu ausgewählten Node landet.
+  nodeId: {
+    type: String,
+    default: ''
+  },
+
   title: {
     type: String,
     default: ''
@@ -168,6 +176,7 @@ const draftItems = ref([])
 const inputRefs = new Map()
 let lastCommittedTexts = []
 let itemCounter = 0
+let draftDirty = false
 
 const triggerLabel = computed(() => `${props.heading} verwalten`)
 
@@ -192,18 +201,29 @@ function propsTitleList() {
 function createItems(texts, existingItems = []) {
   const idsByKey = new Map()
 
+  // Pro Textart eine Warteschlange: gleiche Titel dürfen mehrfach vorkommen
+  // und behalten trotzdem je Vorkommen eine eigene, stabile Item-ID.
   for (const item of existingItems) {
     const key = normalizeTitleText(item?.text).toLowerCase()
 
-    if (key && !idsByKey.has(key)) {
-      idsByKey.set(key, item.id)
+    if (!key) {
+      continue
     }
+
+    if (!idsByKey.has(key)) {
+      idsByKey.set(key, [])
+    }
+
+    idsByKey.get(key).push(item.id)
   }
 
-  return texts.map(text => ({
-    id: idsByKey.get(text.toLowerCase()) ?? nextItemId(),
-    text
-  }))
+  return texts.map(text => {
+    const key = normalizeTitleText(text).toLowerCase()
+    const ids = idsByKey.get(key)
+    const id = ids?.length ? ids.shift() : nextItemId()
+
+    return {id, text}
+  })
 }
 
 function resetFromProps() {
@@ -211,6 +231,7 @@ function resetFromProps() {
 
   draftItems.value = createItems(texts)
   lastCommittedTexts = [...texts]
+  draftDirty = false
 }
 
 watch(
@@ -234,8 +255,9 @@ watch(open, visible => {
 })
 
 /**
- * Übernimmt den lokalen Entwurf: leere Titel fallen raus, Duplikate
- * werden entfernt; wäre die Liste leer, bleibt der vorherige Stand.
+ * Übernimmt den lokalen Entwurf: leere Titel fallen raus, doppelte Titel
+ * bleiben erhalten (User entscheidet); wäre die Liste leer, bleibt der
+ * vorherige Stand.
  */
 function commitDraft() {
   const previous = lastCommittedTexts.length
@@ -257,11 +279,20 @@ function commitDraft() {
 
   draftItems.value = createItems(list, draftItems.value)
   lastCommittedTexts = [...list]
+  draftDirty = false
 
   if (changed) {
-    emit('update', [...list])
+    emit('update', [...list], props.nodeId)
   }
 }
+
+onBeforeUnmount(() => {
+  // Ausstehende Eingaben (noch nicht geblurrt/Enter) beim Schließen des
+  // Panels oder Wechsel des Nodes nicht verlieren.
+  if (draftDirty) {
+    commitDraft()
+  }
+})
 
 function toggleMenu() {
   if (props.disabled) {
@@ -288,6 +319,7 @@ function setInputRef(itemId, element) {
 }
 
 function updateItemText(itemId, value) {
+  draftDirty = true
   draftItems.value = draftItems.value.map(item => (
     item.id === itemId
       ? {...item, text: String(value ?? '')}
@@ -300,6 +332,7 @@ function addItem() {
     return
   }
 
+  draftDirty = true
   const id = nextItemId()
 
   draftItems.value = [
@@ -321,6 +354,7 @@ function handleReorder(items) {
     return
   }
 
+  draftDirty = true
   draftItems.value = items
   commitDraft()
 }
@@ -364,19 +398,47 @@ function handleReorder(items) {
 .title-variants-menu__content {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 
   box-sizing: border-box;
-  width: 280px;
+  width: 340px;
   max-width: calc(100vw - 32px);
-  padding: 8px;
+  padding: 6px;
+}
+
+// Kompakte Einträge: dünne Zeilen, wenig Padding am Drag-Griff und
+// möglichst viel Breite für den Titel-Input.
+.title-variants-menu__content :deep(.sortable-list__items) {
+  gap: 2px;
+
+  border-radius: 6px;
+}
+
+.title-variants-menu__content :deep(.sortable-list__item) {
+  min-height: 28px;
+  padding: 0 4px 0 8px;
+}
+
+.title-variants-menu__content :deep(.sortable-list__item .q-item__section--side) {
+  padding: 0;
+}
+
+.title-variants-menu__content :deep(.sortable-list__drag) {
+  min-width: 16px;
+  padding: 0 2px 0 0;
+
+  opacity: 0.45;
+}
+
+.title-variants-menu__content :deep(.sortable-list__drag .q-icon) {
+  font-size: 16px;
 }
 
 .title-variants-menu__row {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 
   min-width: 0;
 }
@@ -393,16 +455,41 @@ function handleReorder(items) {
 }
 
 .title-variants-menu__input {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
 
   font-size: 12px;
+
+  :deep(.q-field__control) {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 8px;
+  }
+
+  :deep(.q-field__native) {
+    min-height: 28px;
+    padding: 0;
+  }
+
+  :deep(.q-field__marginal) {
+    height: 28px;
+    min-height: 28px;
+  }
 }
 
 .title-variants-menu__main {
   flex: 0 0 auto;
 
-  font-size: 9px;
+  padding: 1px 4px;
+
+  font-size: 8px;
+}
+
+.title-variants-menu__remove {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
 }
 
 .title-variants-menu__add {

@@ -147,6 +147,35 @@ export function normalizeSleepCustomPhases(raw) {
 }
 
 /**
+ * Normalisiert ausgeblendete/gelöschte Vorschlags-IDs (z. B. per Rechtsklick
+ * entfernte Lücken-Vorschläge).
+ *
+ * @param {*} raw
+ * @returns {string[]}
+ */
+export function normalizeSleepHiddenPhases(raw) {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+
+  const ids = new Set()
+
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      continue
+    }
+
+    const id = item.trim()
+
+    if (id) {
+      ids.add(id)
+    }
+  }
+
+  return [...ids]
+}
+
+/**
  * Aktive Präsenz-Läufe (zusammenhängende Slots ≥ 1) als absolute Intervalle.
  *
  * @param {*} presenceDays
@@ -254,6 +283,7 @@ export function derivePresenceGapCandidates(presenceDays, options = {}) {
  *   sessions?: Array<Object>,
  *   overrides?: *,
  *   customPhases?: *,
+ *   hiddenPhases?: *,
  *   now?: number
  * }} [options]
  * @returns {Array<{
@@ -273,6 +303,9 @@ export function derivePresenceSleepPhases(options = {}) {
     : Date.now()
   const overrides = normalizeSleepPhaseOverrides(options.overrides)
   const customPhases = normalizeSleepCustomPhases(options.customPhases)
+  const hiddenPhases = new Set(
+    normalizeSleepHiddenPhases(options.hiddenPhases)
+  )
   const sessions = Array.isArray(options.sessions) ? options.sessions : []
   const confirmed = []
   const consumedProposalIds = new Set()
@@ -319,7 +352,7 @@ export function derivePresenceSleepPhases(options = {}) {
   const customProposals = []
 
   for (const item of customPhases) {
-    if (consumedProposalIds.has(item.id)) {
+    if (consumedProposalIds.has(item.id) || hiddenPhases.has(item.id)) {
       continue
     }
 
@@ -348,7 +381,7 @@ export function derivePresenceSleepPhases(options = {}) {
     options.presenceDays,
     {now}
   )) {
-    if (consumedProposalIds.has(gap.id)) {
+    if (consumedProposalIds.has(gap.id) || hiddenPhases.has(gap.id)) {
       continue
     }
 

@@ -539,15 +539,56 @@ Tagesziele
   die Originaldaten und Statistik (einmal), XP-Animation sichtbar; auf `/dailies`
   und im Quellen-Modul identischer Zustand; mobil einhändig bedienbar.
 
-**Offene Fragen (C-02)**
+**Vorschlag 27.12.2026 (zur Abnahme)**
 
-1. Neues Modul `today-goals` oder `today-bars` erweitern? (Vorschlag: `today-goals`
-   als eigene Karte, `today-bars` bleibt Fortschritts-Aggregator.)
-2. Welche Quellen zuerst? (Vorschlag: Todos/Quests + Dailies; Training danach.)
-3. Was ist ein „Workout-Todo“: heutige Builder-Playlist, gespeichertes Workout-
-   Template oder offene Übung? Vor Umsetzung klären.
-4. Narrator-Meldung bei jedem Erledigen oder nur bei Tagesziel-/Streak-Meilensteinen?
-5. Mehrere Zeilen gleichzeitig aufklappbar oder nur eine?
+- **Modul:** Eigenes Heute-Modul `today-goals` (Icon `mdi-format-list-checks`),
+  direkt nach `today-bars` einsortiert; `today-bars` bleibt reiner Fortschritts-
+  Aggregator mit Sprung. Bestehende Seiten behalten ihre Module; das neue Modul
+  ist über den Bearbeiten-Modus hinzufügbar (nicht still nachrüsten).
+- **UI:** Karte „Tagesziele“ mit Zeilen (Icon, Label, Fortschritt `2 / 4` bzw.
+  `20 / 30 min`, Chevron). Standard nur eine Zeile offen; Schalter „Mehrere
+  Zeilen offen“ im Zahnrad. Einträge mit Checkbox/Status, einzeilig + Ellipsis;
+  erledigte gedimmt nach unten; ab 6 Einträgen „Alle anzeigen“. Leer: ruhiger
+  Hinweis. Touch-Zeilen ≥ 40 px.
+- **Quellen V1:** (1) **Dailies**: aktuelle Dailies der `dailies`-Module (wie
+  `collectDailiesProgress`), nur heute; Abhaken über extrahierten Daily-Helfer
+  (`setQuestValue` + `bookDailyXp`/`untrackDaily`). (2) **Quests/Todos:** offene
+  Top-Level-Quests des Haupt-Questlogs (`mainQuestLogId` über `useQuestLogs`,
+  sonst erster Log); Unterquest-Fortschritt als Zähler; Abhaken über extrahierten
+  Quest-Helfer (`setQuestChecked`/`trackChecked`/`untrackChecked`), Schwierigkeits-
+  Prompt öffnet dasselbe Mini-Menü. Werte-/Zähler-Quests (`valueInputActive`)
+  springen in V1 zum Quellmodul statt eigenem Zähler-Popup.
+- **Training V1 zurückgestellt:** Eigene Zeile erst, wenn „Workout-Todo“ definiert
+  ist (Vorschlag: offene Einträge der heutigen Builder-Playlist); bis dahin deckt
+  `today-bars` Training ab.
+- **Konfiguration:** `data[0] = {sources: {dailies: true, quests: true}, openKey: '',
+  multiOpen: false, showAllLimit: 6}`; kein neuer Store, keine Kopie der Einträge
+  (Live-Ableitung).
+- **Feedback:** XP-Animation über bestehendes `useFloatingRewards`/`spawn` am
+  Klickpunkt (gleicher Betrag wie Quelle). Narrator nur bei Abschluss einer ganzen
+  Zeile (1 kurze Meldung, rotierend, kein Stack, aus bei laufendem Narrator/
+  Typewriter, in Einstellungen abschaltbar); Einzelklick nur XP-Animation.
+- **Guards:** Stores geladen; fehlende/leere Module → Hinweis; `getLocalDateKey()`;
+  Doppelklick-/Schnellklick-Schutz während Buchung; Rückbuchung exakt wie Quelle;
+  keine eigene Statistik; identischer Zustand in Quelle und `today-goals`;
+  einhändig bedienbar (keine Hover-Aktionen nötig).
+- **Phasen:** 1) Helper extrahieren + `today-goals` read-only mit Aufklapplisten
+  (Dailies + Quests, Zähler). 2) Abhaken/Rückgängig inkl. XP-Animation,
+  Difficulty-Prompt, Refresh-Schutz. 3) Zeilen-Abschluss-Feedback + Feinschliff.
+- **Abnahme:** Zeile auf-/zuklappen ohne Sprung; Abhaken ändert Originaldaten/
+  Statistik genau einmal; Quelle zeigt denselben Haken; kein Doppel-XP;
+  Leerzustand ruhig; 360-px-Panel ohne Overflow.
+
+**Offene Fragen (C-02) — Empfehlungen im Vorschlag 27.12.2026**
+
+1. Neues Modul `today-goals` oder `today-bars` erweitern? → **eigenes Modul**.
+2. Welche Quellen zuerst? → **Dailies + Haupt-Questlog (offene Top-Level-Quests)**.
+3. Was ist ein „Workout-Todo“? → **noch offen, Training in V1 zurückgestellt**
+   (Vorschlag: offene Einträge der heutigen Builder-Playlist).
+4. Narrator-Meldung bei jedem Erledigen oder nur bei Zeilen-Abschluss? →
+   **nur bei Zeilen-Abschluss**, abschaltbar.
+5. Mehrere Zeilen gleichzeitig aufklappbar oder nur eine? → **standardmäßig eine,
+   Schalter für mehrere**.
 
 ---
 

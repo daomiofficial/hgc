@@ -509,6 +509,8 @@
     <SkillOrb
       :state="data.state"
       :style-type="design.orbStyle"
+      @pointerenter="handleOrbPointerEnter"
+      @pointerleave="handleOrbPointerLeave"
       @click="handleSkillOrbClick"
     />
 
@@ -2078,12 +2080,37 @@ const isolateReveal = computed(
   () => pointerHover.value || props.detailSelected || props.isolated
 )
 
+let orbPointerHover = false
+
 function handlePointerEnter(event) {
-  pointerHover.value = event?.pointerType === 'mouse'
+  pointerHover.value = event?.pointerType === 'mouse' && !orbPointerHover
 }
 
 function handlePointerLeave() {
+  orbPointerHover = false
   pointerHover.value = false
+}
+
+function handleOrbPointerEnter(event) {
+  if (event?.pointerType !== 'mouse') {
+    return
+  }
+
+  // Orb-Hover ist kein Node-Hover (Glow, Reveals, Hover-Highlight aus).
+  orbPointerHover = true
+  pointerHover.value = false
+}
+
+function handleOrbPointerLeave(event) {
+  if (event?.pointerType !== 'mouse') {
+    return
+  }
+
+  orbPointerHover = false
+  const related = event?.relatedTarget
+
+  // Zurück auf den Node: Hover wieder aktiv; nach außen: aus.
+  pointerHover.value = Boolean(related && rootRef.value?.contains?.(related))
 }
 
 function handlePointerDown(event) {
@@ -2105,7 +2132,8 @@ function handlePointerDown(event) {
 function isNodeControl(target) {
   return Boolean(target?.closest?.(
     'button, .q-btn, input, textarea, select, [contenteditable="true"], ' +
-    '.q-menu, .skill-node__menu, .node-resize-handle, .vue-flow__handle'
+    '.q-menu, .skill-node__menu, .node-resize-handle, .vue-flow__handle, ' +
+    '.skill-node__title--cyclable'
   ))
 }
 
@@ -2277,11 +2305,14 @@ const hasTitleVariants = computed(
 )
 
 function handleTitleClick(event) {
+  // Titel-Overlay ist eine eigene Fläche: Klick wählt den Node nicht aus
+  // (nur der Node selbst selektiert), cycled aber bei Varianten die Titel.
+  event?.stopPropagation?.()
+
   if (!hasTitleVariants.value) {
     return
   }
 
-  event?.stopPropagation?.()
   emit('cycle-title', props.data.id)
 }
 
@@ -2294,9 +2325,8 @@ const handleClick = (event) => {
 
 // HANDLE SKILL ORB CLICK
 const handleSkillOrbClick = () => {
-  // Orb-Klick öffnet ebenfalls das Detail-Panel (der Orb stoppt sonst
-  // die Propagation zum Node/Klick-Handler).
-  emit('select', props.data.id)
+  // Der Orb schaltet nur den Skill-Zustand (an/aus) und selektiert den
+  // Node nicht. Der Orb stoppt die Propagation zum Node-Klick selbst.
   emit('skill-orb-click', props.data.id)
 }
 

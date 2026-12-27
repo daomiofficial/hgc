@@ -54,6 +54,7 @@
     @pointerleave="handleTreePointerLeave"
     @pointerdown.capture="handleSelectionPointerDown"
     @contextmenu.capture="handleSelectionExitContextMenu"
+    @click.capture="handleCanvasEmptyClickCapture"
     @wheel.passive="startZoomInteraction"
     @dblclick="handleCanvasDoubleClick"
   >
@@ -2784,6 +2785,27 @@
               Verbindung
             </q-item-label>
 
+            <template v-if="edgeTypeSelectionOptionVisible">
+              <q-item dense>
+                <q-item-section>
+                  <q-checkbox
+                    v-model="applyEdgeTypeToSelection"
+                    dense
+                    size="sm"
+                    label="Auf Auswahl anwenden"
+                  />
+
+                  <div class="skill-edge-bubble__bulk-hint">
+                    {{ selectedBulkNodeCount }} markierte Nodes ·
+                    {{ selectedBulkEdges.length }}
+                    {{ selectedBulkEdges.length === 1 ? 'Verbindung' : 'Verbindungen' }}
+                  </div>
+                </q-item-section>
+              </q-item>
+
+              <q-separator/>
+            </template>
+
             <q-item
               v-for="option in hoveredEdgeTypeOptions"
               :key="option.value"
@@ -3117,10 +3139,11 @@
 
               <TitleVariantsMenu
                 :key="`title-variants-${selectedNode.id}`"
+                :node-id="selectedNode.id"
                 :title="selectedNode.data.title || ''"
                 :variants="selectedNode.data.titleVariants || []"
                 :disabled="selectedNodeIsEmbedded"
-                @update="titles => updateNodeTitles(selectedNode.id, titles)"
+                @update="(titles, nodeId) => updateNodeTitles(nodeId || selectedNode.id, titles)"
               />
             </div>
 
@@ -3226,11 +3249,12 @@
 
                 <TitleVariantsMenu
                   :key="`title-variants-${selectedNode.id}`"
+                :node-id="selectedNode.id"
                   heading="Name"
                   :title="selectedNode.data.title || ''"
                   :variants="selectedNode.data.titleVariants || []"
                   :disabled="selectedNodeIsEmbedded"
-                  @update="titles => updateNodeTitles(selectedNode.id, titles)"
+                  @update="(titles, nodeId) => updateNodeTitles(nodeId || selectedNode.id, titles)"
                 />
               </div>
 
@@ -4320,10 +4344,11 @@
 
               <TitleVariantsMenu
                 :key="`title-variants-${selectedNode.id}`"
+                :node-id="selectedNode.id"
                 :title="selectedNode.data.title || ''"
                 :variants="selectedNode.data.titleVariants || []"
                 :disabled="selectedNodeIsEmbedded"
-                @update="titles => updateNodeTitles(selectedNode.id, titles)"
+                @update="(titles, nodeId) => updateNodeTitles(nodeId || selectedNode.id, titles)"
               />
             </div>
 
@@ -11062,6 +11087,7 @@ function collectSubtreeDragNodeIds(rootId) {
 // Vue Flow sie beim Aufziehen der Box leert. Nach dem Loslassen wird die
 // alte Gruppe wieder ergänzt (Datei-Manager-Verhalten).
 let selectionPointerSnapshot = null
+let canvasPointerDown = null
 
 // „Rausklicken“: Rechtsklick oder Halten (Maus/Touch) ≥ 1,75 s beendet den
 // Auswahlmodus. Linker Klick/Drag bleibt Drag/Auswahl.
@@ -11164,6 +11190,7 @@ function handleSelectionPointerDown(event) {
     return
   }
 
+  canvasPointerDown = {x: event.clientX, y: event.clientY}
   startSelectionExitHold(event)
 
   subtreePointerRootId = null
@@ -11555,6 +11582,13 @@ function restartOrbAnimations () {
 
   orbs.forEach(element => {
     if (typeof element.getAnimations !== 'function') {
+      return
+    }
+
+    // Laufende Einmal-Animation (Aktivieren/Deaktivieren) nicht neu starten.
+    if (element.closest?.(
+      '.skill-orb--animation-activate, .skill-orb--animation-deactivate'
+    )) {
       return
     }
 
@@ -14238,7 +14272,7 @@ function importSkillTree(payload, fileName = '') {
     }
   }
 
-  // Titel-Varianten aus Importen bereinigen (leer/Duplikate/Limit).
+  // Titel-Varianten aus Importen bereinigen (leer/Limit; Duplikate bleiben).
   for (const node of nodes) {
     if (node?.data) {
       node.data = normalizeNodeTitleData(node.data)
@@ -18945,13 +18979,21 @@ function handleNodeClick({node, event}) {
   subtreePointerRootId = null
 
   // Zoom-Fokus für alle Node-Typen (Strg/Klick = Mehrfachauswahl, kein Zoom).
-  if (!event?.ctrlKey && !event?.metaKey) {
+  const additiveClick = Boolean(event?.ctrlKey || event?.metaKey)
+
+  if (!additiveClick) {
     zoomFocusNodeId.value = node?.id ?? null
   }
 
   // Sub-Tree-Karten sind reine Navigation und öffnen den Tree selbst.
   if (node?.type === 'subtreeCard') {
     return
+  }
+
+  // Ohne Strg/Cmd: Jeder Node-Klick reduziert eine bestehende Mehrfach-
+  // auswahl auf diesen einen Node (auch im Ansichtsmodus ohne Edit).
+  if (!additiveClick && !keepSubtreeSelection) {
+    collapseSelectionToNode(node)
   }
 
   // External-Link-Nodes öffnen beim Klick die URL (im Node selbst) und
@@ -18977,7 +19019,7 @@ function handleNodeClick({node, event}) {
 
   // Strg+Klick ändert nur die Auswahl (Datei-Manager-Verhalten) und
   // lässt das Detail-Panel unangetastet.
-  if (event?.ctrlKey || event?.metaKey) {
+  if (additiveClick) {
     return
   }
 
@@ -19001,14 +19043,6 @@ function handleNodeClick({node, event}) {
   }
 
   selectedNode.value = node
-
-  // Ohne Strg: Ein Klick auf einen bereits mitselektierten Skill
-  // reduziert die Gruppe auf genau diesen Skill.
-  const selectedNodes = getSelectedNodes.value ?? []
-
-  if (selectedNodes.length > 1 && !keepSubtreeSelection) {
-    addSelectedNodes([node])
-  }
 
   // Globaler Bearbeiten-Modus hat Vorrang. Im View-Modus bleibt der
   // zuletzt explizit gewählte Panel-Modus erhalten (sticky), damit man
@@ -19072,7 +19106,11 @@ function isNodeDoubleClickControl(target) {
   return Boolean(target?.closest?.(
     'button, .q-btn, input, textarea, select, [contenteditable="true"], ' +
     '.q-menu, .q-dialog, .skill-node__menu, .node-resize-handle, ' +
-    '.vue-flow__handle, .nodrag'
+    '.vue-flow__handle, .nodrag, ' +
+    '.skill-node__title--cyclable, .skill-header-node__bubble--cyclable, ' +
+    '.skill-class-node__title--cyclable, .skill-text-node__title--cyclable, ' +
+    '.skill-external-link-node__title--cyclable, ' +
+    '.skill-teleport-node__title--cyclable'
   ))
 }
 
@@ -19729,9 +19767,86 @@ watch(detailEditMode, value => {
   }
 })
 
+/**
+ * Reduziert eine bestehende (Mehrfach-)Auswahl auf genau `node` – auch wenn
+ * gerade nur ein anderer Node selektiert war oder der View-Modus aktiv ist.
+ * `multiSelectionActive` wird dabei kurz ausgesetzt, damit Vue Flow die
+ * übrigen Nodes sicher abwählt.
+ */
+function collapseSelectionToNode (node) {
+  if (!node?.id) {
+    return
+  }
+
+  const selectedNodes = getSelectedNodes.value ?? []
+
+  if (
+    selectedNodes.length === 0 ||
+    (selectedNodes.length === 1 && selectedNodes[0].id === node.id)
+  ) {
+    return
+  }
+
+  const previousMultiState = multiSelectionActive.value
+
+  multiSelectionActive.value = false
+  addSelectedNodes([node])
+  multiSelectionActive.value = previousMultiState
+}
+
+/**
+ * Leerer Canvas-Klick: Detail-Auswahl und Mehrfachauswahl immer auflösen
+ * (auch wenn Vue Flow den Pane-Klick in Sonderfällen nicht auswertet).
+ */
+function handleCanvasEmptyClickCapture (event) {
+  const pointerDown = canvasPointerDown
+
+  canvasPointerDown = null
+
+  if (
+    event?.defaultPrevented ||
+    event?.button !== 0 ||
+    event?.ctrlKey ||
+    event?.metaKey
+  ) {
+    return
+  }
+
+  // Nach Drag/Pan/Auswahlbox (Bewegung über Klick-Toleranz) nicht als
+  // Leer-Klick werten; der normale Klick mit Jitter bleibt erlaubt.
+  if (
+    pointerDown &&
+    Math.hypot(
+      (event.clientX ?? pointerDown.x) - pointerDown.x,
+      (event.clientY ?? pointerDown.y) - pointerDown.y
+    ) > CLICK_TOLERANCE_PX
+  ) {
+    return
+  }
+
+  const target = event.target
+
+  if (!(target instanceof Element) || !target.closest('.vue-flow__pane')) {
+    return
+  }
+
+  if (target.closest(
+    '.vue-flow__node, .vue-flow__edge, .vue-flow__handle, ' +
+    '.vue-flow__controls, .vue-flow__panel, .vue-flow__minimap, ' +
+    '.q-menu, .q-dialog, .skill-detail-panel, .skill-tree-toolbar, ' +
+    '.skill-edge-bubble, .skill-tree-quick-sliders, .skill-learn-bar'
+  )) {
+    return
+  }
+
+  clearNodeSelection()
+  onPaneClick()
+}
+
 function onPaneClick() {
   stopLearningTour()
 
+  clearNodeSelection()
   selectedNode.value = null
   zoomFocusNodeId.value = null
   detailEditMode.value = false
@@ -20734,20 +20849,16 @@ function confirmBulkEdgeResolve() {
 }
 
 /**
- * Wandelt alle Verbindungen innerhalb der aktuellen Auswahl auf `type` um.
+ * Wandelt alle übergebenen Verbindungen auf `type` um.
  *
  * - Prerequisite wird pro Kante geprüft (Zyklen, Karten/Frames/External
- *   Links) und ggf. übersprungen; die Prüfung sieht bereits umgestellte
- *   Kanten, weil `edges.value` schrittweise aktualisiert wird.
- * - Alles andere (Empfohlen/Verwandt) wird ohne Prüfung gesetzt.
+ *   Links, Links/360°) und ggf. übersprungen; die Prüfung sieht bereits
+ *   umgestellte Kanten, weil `edges.value` schrittweise aktualisiert wird.
+ * - Alles andere (Empfohlen/Möglichkeit/Verwandt) wird ohne Prüfung gesetzt.
  */
-function convertSelectedEdges (type) {
-  if (!isEditMode.value || !isSelectionMode.value) {
-    return
-  }
-
-  const candidates = selectedBulkEdges.value.filter(
-    edge => edge.data?.type !== type
+function convertEdgesToType (sourceEdges, type) {
+  const candidates = (sourceEdges ?? []).filter(
+    edge => edge && edge.data?.type !== type
   )
 
   if (candidates.length === 0) {
@@ -20761,6 +20872,7 @@ function convertSelectedEdges (type) {
 
   let converted = 0
   let skippedVisual = 0
+  let skippedCross = 0
   let skippedCycle = 0
 
   for (const edge of candidates) {
@@ -20770,6 +20882,16 @@ function convertSelectedEdges (type) {
         isVisualOnlyEndpoint(edge.target))
     ) {
       skippedVisual++
+      continue
+    }
+
+    if (
+      type === 'prerequisite' &&
+      (treeMode.value === 'universe' ||
+        ['left', 'right', 'center'].includes(edge.data?.sourceSide) ||
+        ['left', 'right', 'center'].includes(edge.data?.targetSide))
+    ) {
+      skippedCross++
       continue
     }
 
@@ -20825,6 +20947,16 @@ function convertSelectedEdges (type) {
     )
   }
 
+  if (skippedCross > 0) {
+    const prerequisiteLabel = edgeTypeOptions.value.find(
+      option => option.value === 'prerequisite'
+    )?.label ?? t('SkillTree.edgeTypes.prerequisite')
+
+    parts.push(
+      `${skippedCross} ohne ${prerequisiteLabel} (Links/360°) übersprungen.`
+    )
+  }
+
   if (skippedCycle > 0) {
     parts.push(
       `${skippedCycle} würde${skippedCycle === 1 ? '' : 'n'} einen Zyklus erzeugen.`
@@ -20837,6 +20969,17 @@ function convertSelectedEdges (type) {
   })
 }
 
+/**
+ * Wandelt alle Verbindungen innerhalb der aktuellen Auswahl auf `type` um.
+ */
+function convertSelectedEdges (type) {
+  if (!isEditMode.value) {
+    return
+  }
+
+  convertEdgesToType(selectedBulkEdges.value, type)
+}
+
 // endregion
 
 
@@ -20844,6 +20987,22 @@ function convertSelectedEdges (type) {
 const hoveredEdge = ref(null)
 let edgeBubbleHideTimer = null
 let isEdgeMenuOpen = false
+
+// Checkbox im Kanten-Menü: nur bei mehreren markierten Nodes sichtbar und
+// standardmäßig aus; ein Kantentyp-Klick wandelt dann alle Verbindungen der
+// Auswahl (plus die angeklickte Kante) gemeinsam um.
+const applyEdgeTypeToSelection = ref(false)
+const edgeTypeSelectionOptionVisible = computed(() =>
+  isEditMode.value &&
+  selectedBulkNodeCount.value >= 2 &&
+  selectedBulkEdges.value.length > 0
+)
+
+watch(edgeTypeSelectionOptionVisible, visible => {
+  if (!visible) {
+    applyEdgeTypeToSelection.value = false
+  }
+})
 
 // Beim Zoomen die sichtbare Bubble mit derselben Regel nachziehen, damit
 // sie nicht nur beim ersten Hover korrekt groß ist. Bei offenem Menü bleibt
@@ -20968,6 +21127,7 @@ function onEdgeMenuShow () {
 
 function onEdgeMenuHide () {
   isEdgeMenuOpen = false
+  applyEdgeTypeToSelection.value = false
   scheduleEdgeBubbleHide()
 }
 
@@ -21281,7 +21441,28 @@ function setEdgeType (edgeId, type) {
 
   const edge = edges.value.find(item => item.id === edgeId)
 
-  if (!edge || edge.data?.type === type) {
+  if (!edge) {
+    return
+  }
+
+  if (
+    applyEdgeTypeToSelection.value &&
+    selectedBulkNodeCount.value >= 2 &&
+    selectedBulkEdges.value.length > 0
+  ) {
+    const targets = new Map(
+      selectedBulkEdges.value.map(item => [item.id, item])
+    )
+
+    // Auch die direkt angeklickte Kante umstellen, falls sie an der Auswahl
+    // hängt, aber nicht zwischen zwei markierten Nodes liegt.
+    targets.set(edge.id, edge)
+    convertEdgesToType([...targets.values()], type)
+
+    return
+  }
+
+  if (edge.data?.type === type) {
     return
   }
 
@@ -23543,6 +23724,17 @@ body.body--dark .skill-tree--subtree-legacy .skill-tree-toolbar .skill-tree-tool
   transform: translate(-50%, -50%);
 
   pointer-events: auto;
+}
+
+.skill-edge-bubble__bulk-hint {
+  margin-top: 2px;
+  padding-left: 30px;
+
+  font-size: 11px;
+  line-height: 1.35;
+
+  opacity: 0.65;
+  white-space: normal;
 }
 
 .skill-edge-bubble__btn {

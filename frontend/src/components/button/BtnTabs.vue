@@ -104,6 +104,15 @@ body.body--dark .btn-tabs--design-a .q-btn.disabled[aria-disabled="true"] {
   opacity: 0.5 !important;
 }
 
+/* Klarer Disabled-Look (B/C): stärker gedimmt, nicht klickbar, Tooltip darf
+   trotzdem auslösen (pointer-events bleibt aktiv). */
+.btn-tabs--design-b .q-btn.disabled[aria-disabled="true"],
+.btn-tabs--design-c .q-btn.disabled[aria-disabled="true"] {
+  opacity: 0.38 !important;
+  cursor: not-allowed !important;
+  pointer-events: auto;
+}
+
 .btn-tabs--design-b .q-btn.bg-primary,
 .btn-tabs--design-c .q-btn.bg-primary {
   color: var(--q-primary) !important;

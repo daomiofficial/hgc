@@ -6,7 +6,16 @@
   >
     <div
       class="music-cover"
-      :class="{ 'music-cover--fallback': !coverUrl }"
+      :class="{
+        'music-cover--fallback': !coverUrl,
+        'music-cover--previewable': coverUrl
+      }"
+      :role="coverUrl ? 'button' : undefined"
+      :tabindex="coverUrl ? 0 : undefined"
+      :aria-label="coverUrl ? $t('libraryImagePreview.open') : undefined"
+      @click="openPreview"
+      @keydown.enter.prevent="openPreview"
+      @keydown.space.prevent="openPreview"
     >
       <img
         v-if="coverUrl"
@@ -26,12 +35,17 @@
       dense
       flat
       class="music-cover__design-btn toolbar-btn"
+      :class="{ 'music-cover__design-btn--menu-open': formatMenuOpen }"
       icon="mdi-aspect-ratio"
       :aria-label="$t('musicCover.format')"
     >
       <q-tooltip>{{ $t('musicCover.format') }}</q-tooltip>
 
-      <q-menu anchor="top right" self="bottom right">
+      <q-menu
+        v-model="formatMenuOpen"
+        anchor="top right"
+        self="bottom right"
+      >
         <q-list dense style="min-width: 170px">
           <q-item
             v-for="option in musicCoverAspects"
@@ -75,8 +89,13 @@
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 import {musicCoverAspects} from '@/data/musicCoverAspects'
+import {openLibraryImagePreview} from '@/composables/useLibraryImagePreview'
+
+const {t} = useI18n()
+const formatMenuOpen = ref(false)
 
 const props = defineProps({
   track: {
@@ -101,7 +120,8 @@ const props = defineProps({
 
 const emit = defineEmits(['update:aspect', 'update:size'])
 
-// Feste Formate: Breite so wählen, dass die Höhe 60vh nicht überschreitet.
+// Feste Formate: Breite so wählen, dass die Höhe `--cover-max-h` (Default 60vh,
+// auf /music dynamisch aus Viewport/Overlay) nicht überschreitet.
 const ASPECT_RATIOS = {
   '1:1': {css: '1 / 1', factor: 1},
   '16:9': {css: '16 / 9', factor: 16 / 9},
@@ -121,7 +141,7 @@ const frameStyle = computed(() => {
 
   return {
     aspectRatio: ratio.css,
-    width: `min(100%, calc(60vh * ${ratio.factor}))`
+    width: `min(100%, calc(var(--cover-max-h, 60vh) * ${ratio.factor}))`
   }
 })
 
@@ -129,11 +149,25 @@ function selectAspect(value) {
   emit('update:aspect', value)
 }
 
-const sizeOptions = [
-  {label: 'A', value: 'a'},
-  {label: 'B', value: 'b'},
-  {label: 'C', value: 'c'}
-]
+// Große Bildvorschau über den gemeinsamen Library-Dialog.
+function openPreview() {
+  if (!props.coverUrl) {
+    return
+  }
+
+  openLibraryImagePreview({
+    alt: props.track?.title || t('musicPage.mediaCover'),
+    thumbSrc: props.coverUrl,
+    fullSrc: props.coverUrl
+  })
+}
+
+// Sortiert von groß nach klein (A randfüllend → C 480 px → B 380 px).
+const sizeOptions = computed(() => [
+  {label: t('musicCover.sizeLarge'), value: 'a'},
+  {label: t('musicCover.sizeMedium'), value: 'c'},
+  {label: t('musicCover.sizeSmall'), value: 'b'}
+])
 </script>
 
 <style scoped lang="scss">
@@ -148,7 +182,7 @@ const sizeOptions = [
 
 .music-cover-frame--auto {
   display: inline-block;
-  max-height: 60vh;
+  max-height: var(--cover-max-h, 60vh);
 }
 
 .music-cover {
@@ -160,6 +194,15 @@ const sizeOptions = [
   background: #e3e3e3;
 }
 
+.music-cover--previewable {
+  cursor: zoom-in;
+}
+
+.music-cover--previewable:focus-visible {
+  outline: 2px solid var(--q-primary);
+  outline-offset: 2px;
+}
+
 body.body--dark .music-cover {
   background: #2a2a2a;
 }
@@ -169,7 +212,7 @@ body.body--dark .music-cover {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: 60vh;
+  max-height: var(--cover-max-h, 60vh);
 }
 
 .music-cover__image {
@@ -184,7 +227,7 @@ body.body--dark .music-cover {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: 60vh;
+  max-height: var(--cover-max-h, 60vh);
   object-fit: contain;
 }
 
@@ -214,6 +257,16 @@ body.body--dark .music-cover__fallback {
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
+
+  /* Standard 50 % Deckkraft; voll erst bei Hover/Fokus oder offenem Menü. */
+  opacity: 0.5 !important;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.music-cover__design-btn:hover,
+.music-cover__design-btn:focus-visible,
+.music-cover__design-btn--menu-open {
+  opacity: 1 !important;
 }
 
 .music-cover__design-btn:hover {
