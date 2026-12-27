@@ -77,6 +77,38 @@
           </q-item>
         </div>
 
+        <!-- Community Hub: nur mit Dev-Tools direkt unter Storyline/Questlines -->
+        <q-item
+          v-if="storeConfig.settings.showDevTools"
+          clickable
+          v-close-popup
+          :to="communityTool.link"
+          class="lifestyle-menu-community"
+        >
+          <q-item-section side>
+            <q-icon
+              size="sm"
+              class="lifestyle-menu-link__icon"
+              :class="{ 'lifestyle-menu-link__icon--active': isActiveLink(communityTool.link) }"
+              :name="communityTool.icon"
+            />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label
+              class="lifestyle-menu-link__title"
+              :class="{ 'lifestyle-menu-link__title--active': isActiveLink(communityTool.link) }"
+            >
+              {{ $t(communityTool.titleKey) }}
+            </q-item-label>
+            <q-item-label
+              v-if="communityTool.summaryKey"
+              caption
+            >
+              {{ $t(communityTool.summaryKey) }}
+            </q-item-label>
+          </q-item-section>
+        </q-item>
+
         <!-- Fokus-Tripel: Awareness · Focus · Release als kompakter Zyklus
              (nur im Dev-Modus; sonst bleibt genau ein Trenner übrig). -->
         <template v-if="storeConfig.settings.showDevTools">
@@ -274,6 +306,14 @@ const storylineTool = lifestyleTools.find(
 const questlinesTool = lifestyleTools.find(
   tool => tool.link === '/questlines'
 )
+
+// Community Hub steht nur im Dev-Modus unter Storyline/Questlines.
+const communityTool = {
+  link: '/community',
+  titleKey: 'navigation.tools.community.title',
+  summaryKey: 'navigation.tools.community.description',
+  icon: 'mdi-account-group-outline'
+}
 
 // Quellen stehen nur mit Dev-Tools neben den Statistiken (wie Questlines).
 const sourcesTool = {

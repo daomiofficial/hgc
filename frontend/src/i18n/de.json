@@ -1172,6 +1172,10 @@
       "questlines": {
         "title": "Questlines",
         "description": "Plane Session-Questlines, die auf App-Trigger reagieren!"
+      },
+      "community": {
+        "title": "Community Hub",
+        "description": "Entdecke und teile Skilltrees mit der Community!"
       }
     },
     "greeen": {
@@ -3696,7 +3700,10 @@
   },
   "changelog": {
     "title": "Changelog",
-    "empty": "Changelog nicht verfügbar."
+    "empty": "Changelog nicht verfügbar.",
+    "archiveTitle": "Ältere Commits (Archiv)",
+    "archiveCaption": "Frühere Commits – standardmäßig eingeklappt.",
+    "explanationLabel": "Erklärung"
   },
   "algorithms": {
     "title": "Algorithmen",

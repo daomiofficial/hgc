@@ -4,11 +4,27 @@
       <wrapper-header :title="$t('changelog.title')"/>
 
       <wrapper-text-block
-        v-if="html"
+        v-if="entries.length"
         class="changelog-body"
       >
-        <!-- Inhalt ist lokal erzeugtes Markdown, durch DOMPurify bereinigt. -->
-        <div v-html="html"/>
+        <ChangelogCommitList :entries="entries"/>
+
+        <q-expansion-item
+          v-if="archiveEntries.length"
+          v-model="archiveOpen"
+          dense
+          class="changelog-archive"
+          icon="mdi-history"
+          :label="$t('changelog.archiveTitle')"
+          :caption="$t('changelog.archiveCaption')"
+        >
+          <ChangelogCommitList
+            v-if="archiveOpen"
+            :entries="archiveEntries"
+            archive
+            class="changelog-archive__list"
+          />
+        </q-expansion-item>
       </wrapper-text-block>
 
       <wrapper-info-text v-else>
@@ -19,7 +35,7 @@
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 
 import MarkdownIt from 'markdown-it'
 import DOMPurify from 'dompurify'
@@ -28,14 +44,15 @@ import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
+import ChangelogCommitList from '@/components/general/ChangelogCommitList.vue'
 
 /*
- * `changelog.md` wird vor dev/build aus dem Repo-Root kopiert
- * (scripts/sync-changelog.mjs) und ist deshalb gitignored.
+ * `changelog.md` und `changelog-archive.md` werden vor dev/build aus dem
+ * Repo-Root kopiert (scripts/sync-changelog.mjs, erzeugt von
+ * scripts/update-changelog.mjs) und sind gitignored.
  *
- * Bewusst per `import.meta.glob` statt `import ... from '?raw'`: Fehlt die
- * Datei (frischer Clone, direkter quasar-Aufruf ohne npm-Pre-Skript), bricht
- * der Build dann NICHT – die Seite zeigt einfach den Hinweis.
+ * Bewusst per `import.meta.glob`: Fehlen die Dateien (frischer Clone, direkter
+ * quasar-Aufruf ohne npm-Pre-Skript), bricht der Build nicht.
  */
 const changelogFiles = import.meta.glob('/src/data/changelog.md', {
   query: '?raw',
@@ -43,20 +60,136 @@ const changelogFiles = import.meta.glob('/src/data/changelog.md', {
   eager: true
 })
 
+const archiveFiles = import.meta.glob('/src/data/changelog-archive.md', {
+  query: '?raw',
+  import: 'default',
+  eager: true
+})
+
 const changelogMd = Object.values(changelogFiles)[0] ?? ''
+const archiveMd = Object.values(archiveFiles)[0] ?? ''
+
+const archiveOpen = ref(false)
+
+const COMMIT_MARKER = /^<!--\s*hgc-commit:([0-9a-f]{7,40})\s*-->$/
+const EXPLAIN_START = '<!-- hgc-explain:start -->'
+const EXPLAIN_END = '<!-- hgc-explain:end -->'
+const HEADING_PATTERN = /^###\s+([0-9a-f]{7,40})\s+·\s+(.+)$/
+
+function parseCommitChangelog(markdown) {
+  const entries = []
+  const lines = String(markdown ?? '').split(/\r?\n/)
+  let current = null
+  let mode = ''
+
+  const finish = () => {
+    if (!current) {
+      return
+    }
+
+    const message = current.messageLines.join('\n').trim()
+    const explanation = current.explanationLines.join('\n').trim()
+
+    if (current.hash && message) {
+      entries.push({
+        hash: current.hash,
+        short: current.short || current.hash.slice(0, 7),
+        date: current.date,
+        message,
+        explanation
+      })
+    }
+
+    current = null
+    mode = ''
+  }
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim()
+    const marker = COMMIT_MARKER.exec(trimmed)
+
+    if (marker) {
+      finish()
+      current = {
+        hash: marker[1],
+        short: '',
+        date: '',
+        messageLines: [],
+        explanationLines: []
+      }
+      mode = 'heading'
+      continue
+    }
+
+    if (!current) {
+      continue
+    }
+
+    if (trimmed === EXPLAIN_START) {
+      mode = 'explain'
+      continue
+    }
+
+    if (trimmed === EXPLAIN_END) {
+      mode = 'after'
+      continue
+    }
+
+    if (mode === 'heading') {
+      const heading = HEADING_PATTERN.exec(trimmed)
+
+      if (heading) {
+        current.short = heading[1]
+        current.date = heading[2]
+      }
+
+      mode = 'message'
+      continue
+    }
+
+    if (mode === 'explain') {
+      current.explanationLines.push(rawLine)
+      continue
+    }
+
+    if (mode === 'after') {
+      continue
+    }
+
+    if (trimmed.startsWith('## ')) {
+      finish()
+      continue
+    }
+
+    current.messageLines.push(rawLine)
+  }
+
+  finish()
+
+  return entries
+}
 
 const md = new MarkdownIt({
   linkify: true,
   breaks: false
 })
 
-const html = computed(() => {
-  if (!changelogMd) {
-    return ''
-  }
+function decorateEntries(list) {
+  return list.map(entry => ({
+    ...entry,
+    explanationHtml: entry.explanation
+      ? DOMPurify.sanitize(md.render(entry.explanation))
+      : ''
+  }))
+}
 
-  return DOMPurify.sanitize(md.render(changelogMd))
-})
+const entries = computed(() =>
+  decorateEntries(parseCommitChangelog(changelogMd))
+)
+
+const archiveEntries = computed(() =>
+  decorateEntries(parseCommitChangelog(archiveMd))
+)
 </script>
 
 <style scoped lang="scss">
@@ -80,77 +213,28 @@ const html = computed(() => {
     margin: 16px 0 6px;
     opacity: 0.9;
   }
+}
 
-  :deep(p),
-  :deep(li) {
-    font-size: 0.9rem;
-    line-height: 1.5;
-  }
+.changelog-archive {
+  margin-top: 16px;
 
-  :deep(ul) {
-    margin: 4px 0 10px;
-    padding-left: 20px;
-  }
-
-  :deep(li) {
-    margin-bottom: 6px;
-  }
-
-  :deep(blockquote) {
-    margin: 12px 0;
-    padding: 8px 12px;
-    border-left: 3px solid var(--q-primary);
-    background: rgba(0, 0, 0, 0.04);
+  :deep(.q-item__label) {
     font-size: 0.85rem;
+    font-weight: 600;
   }
 
-  :deep(table) {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 8px 0 12px;
-    font-size: 0.85rem;
+  :deep(.q-item__label--caption) {
+    font-size: 0.7rem;
+    opacity: 0.6;
   }
+}
 
-  :deep(th),
-  :deep(td) {
-    text-align: left;
-    padding: 4px 8px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
-  }
-
-  :deep(code) {
-    font-size: 0.85em;
-    padding: 1px 4px;
-    border-radius: 4px;
-    background: rgba(0, 0, 0, 0.06);
-  }
-
-  :deep(hr) {
-    margin: 20px 0;
-    border: none;
-    border-top: 1px solid rgba(0, 0, 0, 0.12);
-  }
+.changelog-archive__list {
+  margin-top: 8px;
 }
 
 body.body--dark .changelog-body {
   :deep(h2) {
-    border-top-color: rgba(255, 255, 255, 0.14);
-  }
-
-  :deep(blockquote) {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  :deep(th),
-  :deep(td) {
-    border-bottom-color: rgba(255, 255, 255, 0.12);
-  }
-
-  :deep(code) {
-    background: rgba(255, 255, 255, 0.1);
-  }
-
-  :deep(hr) {
     border-top-color: rgba(255, 255, 255, 0.14);
   }
 }

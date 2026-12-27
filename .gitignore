@@ -29,8 +29,9 @@ frontend/.env
 frontend/.quasar/
 frontend/dist/
 
-# Generiert aus CHANGELOG.md (scripts/sync-changelog.mjs)
+# Generiert aus CHANGELOG.md / CHANGELOG-ARCHIVE.md (scripts/sync-changelog.mjs)
 frontend/src/data/changelog.md
+frontend/src/data/changelog-archive.md
 
 
 # =========================
