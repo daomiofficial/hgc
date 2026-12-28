@@ -234,56 +234,12 @@
     </q-item>
 
     <!-- Schwierigkeits-Abfrage beim Abhaken (Checkbox- und Werte-Quests) -->
-    <q-menu
+    <QuestDifficultyMenu
       v-model="difficultyMenuOpen"
-      no-parent-event
-      anchor="bottom left"
-      self="top left"
-    >
-      <q-list dense style="min-width: 240px">
-        <q-item-label header>
-          {{ $t('RLGPage.quests.howHard') }}
-        </q-item-label>
-
-        <q-item
-          v-for="level in difficultyChoices"
-          :key="level.value"
-          clickable
-          @click="chooseDifficulty(level.value)"
-        >
-          <q-item-section side>
-            <q-checkbox
-              :model-value="false"
-              dense
-              tabindex="-1"
-              @click.stop="chooseDifficulty(level.value)"
-            />
-          </q-item-section>
-
-          <q-item-section :class="difficultyClass(level.value)">
-            {{ level.label }}
-          </q-item-section>
-
-          <q-item-section side>
-            <span class="quest-difficulty-xp">
-              +{{ level.xp }} XP
-            </span>
-          </q-item-section>
-        </q-item>
-
-        <q-separator/>
-
-        <q-item clickable @click="chooseDifficulty('')">
-          <q-item-section>
-            {{ $t('RLGPage.quests.classification.difficultyNone') }}
-          </q-item-section>
-
-          <q-item-section side>
-            <span class="quest-difficulty-xp">0 XP</span>
-          </q-item-section>
-        </q-item>
-      </q-list>
-    </q-menu>
+      :target="headerEl?.$el"
+      :choices="difficultyChoices"
+      @select="chooseDifficulty"
+    />
 
     <!-- Untergeordnete Quests: eigener Drop-Bereich, NUR wenn ausgeklappt.
          Eingeklappt gibt es keinen Drop-Target → Drag bleibt auf der Ebene. -->
@@ -338,15 +294,14 @@ import {Platform, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
 import {useModulePageStore} from '@/composables/useModuleInstance'
+import {useDayGoalActions} from '@/composables/useDayGoalActions'
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
-import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
+import QuestDifficultyMenu from '@/components/RLG/modules/QuestDifficultyMenu.vue'
 import {difficultyClass, priorityClass, questSeverityClass, questTypes} from '@/data/RLG/questClassification'
 import {difficultyIcon} from '@/data/RLG/questDifficultyIcons'
-import {questRewardXp} from '@/data/RLG/questDifficultyRewards'
-import {useFloatingRewards} from '@/composables/useFloatingRewards'
 
 // region PROPS
 
@@ -378,8 +333,14 @@ const emit = defineEmits(['edit', 'remove', 'add'])
 const modulePageStore = useModulePageStore()
 const rlgSettingsStore = useRLGSettingsStore()
 const questStatisticsStore = useStoreQuestStatistics()
-const skillTreeSettings = useSkillTreeSettingsStore()
-const {spawn} = useFloatingRewards()
+const {
+  difficultyChoices,
+  needsQuestDifficultyPrompt,
+  chooseQuestDifficulty,
+  setQuestChecked: applyQuestChecked,
+  questXpAmount,
+  spawnXp
+} = useDayGoalActions()
 const $q = useQuasar()
 const {t} = useI18n()
 
@@ -404,17 +365,6 @@ const valueCounter = ref(null)
 // Schwierigkeits-Abfrage beim Abhaken ohne gepflegte Stufe.
 const difficultyMenuOpen = ref(false)
 let pendingCheckEvent = null
-
-const difficultyChoices = computed(() => (
-  ['trivial', 'easy', 'normal', 'hard', 'veryHard'].map(value => ({
-    value,
-    label: t(`RLGPage.quests.classification.difficulty.${value}`),
-    xp: questRewardXp(
-      value,
-      Number(skillTreeSettings.trackingPointsPerMinute) || 0
-    )
-  }))
-))
 
 // Das Quest-Objekt gehört dem Page-Store. Haken, Werte und Drag werden
 // bewusst direkt am Objekt geändert (wie bisher im Modul).
@@ -719,7 +669,7 @@ function onClick(event = null) {
     return
   }
 
-  if (needsDifficultyPrompt()) {
+  if (needsQuestDifficultyPrompt(quest.value)) {
     pendingCheckEvent = event
     difficultyMenuOpen.value = true
 
@@ -748,7 +698,7 @@ function onCheckboxClick(event) {
     return
   }
 
-  if (needsDifficultyPrompt()) {
+  if (needsQuestDifficultyPrompt(quest.value)) {
     pendingCheckEvent = event
     difficultyMenuOpen.value = true
 
@@ -769,17 +719,13 @@ function onQuestValueChange(value) {
   questStatisticsStore.syncQuestValue(quest.value, previous)
 
   if (quest.value.valueXpMode === 'perCheck' && next > previous) {
-    const rate = Number(skillTreeSettings.trackingPointsPerMinute) || 0
-    const xp = questRewardXp(quest.value.difficulty, rate) * (next - previous)
+    const xp = questXpAmount(quest.value) * (next - previous)
 
     if (xp > 0) {
       const rect = headerEl.value?.$el?.getBoundingClientRect()
-      spawn({
-        type: 'xp',
-        amount: xp,
-        source: 'Quest',
-        x: rect ? rect.left + rect.width / 2 : undefined,
-        y: rect ? rect.top + rect.height / 2 : undefined
+      spawnXp(xp, 'Quest', {
+        clientX: rect ? rect.left + rect.width / 2 : undefined,
+        clientY: rect ? rect.top + rect.height / 2 : undefined
       })
     }
   }
@@ -789,24 +735,10 @@ function onQuestValueChange(value) {
  * Setzt den Haken und bucht die Statistik (inkl. XP-Animation).
  */
 function setQuestChecked(value, event = null) {
-  quest.value.checked = value
-
-  if (value) {
-    trackChecked(event)
-  } else {
-    untrackChecked()
-  }
-
-  modulePageStore.saveStore()
-}
-
-function trackChecked(event = null) {
-  questStatisticsStore.trackQuest(quest.value)
-  spawnQuestReward(event)
-}
-
-function untrackChecked() {
-  questStatisticsStore.untrackQuest(quest.value.id)
+  applyQuestChecked(quest.value, value, {
+    event,
+    save: () => modulePageStore.saveStore()
+  })
 }
 
 /**
@@ -814,10 +746,11 @@ function untrackChecked() {
  * Animation nutzt dadurch bereits die neue Stufe.
  */
 function chooseDifficulty(level) {
-  quest.value.difficulty = level
-  quest.value.difficultyConfirmed = true
   difficultyMenuOpen.value = false
-  setQuestChecked(true, pendingCheckEvent)
+  chooseQuestDifficulty(quest.value, level, {
+    event: pendingCheckEvent,
+    save: () => modulePageStore.saveStore()
+  })
   pendingCheckEvent = null
 }
 
@@ -840,45 +773,6 @@ function questTitleClass(entry) {
   }
 
   return questSeverityClass(entry)
-}
-
-// „Keine“ fragt nie; „Unklar“ immer; der Default nur mit der Einstellung.
-function needsDifficultyPrompt() {
-  const level = String(quest.value.difficulty || '')
-
-  if (!level) {
-    return false
-  }
-
-  if (level === 'unclear') {
-    return true
-  }
-
-  return Boolean(rlgSettingsStore.settings.askDifficultyOnCheck)
-    && quest.value.difficultyConfirmed === false
-}
-
-/**
- * XP-Animation direkt am Klickpunkt: Dauer aus der Schwierigkeit ×
- * Profil-Rate. Erscheint bei jedem erneuten Abhaken wieder.
- */
-function spawnQuestReward(event) {
-  const xp = questRewardXp(
-    quest.value.difficulty,
-    Number(skillTreeSettings.trackingPointsPerMinute) || 0
-  )
-
-  if (xp <= 0) {
-    return
-  }
-
-  spawn({
-    type: 'xp',
-    amount: xp,
-    source: 'Quest',
-    x: event?.clientX,
-    y: event?.clientY
-  })
 }
 
 /**
@@ -1317,14 +1211,6 @@ body.body--dark .quest-difficulty--very-hard {
   display: flex;
   justify-content: center;
   align-items: center;
-}
-
-// XP-Chip in der Schwierigkeits-Abfrage beim Abhaken
-.quest-difficulty-xp {
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  opacity: 0.75;
 }
 
 // Flag colours mirror the difficulty title colours:

@@ -24,10 +24,6 @@
         :text="$t('geolocation.localOnlyHint')"
         size="14px"
       />
-
-      <span class="geolocation-button__note">
-        {{ $t('geolocation.localOnlyShort') }}
-      </span>
     </div>
 
     <div
@@ -153,12 +149,6 @@ function requestLocation() {
   align-items: center;
   gap: 5px;
   min-width: 0;
-}
-
-.geolocation-button__note {
-  font-size: 0.6rem;
-  line-height: 1.2;
-  opacity: 0.55;
 }
 
 .geolocation-button__error {

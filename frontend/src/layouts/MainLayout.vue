@@ -41,11 +41,17 @@
     <!-- GLOBALE BELOHNUNGS-ANIMATION (XP/Mastery/Level), rein visuell -->
     <FloatingRewardLayer design="v1"/>
 
+    <!-- GLOBALE BUFF-SCHICHT: Animationen aktiver Buffs + Buff-Fenster -->
+    <BuffRuntimeLayer/>
+
     <!-- GLOBALER VIDEO-MINI-PLAYER (schwebend, verschiebbar, seitenunabhängig) -->
     <VideoMiniPlayer/>
 
     <!-- GLOBALE BILDVORSCHAU FÜR LIBRARY-THUMBNAILS/COVER -->
     <LibraryImagePreviewDialog/>
+
+    <!-- GLOBALE TASTENKÜRZEL-ÜBERSICHT (F1) -->
+    <KeybindHelpDialog v-model="keybindHelpOpen"/>
 
     <!-- TODO: Cookies Dialog für später aufheben -->
     <!--<ConfirmCookiesDialog/>-->
@@ -66,7 +72,15 @@
 </template>
 
 <script setup>
-import {computed, defineAsyncComponent, nextTick, watch} from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch
+} from 'vue'
 import {Dark} from 'quasar'
 import {useRoute} from 'vue-router'
 
@@ -90,7 +104,10 @@ import QuestlineNarrator from '@/components/questlines/QuestlineNarrator.vue'
 import VaultUnlockDialog from '@/components/crypto/VaultUnlockDialog.vue'
 import RLGModuleDialog from '@/components/RLG/RLGModuleDialog.vue'
 import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
+import BuffRuntimeLayer from '@/components/buffs/BuffRuntimeLayer.vue'
 import LibraryImagePreviewDialog from '@/components/library/LibraryImagePreviewDialog.vue'
+import KeybindHelpDialog from '@/components/general/KeybindHelpDialog.vue'
+import {registerKeybind} from '@/services/keybinds/keybindService'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 const VideoMiniPlayer = defineAsyncComponent(
   () => import('@/components/VideoMiniPlayer.vue')
@@ -141,6 +158,28 @@ useProfileLevelUp()
 useSleepPresenceTracker()
 
 // region LIFECYCLE HOOKS
+
+const keybindHelpOpen = ref(false)
+let disposeKeybindHelp = null
+
+onMounted(() => {
+  disposeKeybindHelp = registerKeybind({
+    id: 'global.keybind-help',
+    keys: ['F1'],
+    label: 'Tastenkürzel anzeigen',
+    group: 'Allgemein',
+    scope: 'global',
+    priority: 100,
+    handler: () => {
+      keybindHelpOpen.value = true
+    }
+  })
+})
+
+onBeforeUnmount(() => {
+  disposeKeybindHelp?.()
+  disposeKeybindHelp = null
+})
 
 watch(
   () => storeConfig.settings,

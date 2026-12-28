@@ -4,44 +4,17 @@ Die letzten 15 Commits – jeweils mit Commit-Nachricht und optionaler Kurz-Erkl
 
 ## Letzte 15 Commits
 
-<!-- hgc-commit:c4db99cd6228e748140c88c8895233ea343c06d3 -->
-### c4db99c · 27.12.2026
-sleep module overhaul
+<!-- hgc-commit:30337c25074ea60c0d0531199afd115ab08c3864 -->
+### 30337c2 · 27.12.2026
+changelog overhaul
 
-<!-- hgc-explain:start -->
-- Sleep: Präsenzrhythmus mit Schlafphasen, Drag-Tooltip, Rechtsklick-Löschen und Info-Icon.
-- Wake-Statistik neu sortiert („Wach seit“, Ø Schlaf 3 Tage); Einstellungen kompakter.
-<!-- hgc-explain:end -->
+<!-- hgc-commit:79f723601ac425daf9b4e531b0aca8e70f518c3b -->
+### 79f7236 · 27.12.2026
+sleep module overhaul, music page ui overhaul, skilltrees vueflow fixes
 
-<!-- hgc-commit:f1c49bc40152c5c1056eca9e2dff9b7ee0defd1a -->
-### f1c49bc · 27.12.2026
-music page ui overhaul, skilltrees vueflow fixes
-
-<!-- hgc-explain:start -->
-- Musikseite: Cover/Video-Layout, Vollbild-Button und Player-Leiste überarbeitet.
-- Audio-/Video-Tastaturkürzel vereinheitlicht; Auto-Mini-Overlay nachgeschärft.
-- Skilltree: sauberere Auswahl, Kantenmenü, Toolbar und Layout-Fixes.
-<!-- hgc-explain:end -->
-
-<!-- hgc-commit:6d07551a2ca5545861b8cf42abf9bf375cb8e7eb -->
-### 6d07551 · 26.12.2026
+<!-- hgc-commit:3714238849e77404298578a3a4f94ce0a6f8734e -->
+### 3714238 · 24.12.2026
 more animation tests, added concepts.md (for better agent-memorization), skilltrees layouting menu rework v0.2, video player overlay rework v0.2
-
-<!-- hgc-explain:start -->
-- Layout-Menü: Verbindungsmodus-Tabs, Verbindungstyp-Toggle und eingeklappte Sektionen.
-- Animations-Tests (Feuer, Heilung, Teleport, Vignette) und Overlay-Feinschliff erweitert.
-- Video-Player-Overlay mit Auto-Hide und Maus-Weckung überarbeitet.
-- Konzepte in `concepts.md` als gemeinsame Agenten-Basis gebündelt.
-<!-- hgc-explain:end -->
-
-<!-- hgc-commit:e91e6f5b7d2524b9c1aa12e81cf2632c90dde4f3 -->
-### e91e6f5 · 24.12.2026
-more animation tests
-
-<!-- hgc-explain:start -->
-- Animations-Testseite um weitere Feuer-, Buff-, Heilungs- und Level-Up-Varianten erweitert.
-- Overlay- und Vignette-Auslöser flexibler platziert; aktive Buttons zeigen ihren Zustand.
-<!-- hgc-explain:end -->
 
 <!-- hgc-commit:df4c686cdcd5b10c4b3016eabeed22703d0901b5 -->
 ### df4c686 · 23.12.2026
@@ -148,3 +121,7 @@ skilltrees overhaul v0.4
 - Skilltree-Overhaul v0.4: Node-Größen, Ein-/Ausklappen, Layout-Strategien und Verbindungsstile.
 - Canvas-, Menü- und Performance-Feinschliff für große Trees.
 <!-- hgc-explain:end -->
+
+<!-- hgc-commit:691e71e62caab0b7b66d1f90e7f821942ee7904a -->
+### 691e71e · 12.12.2026
+skilltrees overhaul v0.3

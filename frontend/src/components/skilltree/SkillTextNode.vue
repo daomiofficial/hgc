@@ -39,7 +39,9 @@
         />
 
         <div
-          class="skill-text-node__editor nodrag nowheel"
+          ref="editorWrapRef"
+          class="skill-text-node__editor nodrag"
+          :class="{ 'nowheel': editorScrollable }"
           @pointerdown.stop
           @click="focusDescription"
         >
@@ -62,7 +64,11 @@
           {{ data.title }}
         </div>
 
-        <div class="skill-text-node__scroll">
+        <div
+          ref="viewScrollRef"
+          class="skill-text-node__scroll"
+          :class="{ 'nowheel': viewScrollable }"
+        >
           <RichTextView
             v-if="data.description"
             :model-value="data.description"
@@ -174,7 +180,14 @@
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch
+} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import RichTextInput from '@/components/general/RichTextInput.vue'
 import RichTextView from '@/components/general/RichTextView.vue'
@@ -182,6 +195,7 @@ import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
 import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
 import {useNodeResize} from '@/composables/useNodeResize'
+import {registerKeybind} from '@/services/keybinds/keybindService'
 
 const props = defineProps({
   data: {
@@ -245,6 +259,143 @@ const MIN_HEIGHT = 130
 // in den Rich-Text-Editor. Die Node selbst fängt Pointerdown ab, damit
 // Vue Flow beim Tippen nicht den Canvas zieht (zusätzlich `nodrag`).
 const descriptionRef = ref(null)
+const viewScrollRef = ref(null)
+const editorWrapRef = ref(null)
+const viewScrollable = ref(false)
+const editorScrollable = ref(false)
+let scrollObserver = null
+
+/**
+ * `nowheel` nur setzen, wenn der sichtbare Text tatsächlich scrollt – sonst
+ * darf das Mausrad weiter den Vue-Flow-Canvas zoomen.
+ */
+function measureWheelScroll() {
+  const viewEl = viewScrollRef.value
+
+  viewScrollable.value = Boolean(
+    viewEl && viewEl.scrollHeight > viewEl.clientHeight + 1
+  )
+
+  const editorContent = editorWrapRef.value?.querySelector?.('.q-editor__content')
+
+  editorScrollable.value = Boolean(
+    editorContent && editorContent.scrollHeight > editorContent.clientHeight + 1
+  )
+}
+
+function observeWheelTargets() {
+  if (typeof ResizeObserver === 'undefined') {
+    return
+  }
+
+  if (!scrollObserver) {
+    scrollObserver = new ResizeObserver(() => measureWheelScroll())
+  }
+
+  scrollObserver.disconnect()
+
+  const viewEl = viewScrollRef.value
+
+  if (viewEl) {
+    scrollObserver.observe(viewEl)
+
+    if (viewEl.firstElementChild) {
+      scrollObserver.observe(viewEl.firstElementChild)
+    }
+  }
+
+  const editorContent = editorWrapRef.value?.querySelector?.('.q-editor__content')
+
+  if (editorContent) {
+    scrollObserver.observe(editorContent)
+  }
+}
+
+async function refreshWheelScroll() {
+  await nextTick()
+  observeWheelTargets()
+  measureWheelScroll()
+}
+
+watch(
+  () => [
+    props.editMode,
+    props.data?.description,
+    props.data?.title,
+    props.data?.size?.width,
+    props.data?.size?.height
+  ],
+  refreshWheelScroll
+)
+
+/**
+ * Pfeiltasten sowie W/S scrollen den ausgewählten Text-Node im
+ * Ansichtsmodus, solange er tatsächlich scrollbar ist. Ohne Scrollbalken
+ * bleiben die Tasten frei (z. B. für die Lern-Tour).
+ */
+function scrollTextByStep(direction) {
+  const element = viewScrollRef.value
+
+  if (!element) {
+    return
+  }
+
+  const step = Math.max(24, Math.round(element.clientHeight * 0.18))
+  const maxTop = Math.max(0, element.scrollHeight - element.clientHeight)
+
+  element.scrollTop = direction < 0
+    ? Math.max(0, element.scrollTop - step)
+    : Math.min(maxTop, element.scrollTop + step)
+}
+
+const keybindDisposers = []
+
+function registerTextNodeKeybinds() {
+  const scopePrefix = `skilltree:text-node:${props.data?.id ?? 'unknown'}`
+  const enabled = () => Boolean(
+    props.selected && !props.editMode && viewScrollable.value
+  )
+
+  keybindDisposers.push(
+    registerKeybind({
+      id: `${scopePrefix}:scroll-up`,
+      keys: ['ArrowUp', 'w'],
+      label: 'Text nach oben scrollen',
+      group: 'Skilltree',
+      scope: 'skilltree',
+      priority: 30,
+      enabled,
+      handler: () => scrollTextByStep(-1)
+    }),
+    registerKeybind({
+      id: `${scopePrefix}:scroll-down`,
+      keys: ['ArrowDown', 's'],
+      label: 'Text nach unten scrollen',
+      group: 'Skilltree',
+      scope: 'skilltree',
+      priority: 30,
+      enabled,
+      handler: () => scrollTextByStep(1)
+    })
+  )
+}
+
+function disposeTextNodeKeybinds() {
+  while (keybindDisposers.length) {
+    keybindDisposers.pop()()
+  }
+}
+
+onMounted(() => {
+  registerTextNodeKeybinds()
+  refreshWheelScroll()
+})
+
+onBeforeUnmount(() => {
+  disposeTextNodeKeybinds()
+  scrollObserver?.disconnect()
+  scrollObserver = null
+})
 
 function focusDescription(event) {
   const target = event?.target

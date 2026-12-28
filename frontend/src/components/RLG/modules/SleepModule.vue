@@ -808,10 +808,11 @@
                             {{ $t('RLG.sleep.dayData.placeSearchAction') }}
                           </q-tooltip>
                         </BtnWrapper>
-                      </div>
 
-                      <div class="sleep-location-menu__hint">
-                        {{ $t('RLG.sleep.dayData.placeSearchHint') }}
+                        <MiniInfoIcon
+                          :text="$t('RLG.sleep.dayData.placeSearchHint')"
+                          size="14px"
+                        />
                       </div>
 
                       <div
@@ -855,46 +856,56 @@
                       </q-list>
                     </div>
 
-                    <div class="sleep-location-menu__manual">
-                      <q-input
-                        v-model="manualLatitudeInput"
-                        class="sleep-location-menu__coord"
-                        dense
-                        outlined
-                        hide-bottom-space
-                        type="number"
-                        step="0.0001"
-                        :label="$t('RLG.sleep.dayData.latitude')"
-                        @keyup.enter.stop.prevent="applyManualLocation"
-                      />
+                    <q-expansion-item
+                      v-model="manualCoordsOpen"
+                      dense
+                      class="sleep-location-menu__manual-expansion"
+                      icon="mdi-crosshairs-gps"
+                      expand-icon="mdi-chevron-right"
+                      expanded-icon="mdi-chevron-down"
+                      :label="$t('RLG.sleep.dayData.manualCoords')"
+                    >
+                      <div class="sleep-location-menu__manual">
+                        <q-input
+                          v-model="manualLatitudeInput"
+                          class="sleep-location-menu__coord"
+                          dense
+                          outlined
+                          hide-bottom-space
+                          type="number"
+                          step="0.0001"
+                          :label="$t('RLG.sleep.dayData.latitude')"
+                          @keyup.enter.stop.prevent="applyManualLocation"
+                        />
 
-                      <q-input
-                        v-model="manualLongitudeInput"
-                        class="sleep-location-menu__coord"
-                        dense
-                        outlined
-                        hide-bottom-space
-                        type="number"
-                        step="0.0001"
-                        :label="$t('RLG.sleep.dayData.longitude')"
-                        @keyup.enter.stop.prevent="applyManualLocation"
-                      />
+                        <q-input
+                          v-model="manualLongitudeInput"
+                          class="sleep-location-menu__coord"
+                          dense
+                          outlined
+                          hide-bottom-space
+                          type="number"
+                          step="0.0001"
+                          :label="$t('RLG.sleep.dayData.longitude')"
+                          @keyup.enter.stop.prevent="applyManualLocation"
+                        />
 
-                      <BtnWrapper
-                        icon="mdi-check"
-                        square
-                        :radius="4"
-                        :size="30"
-                        icon-size="16px"
-                        :disable="!manualLocationValid"
-                        :aria-label="$t('RLG.sleep.dayData.applyLocation')"
-                        @click="applyManualLocation"
-                      >
-                        <q-tooltip :delay="350">
-                          {{ $t('RLG.sleep.dayData.applyLocation') }}
-                        </q-tooltip>
-                      </BtnWrapper>
-                    </div>
+                        <BtnWrapper
+                          icon="mdi-check"
+                          square
+                          :radius="4"
+                          :size="30"
+                          icon-size="16px"
+                          :disable="!manualLocationValid"
+                          :aria-label="$t('RLG.sleep.dayData.applyLocation')"
+                          @click="applyManualLocation"
+                        >
+                          <q-tooltip :delay="350">
+                            {{ $t('RLG.sleep.dayData.applyLocation') }}
+                          </q-tooltip>
+                        </BtnWrapper>
+                      </div>
+                    </q-expansion-item>
                   </div>
                 </QMenuWrapper>
               </BtnWrapper>
@@ -2578,6 +2589,7 @@ const dayDataLocation = computed(() => (
 const manualLatitudeInput = ref('')
 const manualLongitudeInput = ref('')
 const locationMenuOpen = ref(false)
+const manualCoordsOpen = ref(false)
 const placeSearchQuery = ref('')
 const placeSearchResults = ref([])
 const placeSearchLoading = ref(false)
@@ -2705,7 +2717,7 @@ function selectGeocodedPlace(place) {
     longitude: place.longitude,
     label: place.label
   })
-  placeSearchQuery.value = ''
+  placeSearchQuery.value = place.label
   placeSearchResults.value = []
   placeSearchPerformed.value = false
   placeSearchError.value = ''
@@ -2733,6 +2745,9 @@ watch(
   location => {
     manualLatitudeInput.value = location ? String(location.latitude) : ''
     manualLongitudeInput.value = location ? String(location.longitude) : ''
+
+    // Gespeicherter Ortsname bleibt im Suchfeld sichtbar.
+    placeSearchQuery.value = location?.label ?? ''
   },
   {immediate: true}
 )
@@ -6083,12 +6098,38 @@ body.body--light .sleep-lane-detail {
   opacity: 0.6;
 }
 
+.sleep-location-menu__manual-expansion {
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.sleep-location-menu__manual-expansion .q-expansion-item__container > .q-item {
+  min-height: 30px;
+  padding: 0 2px;
+}
+
+.sleep-location-menu__manual-expansion .q-item__label {
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.sleep-location-menu__manual-expansion .q-expansion-item__icon-section {
+  min-width: 22px;
+  padding: 0;
+}
+
+.sleep-location-menu__manual-expansion .q-expansion-item__icon-section .q-icon {
+  font-size: 16px;
+}
+
+.sleep-location-menu__manual-expansion .q-expansion-item__content {
+  padding-top: 4px;
+}
+
 .sleep-location-menu__manual {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding-top: 6px;
-  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .sleep-location-menu__coord {

@@ -171,11 +171,37 @@ function normalizeEntryTarget(target) {
   return normalized
 }
 
+function normalizeTodayReview(value) {
+  if (!value || typeof value !== 'object') {
+    return null
+  }
+
+  const count = key => Math.max(0, Math.round(Number(value[key]) || 0))
+
+  return {
+    dateKey: String(value.dateKey || ''),
+    xp: count('xp'),
+    goalsDone: count('goalsDone'),
+    goalsTotal: count('goalsTotal'),
+    dailiesDone: count('dailiesDone'),
+    dailiesTotal: count('dailiesTotal'),
+    questsDone: count('questsDone'),
+    questsTotal: count('questsTotal'),
+    sleepMinutes: count('sleepMinutes')
+  }
+}
+
 function normalizeEntry(entry) {
   const now = Date.now()
-  const kind = ['message', 'action', 'options', 'start', 'rewards', 'reward'].includes(
-    entry?.kind
-  )
+  const kind = [
+    'message',
+    'action',
+    'options',
+    'start',
+    'rewards',
+    'reward',
+    'today-review'
+  ].includes(entry?.kind)
     ? entry.kind
     : 'message'
 
@@ -221,6 +247,8 @@ function normalizeEntry(entry) {
     // Optionaler Verweis auf den Datensatz, der zu diesem Eintrag gehört
     // (z. B. Aktivitäts-ID einer Walk-Belohnung) – für gezieltes Löschen.
     refId: String(entry?.refId || ''),
+    // Kompakter, read-only Tagesrückblick (kind === 'today-review').
+    review: normalizeTodayReview(entry?.review),
     at: Number.isFinite(entry?.at) ? entry.at : now
   }
 }
@@ -501,7 +529,8 @@ export const useStoreStoryline = defineStore(
       rewards = null,
       xp = 0,
       details = '',
-      refId = ''
+      refId = '',
+      review = null
     }) {
       const entry = normalizeEntry({
         role,
@@ -522,6 +551,44 @@ export const useStoreStoryline = defineStore(
         xp,
         details,
         refId,
+        review,
+        at: Date.now()
+      })
+
+      history.value.push(entry)
+
+      if (history.value.length > MAX_HISTORY) {
+        history.value = history.value.slice(-MAX_HISTORY)
+      }
+
+      saveStore()
+
+      return entry
+    }
+
+    /**
+     * Legt den Tagesrückblick für ein Datum ab bzw. aktualisiert ihn.
+     * Pro Tag gibt es genau einen Eintrag; er rückt beim erneuten Öffnen
+     * ans Ende der aktuellen Session und bleibt read-only.
+     */
+    function upsertTodayReview(payload) {
+      const review = normalizeTodayReview(payload)
+
+      if (!review?.dateKey) {
+        return null
+      }
+
+      history.value = history.value.filter(entry => !(
+        entry.kind === 'today-review' &&
+        entry.review?.dateKey === review.dateKey
+      ))
+
+      const entry = normalizeEntry({
+        role: 'narrator',
+        text: '',
+        kind: 'today-review',
+        sessionId,
+        review,
         at: Date.now()
       })
 
@@ -657,6 +724,7 @@ export const useStoreStoryline = defineStore(
       resetStore,
       replaceHistory,
       addEntry,
+      upsertTodayReview,
       removeEntry,
       saveQuickButtons,
       setViewMode,

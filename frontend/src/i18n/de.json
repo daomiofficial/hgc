@@ -637,7 +637,7 @@
         "locationHint": "Standort für Sonnen- und Mondzeiten setzen – wird nur lokal gespeichert, kein Server.",
         "addLocation": "Standort eintragen",
         "locationSettings": "Standort-Einstellungen",
-        "geoRequest": "Aktuellen Standort ermitteln",
+        "geoRequest": "Meinen Standort verwenden",
         "placeSearchLabel": "Stadt / Land suchen",
         "placeSearchAction": "Ort suchen",
         "placeSearchHint": "Ortssuche über Open-Meteo – nur der Suchbegriff wird gesendet.",
@@ -646,6 +646,7 @@
         "latitude": "Breite (°)",
         "longitude": "Länge (°)",
         "applyLocation": "Koordinaten übernehmen",
+        "manualCoords": "Koordinaten manuell",
         "moonPhases": {
           "new": "Neumond",
           "waxingCrescent": "Zunehmende Sichel",
@@ -798,7 +799,8 @@
         "today-random": "Überrasch mich",
         "today-quick": "Schnellzugriff",
         "today-data": "Tagesdaten",
-        "today-bars": "Tagesziele",
+        "today-bars": "Tagesfortschritt",
+        "today-goals": "Tagesziele",
         "today-focus": "Fokus-Skilltrees",
         "today-achievements": "Erfolge"
       },
@@ -818,13 +820,14 @@
         "today-random": "Überrasch mich hinzufügen",
         "today-quick": "Schnellzugriff hinzufügen",
         "today-data": "Tagesdaten hinzufügen",
-        "today-bars": "Tagesziele hinzufügen",
+        "today-bars": "Tagesfortschritt hinzufügen",
+        "today-goals": "Tagesziele hinzufügen",
         "today-focus": "Fokus-Skilltrees hinzufügen",
         "today-achievements": "Erfolge hinzufügen"
       }
     },
     "todayBars": {
-      "title": "Tagesziele",
+      "title": "Tagesfortschritt",
       "settingsTitle": "Bars anzeigen",
       "allHidden": "Alle Bars sind ausgeblendet.",
       "noDailies": "Keine Dailies",
@@ -835,6 +838,31 @@
         "nutrition": "Ernährung",
         "sleep": "Schlaf"
       }
+    },
+    "todayGoals": {
+      "title": "Tagesziele",
+      "settingsTitle": "Tagesziele einstellen",
+      "sources": "Quellen",
+      "dailies": "Dailies",
+      "quests": "Quests",
+      "multiOpen": "Mehrere Zeilen offen",
+      "feedback": "Abschluss-Feedback",
+      "allHidden": "Beide Quellen sind ausgeblendet – aktiviere mindestens eine im Zahnrad.",
+      "emptyDailies": "Für heute sind keine Dailies angelegt.",
+      "emptyQuests": "Im Haupt-Questlog sind keine offenen Quests.",
+      "valueDailyHint": "Wert-Daily – im Quellmodul öffnen",
+      "valueQuestHint": "Zähler-Quest – im Questlog öffnen",
+      "subquests": "Unterquests {done} / {total}",
+      "showAll": "Alle anzeigen ({count})",
+      "showLess": "Weniger anzeigen",
+      "rowDone1": "Zeile geschafft – stark!",
+      "rowDone2": "Erledigt. Weiter so!",
+      "rowDone3": "Schön dran geblieben!",
+      "allDoneTitle": "Tag geschafft!",
+      "allDoneSubtitle": "Alle Tagesziele erledigt",
+      "allDoneToast": "Alles erledigt – dein Tag steht!",
+      "review": "Tagesrückblick",
+      "reviewOpen": "Tagesrückblick in der Storyline öffnen"
     },
     "todayData": {
       "title": "Tagesdaten",
@@ -1022,12 +1050,11 @@
     "done": "Fertig"
   },
   "geolocation": {
-    "request": "Standort ermitteln",
-    "refresh": "Standort aktualisieren",
-    "localOnlyShort": "Nur lokal – kein Server.",
+    "request": "Meinen Standort verwenden",
+    "refresh": "Meinen Standort verwenden",
     "localOnlyHint": "Der Standort wird nur lokal auf diesem Gerät gespeichert – kein Server, kein Sync.",
     "unsupported": "Standortabfrage wird von diesem Browser nicht unterstützt.",
-    "denied": "Standortfreigabe wurde abgelehnt.",
+    "denied": "Bitte Standortfreigabe erlauben.",
     "unavailable": "Standort ist gerade nicht verfügbar.",
     "timeout": "Standortabfrage hat zu lange gedauert.",
     "error": "Standort konnte nicht ermittelt werden."
@@ -1492,6 +1519,11 @@
         "title": "Questlines",
         "caption": "Session-Questlines mit App-Triggern",
         "summary": "Trigger & Dialoge"
+      },
+      "community": {
+        "title": "Community Hub",
+        "caption": "Skilltrees mit der Community teilen",
+        "summary": "Entdecken & teilen"
       },
       "sources": {
         "title": "Quellen",
@@ -2124,29 +2156,34 @@
     "trainingType": {
       "label": "Trainingsart",
       "statsTitle": "Statistik",
+      "rateNote": "(im Profil einstellbar)",
       "follow": {
         "name": "Workout",
-        "summary": "Mittrainieren – Punkte pro angefangene Minute (Standard 4, im Profil einstellbar).",
-        "stats": "Videolänge, Kategorie und Mastery."
+        "hint": "Follow along",
+        "summary": "4 Mastery / Min",
+        "stats": "Videolänge · Kategorie · Mastery"
       },
       "reps": {
         "name": "Sets",
-        "hint": "Sätze × Reps",
-        "summary": "Trackt Sätze × Reps – sinnvoll für Shorts, Bits, Wiederholungsvideos und Tutorials.",
-        "tip": "Im Video Player Loop und Mute einschalten und dazu die Reps machen.",
-        "stats": "Reps, Kategorie und Mastery – keine Videolänge."
+        "hint": "× Reps",
+        "summary": "1 Mastery / Rep",
+        "tip": "Tipp: Loop + Mute",
+        "tipNote": "(für Tutorial-Video-Loops)",
+        "stats": "Sätze × Reps · Kategorie · Mastery · keine Videolänge"
       },
       "tutorial": {
         "name": "Reps",
-        "summary": "Trackt nur Reps – sinnvoll für Shorts, Bits und Tutorials.",
-        "tip": "Im Video Player Loop und Mute einschalten und dazu die Reps machen.",
-        "stats": "Reps, Kategorie und Mastery – keine Videolänge."
+        "summary": "1 Mastery / Rep",
+        "tip": "Tipp: Loop + Mute",
+        "tipNote": "(für Tutorial-Video-Loops)",
+        "stats": "Reps · Kategorie · Mastery · keine Videolänge"
       },
       "knowledge": {
         "name": "Wissen",
-        "summary": "Nur ansehen – zählt 1 XP pro angefangene Minute, keine Mastery.",
-        "tip": "Ideal für Erklär- und Theorievideos.",
-        "stats": "Videolänge, Kategorie und XP."
+        "hint": "Follow along",
+        "summary": "4 XP / Min · kein Mastery",
+        "tip": "Erklär- & Theorievideos",
+        "stats": "Videolänge · Kategorie · XP"
       }
     },
     "settings": {
@@ -3697,6 +3734,10 @@
     "openInTree": "Im Skilltree öffnen",
     "alsoIn": "Auch in",
     "noSkill": "Kein Skill gefunden."
+  },
+  "keybinds": {
+    "title": "Tastenkürzel",
+    "empty": "Keine Tastenkürzel auf dieser Seite."
   },
   "changelog": {
     "title": "Changelog",

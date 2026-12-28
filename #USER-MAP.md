@@ -71,10 +71,13 @@ Section
 
 Component-Name:                     Description:
 
-Info-Helpers
+Info-Helpers / Tooltip
 ``MiniInfoIcon.vue``                mini inline-info-icon with ``q-tooltip``
-``ButtonInfoTooltip.vue``           info-button with ``q-tooltip``
-``ButtonInfoDialog.vue``            Info hinter Button; mini = kleines Icon, mobil Bottom-Sheet.
+^-> designs: info (grau) (default), warning (gelb), error (rot)
+``ButtonInfoTooltip.vue``           info-icon + hover = ``q-tooltip`` + click = opens ``q-tooltip``
+``ButtonInfoDialog.vue``            info-btn + hover = ``q-tooltip`` + click = opens dialog, mobil bottom-sheet.
+``QTooltipWrapper.vue``
+
 Input-Fields
 ``RichTextInput.vue``               rich text editor for multiline-text
 Multi-Select/Button-Groups
@@ -94,6 +97,9 @@ ColorInputFIeld, ColorSwatchPicker
 DateNavigation, DatePeriodPicker
 
 #### UI HELPERS
+``keybindService.js`` -> ``registerKeybind``
+^-> F1 = ``keybindHelpDialog``
+
 ``LanguageMenuButton.vue``          change global app language
 ``LanguageTextEditorButton.vue``    user-specific translations for individual input fields
 
@@ -435,6 +441,14 @@ store: ``hgc-events`` (globaler history store für statistiken & punkte)
 
 Tagesdaten über ``suncalc``
 Geodaten über ``Open-Meteo-Geocoding``
+
+##### Animation: Buffs
+
+Effekt	Name	Auslöser im echten Leben	Stufen (Beispiel)
+Feuer	In Flammen	Bewegung: Workout, Radfahren, zügiger Spaziergang	1 / 10 / 30 Min
+Glück	Glückssträhne	Streaks, Level-up, ein lange aufgeschobenes To-do erledigt	3 / 7 / 30 Tage
+Heilung	Regeneration	Essen, Wasser trinken, Schlaf, Pause, frische Luft	eine Quelle / zwei / drei am Tag
+Schaden	Erschöpfung (Debuff)	zu wenig Schlaf, stundenlang sitzen, lange ohne Pause am Bildschirm	leicht / mittel / stark
 
 #### Gedanken
 

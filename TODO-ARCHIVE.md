@@ -1280,3 +1280,9 @@ Danach erscheint der Timer bei Ablauf mit
 - [x] Freie Reihen-Auswahl statt vier fester Modi: Dialog mit Checkboxen (Basis, Vitamine, Mengen- & Spurenelemente), Bulk „Alle / Basis / Alle Mikros / Keine“, Warnung ab 9 Linien; v1-Modi bleiben Presets.
 - [x] Auswahl (`nutritionSeries`) und Skala (`nutritionScale` = `percent`/`absolute`) in `hgc-statistics-ui`; Chart unterstützt per-Serie `target`/`factor`/`precision` und absolute Y-Achse.
 - [x] Mikro-Tageswerte nur laden, wenn eine Mikro-Reihe sichtbar ist; Tooltip bei vielen Reihen auf Top 8 + Rest begrenzt.
+
+# Game Loop 1.0 - Phase 1 erledigt (27.12.2026)
+- [x] **`A` 🟨 🟠 · 27.12.2026:** **Phase 1:** `today-goals` v1 (Dailies + offene Hauptlog-Quests, direkt abhaken/Rückbuchung über gemeinsame Helfer), Abschluss-Feedback (ruhiger Toast bei Zeilen-Abschluss, „Alles erledigt“ einmal pro Tag) und „Tagesrückblick“-Button zur Storyline. Details: `concepts.md` C-12 / `AI-README.md` „Tagesloop Phase 1“.
+
+# Buff-Fenster (HUD) erledigt (28.12.2026)
+- [x] **`B` 🟩 🟡 · 28.12.2026:** Vor Phase B – Buff-Fenster: Toggle „Buff-Fenster anzeigen“ auf `/buffs` (global gespeichert), globaler HUD-Layer unten rechts (quadratische Kacheln, Icon, clockwise ablaufender SVG-Rand, Tooltip), Memory-Runtime mit 30-s-Vorschau/Auto-Expire und globalen Buff-Animationen. Details: `concepts.md` C-13.

@@ -4,10 +4,6 @@
 
 ## Ältere Commits
 
-<!-- hgc-commit:691e71e62caab0b7b66d1f90e7f821942ee7904a -->
-### 691e71e · 12.12.2026
-skilltrees overhaul v0.3
-
 <!-- hgc-commit:dd1d89a0866e6dbcf3c77c3059510e0482b58ba5 -->
 ### dd1d89a · 09.12.2026
 skilltrees overhaul v0.2

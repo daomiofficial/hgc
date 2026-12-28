@@ -2,14 +2,16 @@
   Brücke zwischen Buff-Definition und Animations-Overlay.
 
   `animation.kind` wählt das Overlay (`fire` = FireOverlay, `light-coins` =
-  LightCoinsOverlay); alle übrigen Felder werden als Props durchgereicht.
-  Später kann dieselbe Brücke von der globalen Buff-Layer genutzt werden.
+  LightCoinsOverlay, `heal` = HealOverlay, `damage` = DamageOverlay); alle
+  übrigen Felder werden als Props durchgereicht. Die globale Buff-Layer nutzt
+  dieselbe Brücke.
 -->
 <template>
   <FireOverlay
     v-if="animation?.kind === 'fire'"
     :active="active"
     :variant="animation.variant || 'embers'"
+    :over-header="overHeader"
     :fade-out="fadeOut"
   />
 
@@ -21,16 +23,36 @@
     :size-scale="Number(animation.sizeScale) || 1"
     :spin-scale="Number(animation.spinScale) || 1"
     :fall-scale="Number(animation.fallScale) || 1"
+    :over-header="overHeader"
+  />
+
+  <HealOverlay
+    v-else-if="animation?.kind === 'heal'"
+    :active="active"
+    :variant="animation.variant || 'neon'"
+    :over-header="overHeader"
+    :fade-out="fadeOut"
+  />
+
+  <DamageOverlay
+    v-else-if="animation?.kind === 'damage'"
+    :active="active"
+    :variant="animation.variant || 'edge'"
+    :over-header="overHeader"
+    :fade-out="fadeOut"
   />
 </template>
 
 <script setup>
 import FireOverlay from '@/components/overlay/FireOverlay.vue'
 import LightCoinsOverlay from '@/components/overlay/LightCoinsOverlay.vue'
+import HealOverlay from '@/components/overlay/HealOverlay.vue'
+import DamageOverlay from '@/components/overlay/DamageOverlay.vue'
 
 defineProps({
   active: {type: Boolean, default: false},
   animation: {type: Object, default: null},
+  overHeader: {type: Boolean, default: false},
   fadeOut: {type: Number, default: 900}
 })
 </script>

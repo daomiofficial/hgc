@@ -647,6 +647,57 @@
             </div>
 
             <div
+              v-else-if="entry.kind === 'today-review'"
+              class="storyline__entry storyline__entry--rewards"
+              :class="revealClass(entry.id)"
+              :style="revealStyle(entry.id)"
+            >
+              <div class="storyline__review-card">
+                <div class="storyline__review-head">
+                  <q-icon name="mdi-weather-sunny" size="16px" color="primary"/>
+                  <span>Heute geschafft</span>
+                  <span class="storyline__review-time">
+                    {{ formatTime(entry.at) }}
+                  </span>
+                </div>
+
+                <div class="storyline__review-grid">
+                  <div class="storyline__review-stat">
+                    <span class="storyline__review-label">XP heute</span>
+                    <span class="storyline__review-value">
+                      +{{ formatReviewNumber(entry.review?.xp) }} XP
+                    </span>
+                  </div>
+
+                  <div class="storyline__review-stat">
+                    <span class="storyline__review-label">Tagesziele</span>
+                    <span class="storyline__review-value">
+                      {{ reviewGoalsLabel(entry.review) }}
+                    </span>
+                  </div>
+
+                  <div class="storyline__review-stat">
+                    <span class="storyline__review-label">Schlaf</span>
+                    <span class="storyline__review-value">
+                      {{ reviewSleepLabel(entry.review) }}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  v-if="reviewDetails(entry.review)"
+                  class="storyline__review-details"
+                >
+                  {{ reviewDetails(entry.review) }}
+                </div>
+
+                <div class="storyline__review-summary">
+                  {{ reviewSummary(entry.review) }}
+                </div>
+              </div>
+            </div>
+
+            <div
               v-else
               class="storyline__entry"
               :class="[
@@ -1843,6 +1894,7 @@ import {
   normalizeMdiIconName
 } from '@/utils/iconUtils'
 import {showNotification} from '@/utils/notificationHelper'
+import {formatDuration} from '@/utils/timeUtils'
 import {isRichTextEmpty} from '@/utils/richText'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 
@@ -3437,6 +3489,59 @@ function formatDateTime(timestamp) {
     hour: '2-digit',
     minute: '2-digit'
   })
+}
+
+function formatReviewNumber(value) {
+  return Math.max(0, Math.round(Number(value) || 0)).toLocaleString('de-DE')
+}
+
+function reviewGoalsLabel(review) {
+  const total = Math.max(0, Math.round(Number(review?.goalsTotal) || 0))
+
+  if (total <= 0) {
+    return 'Noch keine Ziele'
+  }
+
+  const done = Math.min(total, Math.max(0, Math.round(Number(review?.goalsDone) || 0)))
+
+  return `${done} / ${total}`
+}
+
+function reviewSleepLabel(review) {
+  const minutes = Math.max(0, Math.round(Number(review?.sleepMinutes) || 0))
+
+  return minutes > 0 ? formatDuration(minutes * 60) : '—'
+}
+
+function reviewDetails(review) {
+  const parts = []
+  const dailiesTotal = Math.max(0, Math.round(Number(review?.dailiesTotal) || 0))
+  const questsTotal = Math.max(0, Math.round(Number(review?.questsTotal) || 0))
+
+  if (dailiesTotal > 0) {
+    parts.push(`Dailies ${Math.min(dailiesTotal, Math.max(0, Math.round(Number(review?.dailiesDone) || 0)))} / ${dailiesTotal}`)
+  }
+
+  if (questsTotal > 0) {
+    parts.push(`Quests ${Math.min(questsTotal, Math.max(0, Math.round(Number(review?.questsDone) || 0)))} / ${questsTotal}`)
+  }
+
+  return parts.join(' · ')
+}
+
+function reviewSummary(review) {
+  const total = Math.max(0, Math.round(Number(review?.goalsTotal) || 0))
+  const done = Math.min(total, Math.max(0, Math.round(Number(review?.goalsDone) || 0)))
+
+  if (total > 0 && done === total) {
+    return 'Alle Tagesziele erledigt – stark!'
+  }
+
+  if (total > 0) {
+    return `Du hast heute ${done} von ${total} Tageszielen erledigt.`
+  }
+
+  return 'Heute sind noch keine Tagesziele erledigt.'
 }
 
 /**
@@ -7797,6 +7902,102 @@ body.body--light .storyline-page__wrapper :deep(.wrapper-header) {
 
   .storyline__quick-button-subtitle {
     display: none;
+  }
+}
+
+/* Kompakter, read-only Tagesrückblick („Heute geschafft“). */
+.storyline__review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  width: min(100%, 420px);
+  padding: 12px 14px;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--q-primary) 28%,
+    transparent
+  );
+  border-radius: 12px;
+  background: color-mix(
+    in srgb,
+    var(--q-primary) 8%,
+    transparent
+  );
+}
+
+.storyline__review-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.storyline__review-time {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.55;
+}
+
+.storyline__review-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.storyline__review-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.storyline__review-label {
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.storyline__review-value {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storyline__review-details {
+  font-size: 10px;
+  opacity: 0.62;
+}
+
+.storyline__review-summary {
+  font-size: 11px;
+  line-height: 1.35;
+  opacity: 0.8;
+}
+
+@media (max-width: 599px) {
+  .storyline__review-grid {
+    gap: 5px;
+  }
+
+  .storyline__review-stat {
+    padding: 6px 5px;
+  }
+
+  .storyline__review-value {
+    font-size: 11px;
   }
 }
 </style>

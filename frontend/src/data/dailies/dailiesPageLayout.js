@@ -53,6 +53,7 @@ export const TODAY_MODULE_ICONS = Object.freeze({
   'today-quick': 'mdi-lightning-bolt-outline',
   'today-data': 'mdi-chart-timeline-variant',
   'today-bars': 'mdi-target',
+  'today-goals': 'mdi-format-list-checks',
   'today-focus': 'mdi-sitemap-outline',
   'today-achievements': 'mdi-trophy-outline'
 })
@@ -64,11 +65,13 @@ export const TODAY_MODULE_TYPES = Object.freeze([
   'today-quick',
   'today-data',
   'today-bars',
+  'today-goals',
   'today-focus',
   'today-achievements'
 ])
 
 export const TODAY_OPENER_SEED_ID = 'seed-today-opener-sleep'
+export const TODAY_GOALS_SEED_ID = 'seed-today-goals'
 
 export const DAILIES_MODULE_ICONS = Object.freeze({
   ...Object.fromEntries(
@@ -102,6 +105,49 @@ export function resolveTodayBarsConfig(data) {
 export function normalizeTodayBarsData(data) {
   const target = isPlainObject(data) ? data : {}
   target.bars = resolveTodayBarsConfig(target).bars
+  return target
+}
+
+/**
+ * Liest die `today-goals`-Konfiguration ohne Mutation.
+ * `sources` schaltet Dailies/Quests, `openKey` merkt die offene Zeile,
+ * `multiOpen` erlaubt mehrere offene Zeilen, `feedback` steuert ruhige
+ * Abschlussmeldungen, `celebratedDate` verhindert doppelte Feiern pro Tag.
+ */
+export function resolveTodayGoalsConfig(data) {
+  const sources = isPlainObject(data?.sources) ? data.sources : {}
+  const rawLimit = Number(data?.showAllLimit)
+  const limit = Number.isFinite(rawLimit) && rawLimit >= 1
+    ? Math.min(50, Math.floor(rawLimit))
+    : 6
+
+  return {
+    sources: {
+      dailies: typeof sources.dailies === 'boolean' ? sources.dailies : true,
+      quests: typeof sources.quests === 'boolean' ? sources.quests : true
+    },
+    openKey: data?.openKey === 'dailies' || data?.openKey === 'quests'
+      ? data.openKey
+      : '',
+    multiOpen: data?.multiOpen === true,
+    showAllLimit: limit,
+    feedback: data?.feedback !== false,
+    celebratedDate: typeof data?.celebratedDate === 'string'
+      ? data.celebratedDate.trim()
+      : ''
+  }
+}
+
+/** Normalisiert `today-goals` in-place (Store-Load und Schreibpfade). */
+export function normalizeTodayGoalsData(data) {
+  const target = isPlainObject(data) ? data : {}
+  const resolved = resolveTodayGoalsConfig(target)
+  target.sources = resolved.sources
+  target.openKey = resolved.openKey
+  target.multiOpen = resolved.multiOpen
+  target.showAllLimit = resolved.showAllLimit
+  target.feedback = resolved.feedback
+  target.celebratedDate = resolved.celebratedDate
   return target
 }
 
@@ -279,6 +325,10 @@ export function createTodayModuleData(type, title = '') {
     return normalizeTodayBarsData({title})
   }
 
+  if (type === 'today-goals') {
+    return normalizeTodayGoalsData({title})
+  }
+
   if (type === 'today-data') {
     return normalizeTodayDataData({title})
   }
@@ -404,6 +454,10 @@ export function normalizeDailiesModule(entry, fallbackId = '') {
       normalizeTodayBarsData(data)
       break
 
+    case 'today-goals':
+      normalizeTodayGoalsData(data)
+      break
+
     case 'today-data':
       normalizeTodayDataData(data)
       break
@@ -490,6 +544,7 @@ export function createModuleData(type, {title = '', barColor = ''} = {}) {
       return {title, items: []}
     case 'today-opener':
     case 'today-bars':
+    case 'today-goals':
     case 'today-data':
     case 'today-quote':
     case 'today-random':
@@ -529,14 +584,34 @@ export function createLegacyDailiesSeedModules() {
 }
 
 /**
- * Seed-Reihenfolge (nur frische Keys): Schnellstart (Sleep-Opener) →
- * Impuls → Überrasch mich → Schnellzugriff → Tagesdaten → Tagesziele →
- * Dailies → Erfolge. Feste IDs halten den Seed über Reloads deterministisch.
+ * Seed-Stand nach dem Sleep-Opener (vor `today-goals`). Dient der einmaligen
+ * Migration exakt unveränderter Seiten; nicht für neue Seeds verwenden.
  */
-export function createDailiesSeedModules() {
+export function createPreGoalsDailiesSeedModules() {
   return [
     createModuleEntry('today-opener', {id: TODAY_OPENER_SEED_ID}),
     ...createLegacyDailiesSeedModules()
+  ]
+}
+
+/**
+ * Seed-Reihenfolge (nur frische Keys): Schnellstart (Sleep-Opener) →
+ * Impuls → Überrasch mich → Schnellzugriff → Tagesdaten → Tagesfortschritt →
+ * Tagesziele → Dailies → Erfolge. Feste IDs halten den Seed über Reloads
+ * deterministisch.
+ */
+export function createDailiesSeedModules() {
+  const modules = createLegacyDailiesSeedModules()
+  const barsIndex = modules.findIndex(entry => entry.id === 'seed-today-bars')
+  const insertAt = barsIndex >= 0 ? barsIndex + 1 : modules.length
+
+  modules.splice(insertAt, 0, createModuleEntry('today-goals', {
+    id: TODAY_GOALS_SEED_ID
+  }))
+
+  return [
+    createModuleEntry('today-opener', {id: TODAY_OPENER_SEED_ID}),
+    ...modules
   ]
 }
 
@@ -589,6 +664,32 @@ export function isLegacyDailiesSeedLayout(modules) {
 
   return stableStringify(modules.map(moduleComparable)) ===
     stableStringify(legacy.map(moduleComparable))
+}
+
+/**
+ * Erkennt den exakten Seed-Stand mit Sleep-Opener, aber ohne `today-goals`.
+ * Nur dieser unveränderte Stand bekommt das neue Modul einmalig dazu.
+ */
+export function isPreGoalsDailiesSeedLayout(modules) {
+  if (!Array.isArray(modules)) {
+    return false
+  }
+
+  if (modules.some(entry => (
+    entry?.type === 'today-goals' ||
+    entry?.id === TODAY_GOALS_SEED_ID
+  ))) {
+    return false
+  }
+
+  const previous = createPreGoalsDailiesSeedModules()
+
+  if (modules.length !== previous.length) {
+    return false
+  }
+
+  return stableStringify(modules.map(moduleComparable)) ===
+    stableStringify(previous.map(moduleComparable))
 }
 
 // endregion DEFAULTS

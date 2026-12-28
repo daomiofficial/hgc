@@ -1,22 +1,33 @@
 <template>
   <span @click="showTooltip = !showTooltip">
-    <b class="text-primary">{{ text }}</b>
+    <b v-if="text" class="text-primary">{{ text }}</b>
 
-    <q-icon name="mdi-help-circle" class="vertical-top" color="primary" size="10px" />
+    <q-icon
+      name="mdi-help-circle"
+      :class="{'vertical-top': Boolean(text)}"
+      color="primary"
+      size="10px"
+    />
 
-    <q-tooltip v-model="showTooltip">
+    <QTooltipWrapper
+      :model-value="showTooltip"
+      :delay="300"
+      @update:model-value="value => showTooltip = value"
+    >
       <slot />
-    </q-tooltip>
+    </QTooltipWrapper>
   </span>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 
+import QTooltipWrapper from '@/components/general/QTooltipWrapper.vue'
+
 defineProps({
   text: {
     type: String,
-    required: true
+    default: ''
   }
 })
 

@@ -10,6 +10,7 @@
     <note-module v-else-if="type === 'note'" :id="id" />
     <today-opener-module v-else-if="type === 'today-opener'" :id="id" />
     <today-bars-module v-else-if="type === 'today-bars'" :id="id" />
+    <today-goals-module v-else-if="type === 'today-goals'" :id="id" />
     <today-data-module v-else-if="type === 'today-data'" :id="id" />
     <today-quote-module v-else-if="type === 'today-quote'" :id="id" />
     <today-random-module v-else-if="type === 'today-random'" :id="id" />
@@ -31,6 +32,7 @@ import BarModule from '@/components/RLG/modules/BarModule.vue'
 import VitalsModule from '@/components/RLG/modules/VitalsModule.vue'
 import TodayOpenerModule from '@/components/dailies/TodayOpenerModule.vue'
 import TodayBarsModule from '@/components/dailies/TodayBarsModule.vue'
+import TodayGoalsModule from '@/components/dailies/TodayGoalsModule.vue'
 import TodayDataModule from '@/components/dailies/TodayDataModule.vue'
 import TodayQuoteModule from '@/components/dailies/TodayQuoteModule.vue'
 import TodayRandomModule from '@/components/dailies/TodayRandomModule.vue'

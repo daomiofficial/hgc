@@ -1529,6 +1529,7 @@
         >
           <q-tooltip>
             {{ isEditMode ? 'Bearbeitung beenden' : 'Bearbeitung aktivieren' }}
+            <KeyHint id="skilltree.edit-toggle"/>
           </q-tooltip>
         </SkillTreeToolbarButton>
 
@@ -1595,6 +1596,7 @@
         >
           <q-tooltip>
             Knotenpunkt hinzufügen
+            <KeyHint id="skilltree.add-menu"/>
           </q-tooltip>
 
           <q-menu
@@ -1628,6 +1630,10 @@
                   />
                 </q-item-section>
               </q-item>
+
+              <div class="skill-add-menu__hint">
+                W/S oder Pfeile · Enter · Esc
+              </div>
 
               <q-separator/>
 
@@ -5484,6 +5490,7 @@ import SkillDetailText from '@/components/skilltree/SkillDetailText.vue'
 import TitleVariantsMenu from '@/components/skilltree/TitleVariantsMenu.vue'
 import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
 import {trackSkillProgress} from '@/services/tracking/trackSkillProgress'
+import {registerKeybind} from '@/services/keybinds/keybindService'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
 import SkillClassNode from '@/components/skilltree/SkillClassNode.vue'
 import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.vue'
@@ -5498,6 +5505,7 @@ import BtnTabs from '@/components/button/BtnTabs.vue'
 import SkillStepControls from '@/components/skilltree/SkillStepControls.vue'
 import SkillTeleportNode from '@/components/skilltree/SkillTeleportNode.vue'
 import MiniInfoIcon from '@/components/general/MiniInfoIcon.vue'
+import KeyHint from '@/components/general/KeyHint.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import IconImageMenu from '@/components/general/IconImageMenu.vue'
 import SkillTreeToolbarButton from '@/components/skilltree/SkillTreeToolbarButton.vue'
@@ -6812,10 +6820,67 @@ function runAddMenuAction(action) {
   }
 }
 
-watch(showAddMenu, open => {
-  if (!open) {
-    persistAddMenu.value = false
+const addMenuActiveIndex = ref(0)
+
+function getAddMenuActions() {
+  return [
+    ...document.querySelectorAll(
+      '.skill-add-menu .q-item[tabindex="0"]:not(.disabled)'
+    )
+  ]
+}
+
+function setAddMenuActive(index) {
+  const actions = getAddMenuActions()
+
+  if (!actions.length) {
+    addMenuActiveIndex.value = 0
+    return
   }
+
+  const next = ((index % actions.length) + actions.length) % actions.length
+
+  addMenuActiveIndex.value = next
+
+  actions.forEach((element, actionIndex) => {
+    const active = actionIndex === next
+
+    element.classList.toggle('skill-add-menu__action--active', active)
+
+    if (active) {
+      element.scrollIntoView({block: 'nearest'})
+    }
+  })
+}
+
+function moveAddMenuActive(delta) {
+  setAddMenuActive(addMenuActiveIndex.value + delta)
+}
+
+function runActiveAddMenuAction() {
+  const actions = getAddMenuActions()
+  const active = actions[addMenuActiveIndex.value]
+
+  if (active) {
+    active.click()
+  }
+}
+
+function clearAddMenuActive() {
+  document.querySelectorAll('.skill-add-menu__action--active').forEach(element => {
+    element.classList.remove('skill-add-menu__action--active')
+  })
+}
+
+watch(showAddMenu, open => {
+  if (open) {
+    addMenuActiveIndex.value = 0
+    nextTick(() => setAddMenuActive(0))
+    return
+  }
+
+  persistAddMenu.value = false
+  clearAddMenuActive()
 })
 
 // Während des Auto-Layouts werden Karten/Subtree-Frames animiert. Die
@@ -11398,12 +11463,11 @@ onUnmounted(() => {
 
   window.removeEventListener('wheel', preventBrowserZoom, {capture: true})
   window.removeEventListener('keydown', preventBrowserZoomKeys, {capture: true})
+  disposeSkillTreeKeybinds()
   window.removeEventListener('keydown', handleSelectionPanKeyDown)
   window.removeEventListener('keyup', handleSelectionPanKeyUp)
   window.removeEventListener('keydown', handleMultiSelectKeyDown)
   window.removeEventListener('keyup', handleMultiSelectKeyUp)
-  window.removeEventListener('keydown', handleClipboardKeydown)
-  window.removeEventListener('keydown', handleHistoryKeydown)
   clearTimeout(treeHistoryTimer)
   window.removeEventListener('pointermove', syncMultiSelectModifier)
   window.removeEventListener('blur', resetMultiSelectModifier)
@@ -11412,7 +11476,6 @@ onUnmounted(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
   window.removeEventListener('resize', updateViewportWidth)
   window.removeEventListener('resize', handleSettingsMenuResize)
-  window.removeEventListener('keydown', handleLearningTourKeydown)
 
   stopLearningTour()
 })
@@ -11460,69 +11523,210 @@ function isTypingTarget (target) {
     Boolean(target?.isContentEditable)
 }
 
-/**
- * Strg/Cmd+C kopiert die Auswahl, Strg/Cmd+V fügt sie ein – nur im Canvas,
- * nicht in Eingabefeldern und nicht, solange ein Dialog sichtbar ist.
- * Ohne Auswahl macht Strg+C nichts (Kopieren richtet sich nach dem Select).
- */
-function hasVisibleDialog () {
-  return [...document.querySelectorAll('.q-dialog')]
-    .some(dialog => dialog.getClientRects().length > 0)
+const skillTreeKeybindDisposers = []
+
+function addSkillTreeKeybind(definition) {
+  skillTreeKeybindDisposers.push(registerKeybind({
+    scope: 'skilltree',
+    group: 'Skilltree',
+    ...definition
+  }))
 }
 
-function handleClipboardKeydown (event) {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.repeat) {
-    return
+function disposeSkillTreeKeybinds() {
+  while (skillTreeKeybindDisposers.length) {
+    skillTreeKeybindDisposers.pop()()
   }
+}
 
-  // Nur echte Texteingaben: ein fokussierter Toolbar-Button darf Strg+C/V
-  // nicht schlucken (isTypingTarget zählt auch BUTTON).
-  const target = event.target
-  const tag = target?.tagName
-
-  if (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
-    target?.isContentEditable
-  ) {
-    return
-  }
-
-  const key = event.key?.toLowerCase()
-
-  if (key !== 'c' && key !== 'v') {
-    return
-  }
-
+function handleSkillTreeCopyKeybind() {
   if (isHydrating.value) {
-    return
+    return false
   }
 
-  // Offene Dialoge haben eigene Tastaturpfade (Formulare, Textauswahl).
-  if (hasVisibleDialog()) {
-    return
+  // Eine echte Textauswahl gehört dem Browser (Text kopieren).
+  const selection = window.getSelection()
+
+  if (selection && !selection.isCollapsed && selection.toString().trim()) {
+    return false
   }
 
-  if (key === 'c') {
-    // Eine echte Textauswahl gehört dem Browser (Text kopieren).
-    const selection = window.getSelection()
+  copySelectedNodes()
+  return true
+}
 
-    if (selection && !selection.isCollapsed && selection.toString().trim()) {
-      return
-    }
-
-    event.preventDefault()
-    copySelectedNodes()
-    return
-  }
-
-  if (!isEditMode.value) {
-    return
-  }
-
-  event.preventDefault()
+function handleSkillTreePasteKeybind() {
   pasteSkill()
+  return true
+}
+
+function registerSkillTreeKeybinds() {
+  addSkillTreeKeybind({
+    id: 'skilltree.edit-toggle',
+    keys: ['e'],
+    shift: false,
+    label: 'Bearbeitung umschalten',
+    priority: 20,
+    ignoreRepeat: true,
+    enabled: () => !isHydrating.value,
+    handler: () => {
+      isEditMode.value = !isEditMode.value
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.add-menu',
+    keys: ['+'],
+    label: 'Hinzufügen-Menü öffnen',
+    priority: 20,
+    ignoreRepeat: true,
+    enabled: () => !isHydrating.value && isEditMode.value,
+    handler: () => {
+      showAddMenu.value = true
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.add-menu-prev',
+    keys: ['ArrowUp', 'w'],
+    label: 'Menü: vorheriger Eintrag',
+    priority: 40,
+    allowInMenu: true,
+    enabled: () => showAddMenu.value,
+    handler: () => moveAddMenuActive(-1)
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.add-menu-next',
+    keys: ['ArrowDown', 's'],
+    label: 'Menü: nächster Eintrag',
+    priority: 40,
+    allowInMenu: true,
+    enabled: () => showAddMenu.value,
+    handler: () => moveAddMenuActive(1)
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.add-menu-run',
+    keys: ['Enter', 'Space'],
+    label: 'Menü: Eintrag ausführen',
+    priority: 40,
+    allowInMenu: true,
+    enabled: () => showAddMenu.value,
+    handler: event => {
+      if (event.target?.closest?.('.skill-add-menu__persist')) {
+        return false
+      }
+
+      runActiveAddMenuAction()
+      return true
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.add-menu-close',
+    keys: ['Escape'],
+    label: 'Menü schließen',
+    priority: 40,
+    allowInMenu: true,
+    enabled: () => showAddMenu.value,
+    handler: () => {
+      showAddMenu.value = false
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.copy',
+    keys: ['c'],
+    mod: true,
+    label: 'Auswahl kopieren',
+    priority: 30,
+    ignoreRepeat: true,
+    handler: handleSkillTreeCopyKeybind
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.paste',
+    keys: ['v'],
+    mod: true,
+    label: 'Kopierte Nodes einfügen',
+    priority: 30,
+    ignoreRepeat: true,
+    enabled: () => isEditMode.value,
+    handler: handleSkillTreePasteKeybind
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.undo',
+    keys: ['z'],
+    mod: true,
+    shift: false,
+    label: 'Rückgängig',
+    priority: 30,
+    ignoreRepeat: true,
+    handler: () => {
+      undoSkillTree()
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.redo-z',
+    keys: ['z'],
+    mod: true,
+    shift: true,
+    label: 'Wiederholen',
+    priority: 30,
+    ignoreRepeat: true,
+    handler: () => {
+      redoSkillTree()
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.redo-y',
+    keys: ['y'],
+    mod: true,
+    shift: false,
+    label: 'Wiederholen',
+    priority: 30,
+    ignoreRepeat: true,
+    handler: () => {
+      redoSkillTree()
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.tour-prev',
+    keys: ['ArrowUp', 'ArrowLeft', 'w', 'a'],
+    label: 'Tour: vorheriger Skill',
+    priority: 15,
+    enabled: () => learningTour.value.active,
+    handler: () => {
+      learningTourStep(-1)
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.tour-next',
+    keys: ['ArrowDown', 'ArrowRight', 's', 'd'],
+    label: 'Tour: nächster Skill',
+    priority: 15,
+    enabled: () => learningTour.value.active,
+    handler: () => {
+      learningTourStep(1)
+    }
+  })
+
+  addSkillTreeKeybind({
+    id: 'skilltree.tour-stop',
+    keys: ['Escape'],
+    label: 'Tour beenden',
+    priority: 15,
+    enabled: () => learningTour.value.active,
+    handler: () => {
+      stopLearningTour()
+    }
+  })
 }
 
 function handleSelectionPanKeyDown (event) {
@@ -11769,12 +11973,11 @@ onMounted(async () => {
   // es auch bei gestoppter Propagation noch greift).
   window.addEventListener('wheel', preventBrowserZoom, {passive: false, capture: true})
   window.addEventListener('keydown', preventBrowserZoomKeys, {capture: true})
+  registerSkillTreeKeybinds()
   window.addEventListener('keydown', handleSelectionPanKeyDown)
   window.addEventListener('keyup', handleSelectionPanKeyUp)
   window.addEventListener('keydown', handleMultiSelectKeyDown)
   window.addEventListener('keyup', handleMultiSelectKeyUp)
-  window.addEventListener('keydown', handleClipboardKeydown)
-  window.addEventListener('keydown', handleHistoryKeydown)
   window.addEventListener('pointermove', syncMultiSelectModifier)
   window.addEventListener('blur', resetMultiSelectModifier)
   window.addEventListener('blur', handleWindowBlur)
@@ -11782,7 +11985,6 @@ onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload)
   window.addEventListener('resize', updateViewportWidth)
   window.addEventListener('resize', handleSettingsMenuResize)
-  window.addEventListener('keydown', handleLearningTourKeydown)
 
   isHydrating.value = true
 
@@ -12677,47 +12879,6 @@ function redoSkillTree() {
   applyTreeHistorySnapshot(next)
 
   return true
-}
-
-/**
- * Strg+Z = Undo, Strg+Y / Strg+Umschalt+Z = Redo (Mac: Cmd). Textfelder
- * behalten ihr natives Undo; offene Dialoge gehen vor.
- */
-function handleHistoryKeydown(event) {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.repeat) {
-    return
-  }
-
-  const target = event.target
-
-  if (
-    target?.tagName === 'INPUT' ||
-    target?.tagName === 'TEXTAREA' ||
-    target?.isContentEditable
-  ) {
-    return
-  }
-
-  if (hasVisibleDialog()) {
-    return
-  }
-
-  const key = String(event.key || '').toLowerCase()
-  const isRedo = (key === 'y' && !event.shiftKey) || (key === 'z' && event.shiftKey)
-  const isUndo = key === 'z' && !event.shiftKey
-
-  if (!isUndo && !isRedo) {
-    return
-  }
-
-  event.preventDefault()
-  event.stopPropagation()
-
-  if (isRedo) {
-    redoSkillTree()
-  } else {
-    undoSkillTree()
-  }
 }
 
 // Verlauf bei gesenkter Einstellung sofort beschneiden.
@@ -19691,41 +19852,6 @@ watch(
   }
 )
 
-function handleLearningTourKeydown(event) {
-  if (!learningTour.value.active) {
-    return
-  }
-
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    stopLearningTour()
-    return
-  }
-
-  // Nicht in Eingaben/Editoren mitnavigieren.
-  const target = event.target
-
-  if (
-    target instanceof Element &&
-    target.closest(
-      '.q-menu, .q-dialog, input, textarea, select, [contenteditable="true"]'
-    )
-  ) {
-    return
-  }
-
-  const key = event.key.toLowerCase()
-  const previous = ['arrowup', 'arrowleft', 'w', 'a'].includes(key)
-  const next = ['arrowdown', 'arrowright', 's', 'd'].includes(key)
-
-  if (!previous && !next) {
-    return
-  }
-
-  event.preventDefault()
-  learningTourStep(previous ? -1 : 1)
-}
-
 watch(activeSkillTreeId, () => stopLearningTour())
 
 // Handles wechseln mit dem Baum-Modus (links/rechts/center): Bounds neu messen.
@@ -23920,6 +24046,18 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
 
 .skill-add-menu__header {
   min-height: 40px;
+}
+
+.skill-add-menu__hint {
+  padding: 0 16px 5px;
+
+  font-size: 10px;
+  opacity: 0.55;
+}
+
+.skill-add-menu .q-item.skill-add-menu__action--active {
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--q-primary);
 }
 
 // SKILLTREE-MENÜ

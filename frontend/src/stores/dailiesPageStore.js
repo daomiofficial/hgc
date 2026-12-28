@@ -20,11 +20,12 @@ import {defineStore} from 'pinia'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {
-  TODAY_OPENER_SEED_ID,
+  TODAY_GOALS_SEED_ID,
   createDailiesSeedModules,
   createModuleEntry,
   extractDailiesLayoutList,
   isLegacyDailiesSeedLayout,
+  isPreGoalsDailiesSeedLayout,
   normalizeDailiesModule
 } from '@/data/dailies/dailiesPageLayout'
 
@@ -134,15 +135,33 @@ export const useDailiesPageStore = defineStore(STORE_KEY, () => {
 
     dataProtection.locked = false
 
-    // Einmalige Seed-Migration: Nur ein exakt unverändertes altes
-    // Seed-Layout bekommt den neuen Sleep-Opener vorangestellt. Jede
-    // Nutzer-Anpassung bleibt unangetastet; ein vorhandener Opener (oder
-    // erneuter Load nach erfolgreicher Migration) verhindert Doppelung.
+    // Einmalige Seed-Migrationen: Nur exakt unveränderte Seed-Stände
+    // bekommen neue Module. Jede Nutzer-Anpassung bleibt unangetastet;
+    // vorhandene Module (oder ein erneuter Load nach erfolgreicher Migration)
+    // verhindern Doppelung.
+    // 1) Ganz alter Seed (ohne Sleep-Opener) → kompletter neuer Seed.
+    // 2) Bisheriger Seed (mit Opener, ohne today-goals) → goals nach bars.
+    let migrated = null
+
     if (isLegacyDailiesSeedLayout(normalized)) {
-      const migrated = [
-        createModuleEntry('today-opener', {id: TODAY_OPENER_SEED_ID}),
-        ...normalized
-      ]
+      migrated = createDailiesSeedModules()
+    } else if (isPreGoalsDailiesSeedLayout(normalized)) {
+      const next = []
+
+      for (const module of normalized) {
+        next.push(module)
+
+        if (module?.id === 'seed-today-bars' || module?.type === 'today-bars') {
+          next.push(createModuleEntry('today-goals', {
+            id: TODAY_GOALS_SEED_ID
+          }))
+        }
+      }
+
+      migrated = next
+    }
+
+    if (migrated) {
       const previousJson = JSON.stringify(normalized)
 
       modules.value = migrated

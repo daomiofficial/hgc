@@ -311,7 +311,7 @@ const questlinesTool = lifestyleTools.find(
 const communityTool = {
   link: '/community',
   titleKey: 'navigation.tools.community.title',
-  summaryKey: 'navigation.tools.community.description',
+  summaryKey: 'navigation.tools.community.summary',
   icon: 'mdi-account-group-outline'
 }
 

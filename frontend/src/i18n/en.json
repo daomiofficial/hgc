@@ -637,7 +637,7 @@
         "locationHint": "Set location for sun and moon times – stored only locally, no server.",
         "addLocation": "Enter location",
         "locationSettings": "Location settings",
-        "geoRequest": "Use current location",
+        "geoRequest": "Use my location",
         "placeSearchLabel": "Search city / country",
         "placeSearchAction": "Search place",
         "placeSearchHint": "Place search via Open-Meteo – only the search term is sent.",
@@ -646,6 +646,7 @@
         "latitude": "Latitude (°)",
         "longitude": "Longitude (°)",
         "applyLocation": "Apply coordinates",
+        "manualCoords": "Manual coordinates",
         "moonPhases": {
           "new": "New moon",
           "waxingCrescent": "Waxing crescent",
@@ -798,7 +799,8 @@
         "today-random": "Surprise me",
         "today-quick": "Quick access",
         "today-data": "Daily data",
-        "today-bars": "Daily goals",
+        "today-bars": "Daily progress",
+        "today-goals": "Today's goals",
         "today-focus": "Focus skill trees",
         "today-achievements": "Achievements"
       },
@@ -818,13 +820,14 @@
         "today-random": "Add surprise me",
         "today-quick": "Add quick access",
         "today-data": "Add daily data",
-        "today-bars": "Add daily goals",
+        "today-bars": "Add daily progress",
+        "today-goals": "Add today's goals",
         "today-focus": "Add focus skill trees",
         "today-achievements": "Add achievements"
       }
     },
     "todayBars": {
-      "title": "Daily goals",
+      "title": "Daily progress",
       "settingsTitle": "Show bars",
       "allHidden": "All bars are hidden.",
       "noDailies": "No dailies",
@@ -835,6 +838,31 @@
         "nutrition": "Nutrition",
         "sleep": "Sleep"
       }
+    },
+    "todayGoals": {
+      "title": "Today's goals",
+      "settingsTitle": "Set up today's goals",
+      "sources": "Sources",
+      "dailies": "Dailies",
+      "quests": "Quests",
+      "multiOpen": "Allow multiple open rows",
+      "feedback": "Completion feedback",
+      "allHidden": "Both sources are hidden – enable at least one in the gear menu.",
+      "emptyDailies": "No dailies set up for today.",
+      "emptyQuests": "No open quests in the main quest log.",
+      "valueDailyHint": "Value daily – open source module",
+      "valueQuestHint": "Counter quest – open quest log",
+      "subquests": "Subquests {done} / {total}",
+      "showAll": "Show all ({count})",
+      "showLess": "Show less",
+      "rowDone1": "Row complete – strong!",
+      "rowDone2": "Done. Keep it up!",
+      "rowDone3": "Nice follow-through!",
+      "allDoneTitle": "Day complete!",
+      "allDoneSubtitle": "All today's goals done",
+      "allDoneToast": "All done – your day is set!",
+      "review": "Day review",
+      "reviewOpen": "Open day review in Storyline"
     },
     "todayData": {
       "title": "Daily data",
@@ -1022,12 +1050,11 @@
     "done": "Done"
   },
   "geolocation": {
-    "request": "Get location",
-    "refresh": "Update location",
-    "localOnlyShort": "Local only – no server.",
+    "request": "Use my location",
+    "refresh": "Use my location",
     "localOnlyHint": "The location is stored only locally on this device – no server, no sync.",
     "unsupported": "Location request is not supported by this browser.",
-    "denied": "Location permission was denied.",
+    "denied": "Please allow location access.",
     "unavailable": "Location is currently unavailable.",
     "timeout": "Location request timed out.",
     "error": "Location could not be determined."
@@ -1492,6 +1519,11 @@
         "title": "Questlines",
         "caption": "Session questlines with app triggers",
         "summary": "Triggers & dialogs"
+      },
+      "community": {
+        "title": "Community Hub",
+        "caption": "Share skill trees with the community",
+        "summary": "Discover & share"
       },
       "sources": {
         "title": "Sources",
@@ -2124,29 +2156,34 @@
     "trainingType": {
       "label": "Training type",
       "statsTitle": "Statistics",
+      "rateNote": "(adjustable in profile)",
       "follow": {
         "name": "Workout",
-        "summary": "Train along - points per started minute (default 4, adjustable in the profile).",
-        "stats": "Video length, category and mastery."
+        "hint": "Follow along",
+        "summary": "4 Mastery / min",
+        "stats": "Video length · category · mastery"
       },
       "reps": {
         "name": "Sets",
-        "hint": "Sets × reps",
-        "summary": "Tracks sets × reps - useful for shorts, bits, repeat videos and tutorials.",
-        "tip": "Turn on loop and mute in the video player and do the reps along with it.",
-        "stats": "Reps, category and mastery - no video length."
+        "hint": "× reps",
+        "summary": "1 Mastery / rep",
+        "tip": "Tip: Loop + mute",
+        "tipNote": "(for tutorial video loops)",
+        "stats": "Sets × reps · category · mastery · no video length"
       },
       "tutorial": {
         "name": "Reps",
-        "summary": "Tracks reps only - useful for shorts, bits and tutorials.",
-        "tip": "Turn on loop and mute in the video player and do the reps along with it.",
-        "stats": "Reps, category and mastery - no video length."
+        "summary": "1 Mastery / rep",
+        "tip": "Tip: Loop + mute",
+        "tipNote": "(for tutorial video loops)",
+        "stats": "Reps · category · mastery · no video length"
       },
       "knowledge": {
         "name": "Knowledge",
-        "summary": "Watch only - grants 1 XP per started minute, no mastery.",
-        "tip": "Ideal for explainer and theory videos.",
-        "stats": "Video length, category and XP."
+        "hint": "Follow along",
+        "summary": "4 XP / min · no mastery",
+        "tip": "Explainer & theory videos",
+        "stats": "Video length · category · XP"
       }
     },
     "settings": {
@@ -3697,6 +3734,10 @@
     "openInTree": "Open in skill tree",
     "alsoIn": "Also in",
     "noSkill": "No skill found."
+  },
+  "keybinds": {
+    "title": "Keyboard shortcuts",
+    "empty": "No keyboard shortcuts on this page."
   },
   "changelog": {
     "title": "Changelog",

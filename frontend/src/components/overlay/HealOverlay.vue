@@ -14,6 +14,8 @@
     langsam fast vertikal aus (nur minimal randomisiert).
   • `aqua-rays-long` (HE2-5): Kopie von HE2-4, komplett langsamer/länger
     gezogen (Bänder und Sporen mit ~1,9-facher Laufzeit und Delay).
+  • `aqua-rays-long-glow` (HE2-6): Kopie von HE2-5, zusätzlich wächst pro
+    Lichtstrahl ein eigener Glow mit (wie HE2-3).
   • `breathe` (HE3): Atemlicht, mint, aufsteigende Fäden + atmender Kern.
   • `breathe-fade` (HE3-2): HE3-Kopie; Linien sind im Kern gesättigt und
     laufen nach außen in dunkles, transparenteres Grün aus (Radialmaske am
@@ -21,6 +23,8 @@
   • `neon-flex` (HE4): HE1, Linien verbiegen sich asynchron.
   • `dawn` (HE5): Sonnenaufgang, warme Lichtschäfte steigen von unten.
   • `well` (HE6): Quelle, konzentrische Ringe breiten sich aus.
+  • `well-bloom` (HE6-2): Quellblüte, versetzte weiche Ringe, wandernder
+    Glanz und aufsteigende Lichtsporen (Mint → Gold).
   • `pulse` (HE7): Herzlicht, weicher Doppelpuls mit Beat-Ringen.
 
   Richtung HE1–HE4: oben nach unten (HE3 aufsteigend). HE5–HE7 steigen.
@@ -74,7 +78,7 @@
           class="heal-overlay__orb"
         />
 
-        <template v-if="['aqua', 'aqua-grow', 'aqua-rays', 'aqua-rays-long'].includes(variant)">
+        <template v-if="['aqua', 'aqua-grow', 'aqua-rays', 'aqua-rays-long', 'aqua-rays-long-glow'].includes(variant)">
           <span
             v-for="band in bands"
             :key="band.id"
@@ -95,8 +99,12 @@
           />
         </template>
 
-        <!-- HE6 „Quelle": Kern + nach außen laufende Ringe. -->
-        <template v-if="variant === 'well'">
+        <!-- HE6 „Quelle" + Ableger: Kern + nach außen laufende Ringe. -->
+        <template v-if="['well', 'well-bloom'].includes(variant)">
+          <span
+            v-if="variant === 'well-bloom'"
+            class="heal-overlay__bloom-glow"
+          />
           <span class="heal-overlay__well-core" />
 
           <span
@@ -166,7 +174,9 @@ const props = defineProps({
   // 'aqua-rays' = HE2-4 (Kopie von HE2-2: oben verankerte, länger werdende
   // Lichtstrahlen, die sich am Ende fast vertikal ausrichten),
   // 'aqua-rays-long' = HE2-5 (Kopie von HE2-4 mit ~1,9-fach gestreckter Zeit),
+  // 'aqua-rays-long-glow' = HE2-6 (HE2-5 + Glow pro Lichtstrahl wie HE2-3),
   // 'dawn' = HE5 (Sonnenaufgang), 'well' = HE6 (Quelle/Ringe),
+  // 'well-bloom' = HE6-2 (Quellblüte),
   // 'pulse' = HE7 (Herzlicht/Doppelpuls), 'breathe-fade' = HE3-2 (HE3 mit
   // gesättigtem Kern und transparentem, dunklem Grün nach außen).
   variant: {type: String, default: 'neon'},
@@ -295,9 +305,11 @@ function buildLines() {
  */
 function buildBands() {
   const isGrow = props.variant === 'aqua-grow'
-  const isRays = props.variant === 'aqua-rays' || props.variant === 'aqua-rays-long'
-  // HE2-5: gleiche Lichtstrahlen wie HE2-4, nur die Zeitachse ist länger.
-  const rayTimeScale = props.variant === 'aqua-rays-long' ? 1.9 : 1
+  const isLongRays = ['aqua-rays-long', 'aqua-rays-long-glow'].includes(props.variant)
+  const hasStripeGlow = isGrow || props.variant === 'aqua-rays-long-glow'
+  const isRays = props.variant === 'aqua-rays' || isLongRays
+  // HE2-5/HE2-6: gleiche Lichtstrahlen wie HE2-4, nur die Zeitachse ist länger.
+  const rayTimeScale = isLongRays ? 1.9 : 1
   const count = Math.round(randomBetween(26, 40))
   const list = []
 
@@ -341,7 +353,7 @@ function buildBands() {
       style['--band-end-scale'] = endScale.toFixed(3)
     }
 
-    if (isGrow) {
+    if (hasStripeGlow) {
       // Glow-Ziel je Band: manche bleiben leise (bis 30 %), andere bis 200 %.
       const glowMax = randomBetween(0.3, 2)
       const glowScale = 1 + Math.max(0, glowMax - 1) * 0.6
@@ -349,6 +361,7 @@ function buildBands() {
       style['--glow-max'] = glowMax.toFixed(2)
       style['--glow-scale'] = glowScale.toFixed(2)
       style['--glow-duration'] = `${duration.toFixed(2)}s`
+      style['--glow-delay'] = `${delay.toFixed(2)}s`
     }
 
     list.push({id: `band-${index}`, style})
@@ -384,22 +397,35 @@ function buildShafts() {
 
 /**
  * HE6 „Quelle": konzentrische Ringe laufen langsam aus der Mitte nach außen.
+ * HE6-2 (`well-bloom`): mehr, dünnere Ringe mit gleichmäßigem Versatz.
  */
 function buildRings() {
-  const count = Math.round(randomBetween(7, 10))
+  const isBloom = props.variant === 'well-bloom'
+  const count = Math.round(isBloom ? randomBetween(9, 12) : randomBetween(7, 10))
   const list = []
 
   for (let index = 0; index < count; index += 1) {
+    const style = isBloom
+      ? {
+          '--ring-size': `${randomBetween(30, 66).toFixed(0)}vmin`,
+          '--ring-stroke': `${randomBetween(0.8, 1.8).toFixed(1)}px`,
+          '--ring-scale': randomBetween(1.8, 2.8).toFixed(2),
+          '--ring-opacity': randomBetween(0.25, 0.55).toFixed(2),
+          animationDuration: `${randomBetween(5, 7.2).toFixed(2)}s`,
+          animationDelay: `${(index * randomBetween(0.32, 0.5) + randomBetween(0, 0.25)).toFixed(2)}s`
+        }
+      : {
+          '--ring-size': `${randomBetween(34, 68).toFixed(0)}vmin`,
+          '--ring-stroke': `${randomBetween(1, 2.4).toFixed(1)}px`,
+          '--ring-scale': randomBetween(1.7, 2.6).toFixed(2),
+          '--ring-opacity': randomBetween(0.3, 0.65).toFixed(2),
+          animationDuration: `${randomBetween(4.2, 6.5).toFixed(2)}s`,
+          animationDelay: `${randomBetween(0, 2.8).toFixed(2)}s`
+        }
+
     list.push({
       id: `ring-${index}`,
-      style: {
-        '--ring-size': `${randomBetween(34, 68).toFixed(0)}vmin`,
-        '--ring-stroke': `${randomBetween(1, 2.4).toFixed(1)}px`,
-        '--ring-scale': randomBetween(1.7, 2.6).toFixed(2),
-        '--ring-opacity': randomBetween(0.3, 0.65).toFixed(2),
-        animationDuration: `${randomBetween(4.2, 6.5).toFixed(2)}s`,
-        animationDelay: `${randomBetween(0, 2.8).toFixed(2)}s`
-      }
+      style
     })
   }
 
@@ -435,8 +461,10 @@ function createMoteGroup(isBreath, idPrefix = 'mote') {
   const count = Math.round(
     isBreath ? randomBetween(10, 18) : randomBetween(18, 30)
   )
-  // HE2-5: Sporen wie HE2-4, nur langsamer (gleiche 1,9-fache Zeitstreckung).
-  const timeScale = props.variant === 'aqua-rays-long' ? 1.9 : 1
+  // HE2-5/HE2-6: Sporen wie HE2-4, nur langsamer (gleiche 1,9-fache Zeitstreckung).
+  const timeScale = ['aqua-rays-long', 'aqua-rays-long-glow'].includes(props.variant)
+    ? 1.9
+    : 1
   const list = []
 
   for (let index = 0; index < count; index += 1) {
@@ -480,7 +508,8 @@ function buildMotes() {
   neonMotes.value = []
   aquaMotes.value = []
 
-  const isBreath = props.variant === 'breathe'
+  // Atemlicht + Quellblüte: weniger, weiche, langsame Sporen.
+  const isBreath = ['breathe', 'well-bloom'].includes(props.variant)
 
   motes.value = createMoteGroup(isBreath)
 }
@@ -514,7 +543,7 @@ watch(
       buildShafts()
     }
 
-    if (props.variant === 'well') {
+    if (['well', 'well-bloom'].includes(props.variant)) {
       buildRings()
     }
 
@@ -742,7 +771,8 @@ watch(
 /* ── HE2-2: Wasser-Grün, Skew-Bänder ────────────────────────── */
 .heal-overlay--aqua .heal-overlay__band,
 .heal-overlay--aqua-rays .heal-overlay__band,
-.heal-overlay--aqua-rays-long .heal-overlay__band {
+.heal-overlay--aqua-rays-long .heal-overlay__band,
+.heal-overlay--aqua-rays-long-glow .heal-overlay__band {
   position: absolute;
   top: -30%;
 
@@ -772,7 +802,8 @@ watch(
 /* HE2-4: oben verankerte Lichtstrahlen, die nach unten länger werden und
    sich langsam fast vertikal ausrichten (kein Überdrehen in Gegenrichtung). */
 .heal-overlay--aqua-rays .heal-overlay__band,
-.heal-overlay--aqua-rays-long .heal-overlay__band {
+.heal-overlay--aqua-rays-long .heal-overlay__band,
+.heal-overlay--aqua-rays-long-glow .heal-overlay__band {
   top: var(--band-top, -16%);
 
   transform-origin: top center;
@@ -780,6 +811,11 @@ watch(
 
   animation-name: heal-band-ray;
   animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* HE2-6: sanfter ease-in-out-Einstieg wie HE2-2. */
+.heal-overlay--aqua-rays-long-glow .heal-overlay__band {
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
 }
 
 /* HE2-3: dünn starten, beim Fallen länger und etwas breiter werden. */
@@ -863,6 +899,30 @@ watch(
     opacity: min(var(--glow-max, 1), 1);
     transform: scale(var(--glow-scale, 1));
   }
+}
+
+/* HE2-6: Glow pro Lichtstrahl wie HE2-3, synchron zu Laufzeit und Delay. */
+.heal-overlay--aqua-rays-long-glow .heal-overlay__band::before {
+  content: '';
+
+  position: absolute;
+  inset: -4px;
+
+  border-radius: inherit;
+
+  background: inherit;
+
+  filter: blur(6px);
+
+  opacity: 0.1;
+
+  transform: scale(1);
+
+  animation-name: heal-band-glow;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
+  animation-duration: var(--glow-duration, 8s);
+  animation-delay: var(--glow-delay, 0s);
 }
 
 /* Summen-Glow: alle Bänder zusammen heller werden lassen. */
@@ -1115,6 +1175,100 @@ watch(
   }
 }
 
+/* ── HE6-2 „Quellblüte": weiche Ringe + wandernder Glanz ─────── */
+.heal-overlay--well-bloom {
+  color: #6ee7b7;
+}
+
+.heal-overlay__bloom-glow {
+  position: absolute;
+  top: 55%;
+  left: 50%;
+
+  width: min(70vmin, 560px);
+  height: min(70vmin, 560px);
+
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle,
+    rgba(253, 230, 138, 0.26) 0%,
+    rgba(110, 231, 183, 0.16) 38%,
+    transparent 70%
+  );
+
+  filter: blur(22px);
+
+  transform: translate(-50%, -50%);
+
+  animation: heal-bloom-shimmer 6.5s ease-in-out infinite;
+}
+
+.heal-overlay__bloom-glow::before {
+  position: absolute;
+  inset: 12%;
+
+  content: '';
+
+  border-radius: 50%;
+
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(253, 230, 138, 0.5) 70deg,
+    transparent 150deg,
+    rgba(110, 231, 183, 0.4) 240deg,
+    transparent 330deg
+  );
+
+  -webkit-mask-image: radial-gradient(circle, transparent 54%, #000 58%, #000 60%, transparent 64%);
+  mask-image: radial-gradient(circle, transparent 54%, #000 58%, #000 60%, transparent 64%);
+
+  animation: heal-bloom-wander 7s linear infinite;
+}
+
+@keyframes heal-bloom-shimmer {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(0.92) rotate(0deg);
+    opacity: 0.45;
+  }
+
+  50% {
+    transform: translate(-50%, -50%) scale(1.16) rotate(12deg);
+    opacity: 0.85;
+  }
+}
+
+@keyframes heal-bloom-wander {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.heal-overlay--well-bloom .heal-overlay__well-core {
+  background: radial-gradient(
+    circle,
+    rgba(253, 230, 138, 0.34) 0%,
+    rgba(110, 231, 183, 0.2) 42%,
+    rgba(52, 211, 153, 0.06) 64%,
+    transparent 76%
+  );
+
+  filter: blur(20px);
+
+  animation-duration: 6.5s;
+}
+
+.heal-overlay--well-bloom .heal-overlay__ring {
+  border-color: rgba(167, 243, 208, 0.85);
+
+  filter:
+    blur(1px)
+    drop-shadow(0 0 10px rgba(110, 231, 183, 0.5))
+    drop-shadow(0 0 18px rgba(253, 230, 138, 0.28));
+}
+
 /* ── HE7 „Herzlicht": Doppelpuls-Kern + Beat-Ringe ────────────── */
 .heal-overlay--pulse {
   color: #baf7cf;
@@ -1256,6 +1410,7 @@ watch(
 .heal-overlay--aqua .heal-overlay__mote,
 .heal-overlay--aqua-rays .heal-overlay__mote,
 .heal-overlay--aqua-rays-long .heal-overlay__mote,
+.heal-overlay--aqua-rays-long-glow .heal-overlay__mote,
 .heal-overlay--aqua-motes .heal-overlay__mote {
   color: #99f6e4;
 }
@@ -1263,11 +1418,25 @@ watch(
 /* HE5–HE7: Sporen steigen auf – Heilung kommt von unten. */
 .heal-overlay--dawn .heal-overlay__mote,
 .heal-overlay--well .heal-overlay__mote,
+.heal-overlay--well-bloom .heal-overlay__mote,
 .heal-overlay--pulse .heal-overlay__mote {
   top: auto;
   bottom: -8px;
 
   animation-name: heal-mote-rise;
+}
+
+/* HE6-2: Sporen im Mint-Gold-Wechsel. */
+.heal-overlay--well-bloom .heal-overlay__mote {
+  color: #a7f3d0;
+
+  filter: blur(0.8px) drop-shadow(0 0 4px rgba(110, 231, 183, 0.8));
+}
+
+.heal-overlay--well-bloom .heal-overlay__mote:nth-child(3n) {
+  color: #fde68a;
+
+  box-shadow: 0 0 6px rgba(253, 230, 138, 0.7);
 }
 
 @keyframes heal-mote-rise {
@@ -1308,7 +1477,10 @@ watch(
   .heal-overlay__mote,
   .heal-overlay__shaft,
   .heal-overlay__ring,
-  .heal-overlay__beat {
+  .heal-overlay__beat,
+  .heal-overlay__well-core,
+  .heal-overlay__bloom-glow,
+  .heal-overlay__bloom-glow::before {
     animation: none;
   }
 }

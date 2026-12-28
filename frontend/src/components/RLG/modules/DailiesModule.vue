@@ -124,15 +124,15 @@
                     :value="props.row.values?.[day.dateString]"
                     :steps="[10, 100]"
                     :min="0"
-                    @update:value="value => setQuestValue(props.row, day.dateString, value)"
+                    @update:value="value => setDailyValue(props.row, day.dateString, value)"
                   />
                 </q-input>
               </div>
 
               <q-checkbox
                 v-else
-                :model-value="isQuestCompleted(props.row, day.dateString)"
-                @click.stop="event => toggleQuestCompletion(props.row, day.dateString, event)"
+                :model-value="isDailyCompleted(props.row, day.dateString)"
+                @click.stop="event => toggleDailyCompletion(props.row, day.dateString, {event})"
               />
             </q-td>
 
@@ -425,11 +425,8 @@ import {getLocalDateKey} from "@/utils/dateUtils";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 import {useModulePageStore} from "@/composables/useModuleInstance";
-import {useStoreQuestStatistics} from "@/stores/RLG/storeQuestStatistics";
-import {useSkillTreeSettingsStore} from "@/stores/skilltree/settings-store";
+import {useDayGoalActions} from "@/composables/useDayGoalActions";
 import {useStoreConfig} from "@/stores/storeConfig";
-import {useFloatingRewards} from "@/composables/useFloatingRewards";
-import {questRewardXp} from "@/data/RLG/questDifficultyRewards";
 
 import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
@@ -454,9 +451,13 @@ const {t, locale} = useI18n()
 const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
 const modulePageStore = useModulePageStore()
-const questStatisticsStore = useStoreQuestStatistics()
-const skillTreeSettings = useSkillTreeSettingsStore()
-const {spawn} = useFloatingRewards()
+const {
+  dailyXpAmount,
+  isDailyCompleted,
+  setDailyValue,
+  toggleDailyCompletion,
+  trackingRate
+} = useDayGoalActions()
 
 const XP_MODE_OPTIONS = computed(() => [
   {label: t('RLG.dailies.xpModeNone'), value: 'none'},
@@ -471,10 +472,6 @@ const DIFFICULTY_OPTIONS = computed(() => [
   {value: 'hard', label: t('RLGPage.quests.classification.difficulty.hard')},
   {value: 'veryHard', label: t('RLGPage.quests.classification.difficulty.veryHard')}
 ])
-
-const trackingRate = computed(
-  () => Number(skillTreeSettings.trackingPointsPerMinute) || 0
-)
 
 // local
 const openDialog = reactive({
@@ -564,41 +561,6 @@ const weekDates = computed(() =>
 const isCurrentWeek = computed(() =>
   getLocalDateKey(weekStart.value) === getLocalDateKey(getWeekStart(new Date()))
 )
-
-/**
- * Sets the value for a quest on a specific date and updates its completion.
- */
-function setQuestValue(quest, date, value) {
-  if (!quest.values) {
-    quest.values = {}
-  }
-
-  const wasCompleted = isQuestCompleted(quest, date)
-
-  quest.values[date] = Math.max(0, Number(value) || 0)
-
-  if (!quest.completedDates) {
-    quest.completedDates = []
-  }
-
-  const index = quest.completedDates.indexOf(date)
-
-  if (isQuestCompleted(quest, date)) {
-    if (index === -1) {
-      quest.completedDates.push(date)
-    }
-  } else if (index !== -1) {
-    quest.completedDates.splice(index, 1)
-  }
-
-  const isCompleted = isQuestCompleted(quest, date)
-
-  if (!wasCompleted && isCompleted) {
-    bookDailyXp(quest, date)
-  } else if (wasCompleted && !isCompleted) {
-    questStatisticsStore.untrackDaily(quest.id, date)
-  }
-}
 
 // TABLE VIEW
 const pagination = ref({
@@ -769,83 +731,7 @@ function deleteAllQuests() {
 // endregion
 
 // region HELPER FUNCTIONS
-/**
- * Returns whether a quest was completed on the given date.
- */
-function isQuestCompleted(quest, date) {
-  if (quest.valueInputActive) {
-    const value = quest.values?.[date] ?? 0
-    const target = Number(quest.dailyTarget) || 1
-
-    return value >= target
-  }
-
-  return quest.completedDates?.includes(date) ?? false
-}
-
-/**
- * Toggles completion of a quest for a specific date.
- */
-function toggleQuestCompletion(quest, date, event = null) {
-  if (!quest.completedDates) {
-    quest.completedDates = []
-  }
-
-  const index = quest.completedDates.indexOf(date)
-
-  if (index === -1) {
-    quest.completedDates.push(date)
-  } else {
-    quest.completedDates.splice(index, 1)
-  }
-
-  if (index === -1) {
-    bookDailyXp(quest, date, event)
-  } else {
-    questStatisticsStore.untrackDaily(quest.id, date)
-  }
-}
-
-/** XP eines Ziels: Dauer/Schwierigkeit × Profil-Rate (0 = keine Buchung). */
-function dailyXpAmount(quest) {
-  if (quest?.xpMode === 'duration') {
-    return Math.round(
-      Math.max(0, Number(quest.xpMinutes) || 0) * trackingRate.value
-    )
-  }
-
-  if (quest?.xpMode === 'difficulty') {
-    return questRewardXp(quest.xpDifficulty, trackingRate.value)
-  }
-
-  return 0
-}
-
 const xpPreview = computed(() => dailyXpAmount(questData.value))
-
-/** Bucht das Ziel in die ToDo-Statistik; ohne XP wird eine Altbuchung entfernt. */
-function bookDailyXp(quest, date, event = null) {
-  const xp = dailyXpAmount(quest)
-
-  if (xp <= 0) {
-    questStatisticsStore.untrackDaily(quest.id, date)
-
-    return
-  }
-
-  questStatisticsStore.trackDaily(quest, date, {
-    xp,
-    difficulty: String(quest.xpDifficulty || '')
-  })
-
-  spawn({
-    type: 'xp',
-    amount: xp,
-    source: 'Daily',
-    x: event?.clientX,
-    y: event?.clientY
-  })
-}
 
 /**
  * Returns the number of completed days for a quest in the selected week.
@@ -1030,7 +916,7 @@ function areAllDailyGoalsReached(date) {
   })
 
   return dailyGoals.length > 0
-    && dailyGoals.every(quest => isQuestCompleted(quest, date))
+    && dailyGoals.every(quest => isDailyCompleted(quest, date))
 }
 
 function getQuestRowIndex(quest) {

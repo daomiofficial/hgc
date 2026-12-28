@@ -207,7 +207,10 @@
               bordered
               class="video-item-card"
               :data-video-row="element.id"
-              :class="{ 'video-item-active': element.id === activePlaylistItemId }"
+              :class="{
+                'video-item-active': element.id === activePlaylistItemId,
+                'video-item-card--editing': enableDrag
+              }"
               @click.stop="onWorkoutVideoClick(element)"
             >
               <!-- TRAININGS-CHIP: eigene Sektion über dem Header -->
@@ -252,6 +255,10 @@
                         :key="option.value"
                         clickable
                         v-close-popup
+                        :class="{
+                          'training-type-option-item--active':
+                            trainingTypeOf(element) === option.value
+                        }"
                         @click="setTrainingType(element, option.value)"
                       >
                         <q-item-section avatar>
@@ -273,18 +280,28 @@
                           </div>
                         </q-item-section>
 
-                        <!-- Info: Details zur Trainingsart (mini-Dialog) -->
+                        <q-item-section
+                          v-if="trainingTypeOf(element) === option.value"
+                          side
+                        >
+                          <q-icon name="check" size="16px"/>
+                        </q-item-section>
+
+                        <!-- Info: Details zur Trainingsart direkt im Tooltip -->
                         <q-item-section side>
                           <div @click.stop>
-                            <ButtonInfoDialog
-                              mini
-                              :title="$t('SkillTree.trainingType.' + option.value + '.name')"
-                              :tooltip="$t('global.label.moreinfo')"
+                            <ButtonInfoTooltip
+                              class="training-type-info-trigger"
                             >
                               <div class="training-type-info">
-                                <p class="q-mb-sm">
-                                  {{ $t('SkillTree.trainingType.' + option.value + '.summary') }}
-                                </p>
+                                <div class="training-type-reward">
+                                  <div>
+                                    {{ $t('SkillTree.trainingType.' + option.value + '.summary') }}
+                                  </div>
+                                  <div class="training-type-note">
+                                    {{ $t('SkillTree.trainingType.rateNote') }}
+                                  </div>
+                                </div>
 
                                 <p
                                   v-if="option.tip"
@@ -296,6 +313,12 @@
                                     class="q-mr-xs"
                                   />
                                   {{ $t('SkillTree.trainingType.' + option.value + '.tip') }}
+                                  <span
+                                    v-if="option.tipNote"
+                                    class="training-type-tip-note"
+                                  >
+                                    {{ $t('SkillTree.trainingType.' + option.value + '.tipNote') }}
+                                  </span>
                                 </p>
 
                                 <p class="q-mb-none">
@@ -305,15 +328,8 @@
                                   {{ $t('SkillTree.trainingType.' + option.value + '.stats') }}
                                 </p>
                               </div>
-                            </ButtonInfoDialog>
+                            </ButtonInfoTooltip>
                           </div>
-                        </q-item-section>
-
-                        <q-item-section
-                          v-if="trainingTypeOf(element) === option.value"
-                          side
-                        >
-                          <q-icon name="check" size="16px"/>
                         </q-item-section>
                       </q-item>
                     </q-list>
@@ -1408,7 +1424,7 @@ import {
   resetVideoLibraryFilterState,
   videoFilterSortOptions
 } from '@/utils/videoLibraryFilters'
-import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
+import ButtonInfoTooltip from '@/components/button/ButtonInfoTooltip.vue'
 
 // region VARIABLES
 
@@ -1662,10 +1678,10 @@ const videoPlaylist = computed({
 const TRAINING_TYPES = ['follow', 'reps', 'tutorial', 'knowledge']
 
 const trainingTypeOptions = [
-  {value: 'follow', icon: 'mdi-play-circle-outline'},
-  {value: 'reps', icon: 'mdi-repeat', hint: true, tip: true},
-  {value: 'tutorial', icon: 'mdi-counter', tip: true},
-  {value: 'knowledge', icon: 'mdi-book-open-variant', tip: true}
+  {value: 'follow', icon: 'mdi-play-circle-outline', hint: true},
+  {value: 'reps', icon: 'mdi-repeat', hint: true, tip: true, tipNote: true},
+  {value: 'tutorial', icon: 'mdi-counter', tip: true, tipNote: true},
+  {value: 'knowledge', icon: 'mdi-book-open-variant', hint: true, tip: true}
 ]
 
 function trainingTypeOf(video) {
@@ -3628,6 +3644,19 @@ function repetitionWidth(value) {
   width: 28px;
 }
 
+// Edit-Mode (Playlist unlocked): Trainingsart-Zeile hat Vorrang und läuft
+// über die volle Kartenbreite; die 3-Dots-Spalte bleibt full height,
+// beginnt aber erst unterhalb der Trainingsart-Zeile.
+.video-item-card--editing .video-training-type-row {
+  width: calc(100% + 30px);
+  margin-right: -30px;
+}
+
+.video-item-card--editing .video-item-actions {
+  top: 24px;
+  bottom: 0;
+}
+
 @media (max-width: 599px) {
   .entry-options-btn {
     width: 26px !important;
@@ -4319,11 +4348,43 @@ function repetitionWidth(value) {
   opacity: 0.7;
 }
 
+// Aktive/ausgewählte Trainingsart im Menü: Primary-Text + Secondary-Hintergrund.
+.training-type-option-item--active {
+  color: var(--q-primary);
+
+  background: color-mix(in srgb, var(--q-secondary) 18%, transparent);
+}
+
 // Menü-Optionen: Name + optionale Zusatzinfo (nur im Select, nicht im Badge)
 .training-type-option {
   display: flex;
   align-items: baseline;
   gap: 5px;
+}
+
+.training-type-info-trigger {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.training-type-reward {
+  margin-bottom: 6px;
+
+  line-height: 1.35;
+}
+
+.training-type-note {
+  font-size: 10px;
+  opacity: 0.65;
+}
+
+.training-type-tip-note {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 10px;
+  opacity: 0.65;
 }
 
 .training-type-option__hint {

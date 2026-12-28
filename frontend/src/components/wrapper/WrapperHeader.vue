@@ -26,7 +26,13 @@
 
     <!-- HEADER TITLE (oder eigener Inhalt, z. B. ein Icon-Button) -->
     <div class="wrapper-header-title text-h4 text-weight-bolder text-uppercase text-center">
-      <slot name="title">{{ resolvedTitle }}</slot>
+      <span class="wrapper-header-title-content">
+        <slot name="title-icon"/>
+
+        <span class="wrapper-header-title-text">
+          <slot name="title">{{ resolvedTitle }}</slot>
+        </span>
+      </span>
     </div>
 
     <!-- RIGHT SIDE: ACTIONS + INFO + HEADER REVEAL -->
@@ -48,7 +54,10 @@
           icon="mdi-help-circle-outline"
           @click="showInfoDialog = true"
         >
-          <q-tooltip>{{ $t('header.info') }}</q-tooltip>
+          <q-tooltip>
+            {{ $t('header.info') }}
+            <KeyHint :id="pageInfoKeybindId"/>
+          </q-tooltip>
         </q-btn>
 
         <q-dialog v-model="showInfoDialog">
@@ -155,6 +164,24 @@
   word-break: normal;
 }
 
+/* Optionales Icon links direkt neben dem Titel; ohne Slot ändert sich nichts. */
+.wrapper-header-title-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  max-width: 100%;
+
+  vertical-align: top;
+}
+
+.wrapper-header-title-text {
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+}
+
 .wrapper-header-actions {
   display: flex;
   align-items: center;
@@ -163,13 +190,15 @@
 </style>
 
 <script setup>
-import {computed, inject, onBeforeUnmount, onMounted, ref} from "vue";
+import {computed, inject, onBeforeUnmount, onMounted, ref, useSlots} from "vue";
 import {useQuasar} from 'quasar'
 import {useRoute} from 'vue-router'
 
+import {registerKeybind} from '@/services/keybinds/keybindService'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {lifestyleTools} from '@/data/lifestyleTools'
 import HeaderRevealMenu from '@/components/layout/HeaderRevealMenu.vue'
+import KeyHint from '@/components/general/KeyHint.vue'
 
 const props = defineProps({
   title: {
@@ -213,6 +242,9 @@ const isHiddenByWrapper = computed(() => Boolean(hiddenByWrapper?.value))
 const layoutHeaderStore = useLayoutHeaderStore()
 
 const showInfoDialog = ref(false)
+const slots = useSlots()
+const pageInfoKeybindId = computed(() => `page-info:${$route.fullPath}`)
+let disposePageInfoKeybind = null
 
 /*
  * Gemessene Breiten der beiden Button-Cluster. Der Titel bekommt genau den
@@ -227,6 +259,22 @@ const rightWidth = ref(0)
 let resizeObserver = null
 
 onMounted(() => {
+  // `?` öffnet nur dann die Seiten-Info, wenn dieser Header wirklich einen
+  // `#info`-Slot hat (sonst passiert nichts).
+  if (slots.info && !isHiddenByWrapper.value) {
+    disposePageInfoKeybind = registerKeybind({
+      id: pageInfoKeybindId.value,
+      keys: ['?'],
+      label: 'Seiteninfo anzeigen',
+      group: 'Allgemein',
+      scope: 'page',
+      priority: 10,
+      handler: () => {
+        showInfoDialog.value = true
+      }
+    })
+  }
+
   if (typeof ResizeObserver === 'undefined') {
     return
   }
@@ -246,6 +294,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposePageInfoKeybind?.()
+  disposePageInfoKeybind = null
   resizeObserver?.disconnect()
   resizeObserver = null
 })

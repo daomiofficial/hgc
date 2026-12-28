@@ -24,7 +24,11 @@ Legende: 💡 Idee · 📝 Konzept · 🤝 abgestimmt · 🚧 in Umsetzung · �
 
 | ID | Prio | Konzept | Status | Stand | Todo |
 |---|---|---|---|---|---|
+| C-14 | **P1 – jetzt** | QTooltipWrapper: moderner, theme-aware Tooltip nach Vorbild QMenuWrapper | ✅ umgesetzt (HUD-Test) | 28.12.2026 | `TODO.md` UI (Migration) |
+| C-13 | **P1 – jetzt** | Buff-Fenster (HUD) auf `/buffs` + globaler Layer (Vorstufe Phase B) | ✅ umgesetzt | 28.12.2026 | `TODO.md` Game Loop |
 | C-11 | **P1 – jetzt** | Video-Mini-Player: frei verschiebbar + 8-fach skalierbar (4 Ecken + 4 Seiten) | 📝 ausgearbeitet | 26.12.2026 | `TODO.md` VideoPlayer |
+| C-12 | **P1 – jetzt** | Game Loop 1.0: Tagesloop & Tool-Verbindungen (Dailies/Storyline/Builder/Buffs) | 🚧 Phase 1 umgesetzt | 27.12.2026 | `TODO.md` Game Loop |
+| C-11 | P2 – bald | Skilltree `+`-Menü per Tastatur & globaler `?`-Page-Info-Dialog | 📝 Konzept | 27.12.2026 | nach Abnahme |
 | C-10 | P2 – bald | Rich-Text-Editor: Schriftgrößen, Clear Formatting & fehlende Toolbar-Settings | 🚧 teils umgesetzt | 25.12.2026 | `TODO.md` Rich-Text Toolbar & Formatierung |
 | C-09 | **P1 – jetzt** | Skilltree-Layout: Strategien zusammenführen (Phase B) | Konzept (Entwurf) | 25.12.2026 | `AI-README.md` §9.3, Todo nach Abstimmung |
 | C-07 | **P1 - jetzt** | Skillnode-Titel: Zeilenbegrenzung & Mehrzeiligkeit | ✅ umgesetzt | 25.12.2026 | `TODO.md` Titel-Zeilen & Multi-Bilder |
@@ -282,6 +286,578 @@ Editor; Clear Formatting muss Blockstruktur/Tabellen erhalten.
 
 **Todo-Verweis:** `TODO.md` → „Offen – Rich-Text Toolbar & Formatierung
 (25.12.2026)“.
+
+---
+
+## C-11 – Skilltree `+`-Menü per Tastatur & globaler `?`-Page-Info-Dialog
+
+**Status:** Phase 1+2 umgesetzt (27.12.2026): Keybind-Service, E/+, +-Menü-Navigation,
+F1-Übersicht, `?`-Seiteninfo (WrapperHeader), Text-Node-Scroll, Clipboard/History/
+Lern-Tour migriert; Tooltip-Hinweise via `KeyHint.vue` an E/+/? (plus Menü-Hinweiszeile).
+Offen: Fn-/F1-Grenzfall auf Laptops (Fallback-Key später), weitere Tooltip-Hinweise
+an Undo/Redo u. a. optional.
+
+### Zentraler Keybind-Service & F1-Übersicht (Umsetzungsstand: geplant)
+- **Service:** `services/keybinds/keybindService.js` (reines JS-Modul, kein Backend):
+  `registerKeybind({id, keys, label, group, scope, priority, enabled, handler})`,
+  Unregister/Dispose beim Unmount, ein globaler `keydown`-Listener; normale
+  Text-/Dialog-/Menü-Guards, aktive Liste für UI. Seiten/Module registrieren
+  ihre Tasten selbst (keine zentrale Pro-Route-Switch), globale Tasten im Layout.
+- **F1-Übersicht:** `KeybindHelpDialog` (Layout) zeigt per `F1` alle aktiven
+  Bindings der Seite gruppiert mit Key-Chips + Label; Esc schließt; keine
+  Einträge → leerer Hinweis. F1 nur Zusatz (Fn-Verhalten liegt im OS; später
+  ggf. Fallback-Key). `?` bleibt für bestehende Seiten-Info (`WrapperHeader`-
+  `#info`-Slot, automatisch nur dort registriert, wo Info existiert).
+- **+ Menü-Tastatur:** erster ausführbarer Eintrag vorausgewählt; W/S + Pfeile
+  wechseln (Wrap-around ja), deaktivierte überspringen, Space/Enter führt aus,
+  Esc schließt; „Dialog persistieren“ bleibt außerhalb der Navigationsreihenfolge.
+- **Phase 2:** `useKeybindHint(id)`/`<KeyHint>` hängt Kürzel wie „(E)“/„(+)“ an
+  bestehende Tooltips (kein automatisches DOM-Injecting).
+- **Offene TODOs:** Service + bestehende Shortcuts (E, +, W/S/Pfeile Text-Node,
+  Strg+C/V/Z/Y, Space-Pan, Lern-Tour, Esc) migrieren; `+`-Menü-Navigation;
+  F1-Dialog; `?`-Registration im WrapperHeader; danach Tooltip-Hinweise; Tests
+  für Guards/Priorität und Fn-/F1-Grenzfall dokumentieren.
+
+### Skilltree `+`-Menü: Auto-Preselect & Tastatur
+- **Öffnen:** Klick auf `+` oder Taste `+` (nur Edit-Modus) öffnet das bestehende
+  `q-menu`; beim Öffnen wird automatisch der erste **ausführbare** Eintrag markiert
+  (erster `q-item` mit Aktion, nicht Header/„Dialog persistieren“/Trenner).
+- **Navigation:** `W`/`Pfeil hoch` = vorheriger, `S`/`Pfeil runter` = nächster Eintrag;
+  an den Enden umlaufen (Wrap) oder stoppen (Entscheidung offen). Deaktivierte
+  Einträge werden übersprungen, aktive Zeile wird sichtbar gehalten.
+- **Aktion:** `Leertaste` oder `Enter` löst den markierten Eintrag über denselben
+  `runAddMenuAction`-Weg aus (bei `persistAddMenu` bleibt das Menü offen, sonst
+  schließt es); `Esc` schließt das Menü ohne Aktion.
+- **Optik/A11y:** Markierung wie Hover/Fokus (Primary-Tint, deutlicher Rand);
+  `aria-activedescendant`/Rollen für Screenreader; Maus-Hover darf die Markierung
+  setzen.
+- **Guards:** Tastatur nur bei offenem Menü und nicht in Eingaben/Dialogen; der
+  Text-Node-Scroll (W/S) und die Lern-Tour dürfen bei offenem Menü nicht mitfeuern;
+  bei leerer Aktionsliste passiert nichts. Bei geöffnetem Dialog/Untermenü pausiert
+  die Navigation.
+- **Offene Fragen:** Wrap-around ja/nein? Soll „Dialog persistieren“ Teil der
+  Tastaturreihenfolge sein? Soll `+` auch aus dem View-Modus direkt in den
+  Edit-Modus wechseln (Vorschlag: nein, nur im Edit-Modus)?
+
+### Globaler `?`-Page-Info-Dialog (alle Seiten)
+- **Idee:** `?` öffnet auf jeder Seite den Info-Dialog der Seite; gibt es keine
+  Seiten-Info, passiert nichts (kein Fehler/Toast).
+- **Kein Duplikat:** `WrapperHeader.vue` hat bereits den Info-Button + `q-dialog`
+  mit `#info`-Slot. Diesen einen Dialog weiterverwenden: Header bekommt zusätzlich
+  optionale `pageInfo`-Prop (oder zentrale Route-Registry) und einen globalen
+  `?`-Keydown-Listener, der nur bei vorhandenem `#info`-Slot/`pageInfo` öffnet.
+  Kein zweiter Dialog, kein Copy-Paste; Seiten ohne Info bleiben ohne Button/Dialog.
+- **Seiten ohne WrapperHeader** (z. B. Canvas-Seiten): dort später denselben
+  `PageInfoDialog`/Composable `usePageInfo` zentral im Layout mounten; die Registry
+  bleibt Single Source of Truth.
+- **Guards:** `?` nicht in Eingaben/Menüs/Dialogen; Tastatur nur solange die Seite
+  aktiv ist; kein sichtbarer Info-Button, wenn keine Info hinterlegt ist.
+
+---
+
+## C-12 – Game Loop 1.0: Vom Feature-Sammlung zum spielbaren Tagesloop
+
+**Status:** Analyse + Konzept (27.12.2026); **Phase A (1) umgesetzt 27.12.2026**,
+**Phase B (2) konzipiert 28.12.2026**, **Phase C vorgemerkt 28.12.2026**;
+Phase 3–4 offen. Ziel: erst ein kleiner, wirklich spielbarer Loop, dann darauf
+aufbauen.
+
+### Ist-Stand (geprüft im Code)
+- **Vorhandene Buchungen/Rewards:** `storeQuestStatistics` (Quests/Dailies),
+  `storeWorkoutStatistics.trackCheckedVideo` (Builder), `trackSkillProgress`
+  (Skill-XP/Mastery), Activities/Nutrition/Sleep; `useFloatingRewards` zeigt
+  XP/Mastery/Level flüchtig; `useCharacterStats` aggregiert Charakter-XP,
+  Mastery, Punkte, Level; Profil/Erfolge/Statistik/Historie lesen daraus.
+- **Dailies:** modulare Seite (`hgc-dailies-page`) mit `today-opener/quote/
+  random/quick/data/bars/focus/achievements`, `dailies` + RLG-Modulen; Edit/
+  Drag/Seeds/Migration; `today-bars` aggregiert read-only, `TodayJumpArea`
+  springt zu Zielen. Kein direkt abhakbares Tagesziel-Modul.
+- **Storyline:** Chat-Konsole mit Intents/Befehlen, Quick-Buttons, Questline-
+  Runner/Triggern und Reward-Snapshots; kann Seiten/Module/Questlines öffnen.
+- **Workout Builder:** Playlist, Checkbox-Tracking, XP/Mastery-Animationen,
+  Templates; keine Trigger/Buff-Brücke.
+- **Buffs:** `/buffs` = Inventar-Prototyp (6 Seed-Buffs, lokaler Toggle,
+  Animation); Engine/Store/Layer nur Konzept.
+- **Erfolge:** `profileAchievements` reine Metrik-Bibliothek + Seite/Modul.
+
+### Lücken & Ursachen für „noch nicht spielbar“
+1. **Kein roter Faden:** Dailies, Quests/Todos und Storyline stehen nebeneinander;
+   nirgends steht „das sind heute deine Ziele, das hast du geschafft“.
+2. **Feedback-Lücke:** XP-Zahlen erscheinen punktuell, aber Tagesfortschritt,
+   Serie und Belohnung nach dem Abhaken sind nicht sichtbar/geführt.
+3. **Builder/Buffs/XP nicht verkettet:** Training bucht Stats, aber Buffs und
+   Tagesziele reagieren nicht; `/buffs` wirkt wie eine Testseite.
+4. **Storyline reflektiert nicht:** Sie narrt, kennt aber Tagesleistung nicht.
+5. **Entdeckung:** Kein Tutorial/Onboarding, viele Funktionen versteckt;
+   Begriffe (Charakter-XP, Skill-XP/Mastery, Punkte) sind nicht erklärt.
+
+### Konzept: Tagesloop
+`Tagesstart/Storyline → Tagesziele (Dailies) → Aktion im Tool → sofortiges
+Feedback (XP-Animation, Fortschritt, Tagesrückblick) → Buff/Serie/Erfolg →
+Profil/Statistik`.
+Prinzipien: keine Doppelbuchung/new Store; alles aus bestehenden Stores
+ableiten; ein Check = ein klarer Reward; erst minimal spielbar, dann ausbauen.
+
+### Phasen
+- **Phase 1 – Tagesloop spielbar (Vorschlag):**
+  1. `today-goals` v1 (aus C-02): eigene Karte auf `/dailies`, Zeilen Dailies
+     + offene Quests (Hauptlog), aufklappbar, direkt abhaken über gemeinsame
+     Helfer inkl. Rückbuchung, Fortschritt `2/4`; Zahnrad für Quellen.
+  2. Abschluss-Feedback: Bei erledigter Zeile eine ruhige Meldung/Animation
+     (bestehende Rewards + Narrator-Brief), „Alles erledigt“ feiert einmal.
+  3. Brücke zur Storyline: Button „Tagesrückblick“ in `today-goals`/Dailies
+     öffnet Storyline mit kompaktem „Heute geschafft“-Eintrag (XP, Ziele,
+     Schlaf) – erst lesend, keine neue Buchung.
+  - **Abnahme:** Auf `/dailies` Ziele sehen → abhaken → Animation, Balken und
+    Rückblick konsistent, Quelle zeigt denselben Haken, mobil bedienbar.
+- **Phase B (2) – Training & Buff-Feedback (Konzept 28.12.2026):**
+  - **Voraussetzung:** C-13 Buff-Fenster/Runtime zuerst bauen (Toggle auf
+    `/buffs`, globaler HUD-Layer unten rechts, Memory-Runtime mit Restzeit);
+    Phase B hängt nur noch Trigger + Training-Zeile an.
+  - **Ziel:** Training wird als dritte Tagesziel-Zeile sichtbar und der erste
+    Buff macht Fortschritt sofort spürbar – klein, ohne neue Buchungswege.
+  - **Training-Zeile:** Quelle sind die heutige Builder-Session/Playlist
+    (`storeWorkoutBuilder`, Session über `ensureSession`/`sessionStartedAt`)
+    und die heutige Workout-Statistik (`storeWorkoutStatistics`); optional
+    Minuten-Ziel aus `storeStatisticsGoals.workoutDailyMinutes` (wie
+    `today-bars`). Zeile zeigt `erledigt / gesamt` und listet Einträge mit
+    Haken-Status; erledigte gedimmt nach unten. Klick auf Eintrag springt in
+    den Builder (`/builder`). Inline-Abhaken nur, wenn die bestehende
+    Builder-Check-Aktion inkl. Statistik/XP/Rückbuchung sauber extrahiert
+    wird; sonst V1 bewusst read-only + Sprung (keine zweite Logik).
+  - **Buff-Layer & Runtime:** Globales `BuffLayer.vue` in `MainLayout`, das
+    aktive Buffs über `components/buffs/BuffAnimationOverlay.vue` und
+    `data/buffs/buffCatalog.js` rendert (max. ein Overlay pro Buff, Queue/
+    Ersatz statt Stapel). Kleiner Memory-Store `storeBuffRuntime` (kein
+    Storage-Key, kein Sync) hält `{buffId, startedAt, expiresAt, source,
+    triggerKey}` und lässt Buffs automatisch ablaufen. Kein Editor; der echte
+    Buff-Store/Editor bleibt Phase 4.
+  - **Erster Trigger:** Der erste abgeschlossene Builder-Check des Tages
+    aktiviert `fire-embers` (Feuer-Buff) einmalig; Guard leitet sich aus der
+    heutigen Workout-Statistik ab (vor dem Check 0 Einträge, danach >0), damit
+    Reloads/weitere Checks nicht doppelt triggern. Alternativ später
+    Reps-Meilenstein oder Trainingsabschluss. Sichtbar als Overlay plus
+    dezenter Hinweis/Chip in `today-goals`; Dauer zunächst 10 Minuten
+    (Runtime, nicht persistiert) – bei Neustart bewusst weg.
+  - **Wirkung V1:** Zunächst kosmetisch/sichtbar (Overlay + Chip), keine
+    Änderung an XP-/Statistik-Buchungen. Ein XP-Modifikator bräuchte einen
+    zentralen, getesteten Multiplikator in den bestehenden Buchungswegen
+    (Snapshot, keine Doppelbuchung) und wird erst nach Entscheidung/Phase 4
+    geprüft. `prefers-reduced-motion` zeigt statischen Hinweis statt Overlay.
+  - **Abnahme:** Training-Zeile erscheint mit heutiger Playlist und
+    Fortschritt; Builder-Check aktualisiert sie; erster Check triggert
+    Fire-Buff genau einmal, Overlay läuft ab, kein Doppel-XP/Doppel-Trigger;
+    mobil/Desktop ohne Layoutsprung; keine neue Storage.
+- **Phase C (2b) – Eigenes Erfolgsfeedback (vorgemerkt 28.12.2026):**
+  Die simple Toast-Notification aus Phase A/B ersetzen: eigener
+  Erfolgsdialog/-animation-Baustein (z. B. `SuccessFeedbackLayer`/Dialog) mit
+  kleinen Varianten für Zeilenabschluss und großen für „Tag geschafft“/Buffs.
+  Bestehende Reward-/Overlay-Animationen und bestehendes Card-/Dialog-Design
+  wiederverwenden, Queue gegen Spam, `prefers-reduced-motion`, abschaltbar;
+  kein blockierendes Modal während Eingaben. Umsetzung nach Phase B (vor
+  Phase 3/4 einzuordnen).
+- **Phase 3 – Progression & Serie:** Tages-Streak mit Gnadentagen,
+  Meilenstein-Feiern, Wochenreflexion, `today-goals`-Vollendung -> Questline/
+  Narrator; Erfolgs-Toasts aus `profileAchievements` (später auf Phase-C-
+  Erfolgsfeedback umstellen).
+- **Phase 4 – Game Shell:** Buff-Engine/Store/Editor + Ability-Tree, Tutorial-
+  Questline, einheitliche Deep-Links „Ziel → Tool → Belohnung“, Mobile-Polish,
+  konsistente Begriffs-Erklärung (XP/Level/Punkte).
+
+### Entschieden (27.12.2026)
+- `today-goals` wird bei unverändertem `/dailies`-Seed einmalig eingefügt
+  (angepasste Seiten nur manuell im Builder); aktuelle Umsetzung: direkt nach
+  `today-bars`; `today-bars` heißt zur Abgrenzung „Tagesfortschritt“.
+- Quest-Quelle: offene Top-Level-Quests des Hauptlogs (heute erledigte bleiben
+  für Haken/Fortschritt sichtbar).
+- Feedback: nur bei Abschluss einer ganzen Zeile (Toast, bei laufendem
+  Narrator aus); „Alles erledigt“ feiert einmal pro Tag (`celebratedDate`).
+- Tagesrückblick: eigener Button in `today-goals`, schreibt genau einen
+  read-only `today-review`-Eintrag/Tag in `hgc-storyline` (keine Buchung).
+
+### Umsetzung Phase 1 (27.12.2026)
+- `TodayGoalsModule.vue`: Akkordeon Dailies/Quests, Zähler, „Alle anzeigen“,
+  Zahnrad (Quellen, mehrere Zeilen, Feedback), `data[0]`-Konfiguration;
+  Wert-Einträge springen zur Quelle.
+- `useDayGoalActions.js`: gemeinsame Daily-/Quest-Aktionen, von `QuestRow`,
+  `DailiesModule` und `today-goals` genutzt; `QuestDifficultyMenu.vue` geteilt.
+- `dailiesPageLayout.js`/`dailiesPageStore.js`: Modultyp + Seed-Migration für
+  exakt unveränderte Alt-Seeds (7er-Seed und Seed mit Opener ohne `today-goals`).
+- `storeStoryline.js`: `upsertTodayReview` + `kind:'today-review'`; Storyline
+  rendert die kompakte Karte „Heute geschafft“ (XP heute, Ziele, Schlaf).
+- Offen für Phase 1: Live-Test auf Gerät (Mobile/Touch, Dark/Light, echter
+  Narrator-Guard, Seed-Migration mit Bestandsdaten).
+
+### Offene Fragen (C-12)
+1. **Training-Zeile V1:** Inline-Abhaken über extrahierte Builder-Aktion
+   (gleicher Statistik-/XP-Flow) oder zunächst nur Fortschritt + Sprung in den
+   Builder? Vorschlag: V1 nur Fortschritt + Sprung, Inline-Schritt danach.
+2. **Training-Fortschritt:** Zählen Builder-Playlist-Items (`erledigt/gesamt`)
+   oder Workout-Minuten gegen `workoutDailyMinutes`? Vorschlag: Items primär,
+   Minuten als Zusatzinfo.
+3. **Buff-Trigger & Dauer:** Erster Builder-Check des Tages (Vorschlag) oder
+   erst abgeschlossenes Training/Reps-Meilenstein? Dauer 10 Minuten
+   (Vorschlag) oder bis Tagesende?
+4. **Buff-Wirkung:** Zunächst kosmetisch/Overlay (Vorschlag) oder sofort
+   sichtbarer XP-Modifikator? XP-Modifikator erst mit zentraler, getesteter
+   Buchungslogik.
+5. **Phase C – Erfolgsfeedback:** Welche Form zuerst – kleiner
+   Erfolgs-Toast mit Animation oder großer Erfolgsdialog (z. B. bei „Tag
+   geschafft“/Buffs)? Vorschlag: gemeinsamer Baustein mit klein/groß.
+
+---
+
+## C-13 – Buff-Fenster (HUD) auf `/buffs` + globaler Layer
+
+**Status:** Umgesetzt (28.12.2026). Vorstufe zu C-12 Phase B (liefert Runtime
++ HUD für aktive Buffs). Verweis: `TODO.md` Game Loop.
+
+### Ziel & Benennung
+
+Ein kleines, WoW-artiges **Buff-HUD** unten rechts zeigt aktive Buffs als
+quadratische Kacheln mit Icon, Akzentfarbe und clockwise ablaufendem Rand.
+Nutzerbegriff: **„Buff-HUD anzeigen“** (EN „Show buff HUD“) – „Overlay/Layer“
+bleibt der technische Name für die schwebende Schicht (`BuffWindowLayer`,
+`BuffRuntimeLayer`). Der Toggle sitzt im Header-Zahnrad der `/buffs`-Seite
+(`QMenuWrapper`, Beschreibung direkt darunter); darunter folgt der Subtitle
+„Animationstests“. Er schaltet nur die Sichtbarkeit des Buff-HUD (die
+bestehenden Buff-Animationen bleiben davon unabhängig).
+
+### UI/Erlebnis
+
+- **Toggle:** `q-toggle`/schmale Zeile mit Icon (`mdi-widgets-outline`),
+  Label „Buff-Fenster anzeigen“; Zustand in `storeConfig.settings.showBuffWindow`
+  (Default `true`, in `hgc-config`, kein neuer Storage-Key). Bei aus ist nur
+  das HUD versteckt; aktive Buffs/Animationen laufen weiter.
+- **Buff-Fenster:** global in `MainLayout` (bei `showBuffWindow`), `fixed`
+  unten rechts mit Safe-Area-Abstand und Narrator-Offset
+  (`--questline-narrator-offset`); Kacheln 56×56 px (mobil 48×48), Radius 14 px,
+  Glas-/Karten-Look mit `--buff-accent`, Icon 26 px und dezentem Innen-Glow.
+  Mehrere Buffs vertikal nach oben gestapelt (Reihenfolge: neuester unten),
+  Gap 8 px; bei sehr vielen max. 6 + „+N“-Hinweis.
+- **Ablaufrand:** abgerundeter SVG-Ring (`rect` mit `rx`, `pathLength=100`)
+  als Track + Akzentfortschritt, startet oben und läuft im Uhrzeigersinn
+  (`stroke-dashoffset` aus Restzeit/Dauer, Update ~250 ms oder CSS-Transition).
+  Kurz vor Ablauf dezenter Puls; `prefers-reduced-motion` zeigt statischen
+  Ring ohne Puls/Glow. Tooltip (Hover/Fokus) mit Titel, Kategorie, Restzeit
+  und Beschreibung; Kachel ist passiv (kein Klick nötig, blockiert keine
+  Seitenklicks).
+- **Animation:** aktive Buffs rendern ihre bestehende `BuffAnimationOverlay`-
+  Animation (Feuer/Coins) weiter; beim Ablauf blendet sie über `fadeOut` aus
+  und die Kachel verschwindet mit kurzem Fade.
+
+### Daten & Technik
+
+- **`stores/buffs/storeBuffRuntime.js` (Memory, kein Storage/Sync):**
+  `active: [{id, buffId, startedAt, expiresAt, durationMs, source, triggerKey}]`
+  plus `activate(buffId, {durationMs, source, triggerKey})`,
+  `deactivate(buffId)`, `clear()`, `remainingMs(buffId)`; Auto-Expire per
+  Timer/Computed; gleiche `triggerKey`/`buffId` ersetzt nicht doppelt.
+  Bewusst flüchtig (Reload leert aktive Buffs) – Persistenz/Editor kommt erst
+  mit der Buff-Engine in Phase 4.
+- **`/buffs`-Vorschau:** Klick auf Buff = `activate` mit Vorschau-Dauer
+  (Vorschlag 30 s, damit der Rand sichtbar abläuft); erneuter Klick =
+  `deactivate`; „Alle aus“ = `clear()`. Der bisherige lokale `activeBuffIds`-
+  Ref entfällt; der Status bleibt innerhalb der App-Session über Seitenwechsel
+  erhalten (Runtime-Store statt Seiten-Ref).
+- **Layer:** `components/buffs/BuffRuntimeLayer.vue` (global in `MainLayout`,
+  z. B. neben `FloatingRewardLayer`) rendert `BuffAnimationOverlay` für aktive
+  Buffs + `BuffWindowLayer.vue` für das HUD; z-index unter Dialogen/Narrator,
+  `pointer-events: none` außer Tooltip-fähigen Kacheln. Keine Doppelmontage:
+  `BuffsPage` rendert die Overlays nicht mehr selbst.
+- **Phase-B-Anschluss:** Trigger rufen später nur noch
+  `buffRuntime.activate('fire-embers', {durationMs, source, triggerKey})` auf;
+  HUD/Rand/Animation sind dann bereits fertig.
+
+### Entschieden & umgesetzt (28.12.2026)
+
+- **Global & Toggle:** Toggle „Buff-Fenster anzeigen“ auf `/buffs` ist ein
+  globaler Sichtbarkeits-Schalter (`storeConfig.settings.showBuffWindow`,
+  Default `true`); die Animationen aktiver Buffs laufen unabhängig davon immer.
+- **Runtime:** `stores/buffs/storeBuffRuntime.js` (Memory, 30-s-Vorschau auf
+  `/buffs`, Auto-Expire, `activate`/`deactivate`/`clear`, `remainingMs`/
+  `progress`); `BuffsPage` nutzt den Store statt lokalem Ref.
+- **Layer:** `BuffRuntimeLayer.vue` global in `MainLayout` rendert
+  `BuffAnimationOverlay` + `BuffWindowLayer.vue`; `BuffWindowTile.vue` =
+  56-px-Kachel (mobil 48), SVG-Ring im Uhrzeigersinn, Tooltip, Ende-Puls,
+  `prefers-reduced-motion`; vertikal unten rechts mit Narrator-Offset,
+  z-index 1100.
+- **Feuer-Buffs (28.12.2026):** gleiches Icon `mdi-fire`; Stufenfarben
+  `#ffb347` (gelb-orange) → `#ff7a00` (orange) → `#c62828` (Glutrot) und
+  Icon-Größen 24/28/32 px innerhalb der unveränderten 56-px-Kachel;
+  Rechtsklick auf eine HUD-Kachel beendet den Buff (`deactivate`).
+- **Buff-Gruppen (28.12.2026):** Katalog-Einträge tragen `group` + `tier`;
+  Gruppen `fire` (Stufen 1–3), `coins` (Varianten 1–3), `heal` (Stufen
+  1–3: HE6 „Quelle“, HE2-5 „Lichtstrahlen“, HE5 „Sonnenaufgang“) und
+  `damage` (Stufen 1–3: DM-R2-F1 „Glutblitz“, DM-F3 „Blitzhieb“, DM3-3-3
+  „Eskalationshieb“ über `DamageOverlay`). Die
+  Runtime hält pro `groupId` nur einen Eintrag: `activate('fire-sparks')`
+  ersetzt `fire-embers` inkl. Timer-Neustart; andere Gruppen bleiben parallel.
+- **Globale Test-Toggles (28.12.2026):** `animationOverHeader` und
+  `vignetteEnabled` liegen in `storeConfig.settings` (`hgc-config`, Default
+  aus) und sind im BuffsPage-Zahnrad sowie auf der ToolsTestPage verfügbar;
+  `BuffRuntimeLayer` reicht `overHeader` an alle Buff-Overlays durch und zeigt
+  bei aktiven Buffs die `VignetteLayer` (Klick beendet die Buffs).
+- **BuffsPage gruppiert (28.12.2026):** `getBuffGroups()` gruppiert den
+  Katalog; pro Gruppe eine Karte mit Kopf (Icon, Kategorie, `x / n aktiv`) und
+  einer Zeile nebeneinander liegender Buff-Kacheln (3 Spalten bei Feuer/Coins,
+  Heal eigene Gruppe). Kacheln sind kompakt/dünn (kleine Icons, wenig
+  Padding); sichtbar sind Icon, Titel, Code + Animationslabel, die Beschreibung
+  nur per `MiniInfoIcon` am Titel (Hover/Fokus). Aktive Kachel wird mit
+  Akzentfarbe und Check markiert; Katalog-Beschreibungen gekürzt,
+  Animationslabels bleiben.
+- **Animations-Test-Verknüpfung (28.12.2026):** Der Code jeder Buff-Kachel
+  (`FI1`, `LC1-3`, `HE3` …) ist ein Inline-Button und öffnet
+  `/tools-test?anim=<code>`. `ToolsTestPage` sucht den Design-Button über
+  `data-animation-code`, scrollt ihn in die Mitte, hebt ihn ~3,4 s hervor und
+  startet die Variante. Alle auf `/buffs` genutzten Animationscodes sind auf
+  der Testseite mit Punkt + Tooltip-Zeile „Auf Buffs-Seite verwendet“ markiert.
+  Die Testseite gliedert sich in drei standardmäßig eingeklappte
+  `q-expansion-item`-Sektionen (Routen-Baum, Animationen inkl.
+  Animationsdesigns, Systemtests); der Deep-Link öffnet ausschließlich die
+  Animations-Sektion (und wartet vor dem Scrollen deren Expand-Transition ab).
+- **Stufenwechsel im HUD (28.12.2026):** HUD-Kacheln sind nach `groupId`
+  gekeyed, damit ein Gruppenwechsel keine Fade-out/Fade-in-Paarung erzeugt.
+  Beim Wechsel derselben Gruppe (z. B. Feuer 1 → 2) triggert
+  `BuffWindowTile` einen „Boom“-Pop und tauscht Icon/Farbe/Animation zackig;
+  Intensität steigt mit der Zielstufe: Stufe 1 klein (~1.14×, 460 ms),
+  Stufe 2 mittel (~1.3×, 640 ms), Stufe 3 groß (~1.52×, 840 ms, stärkerer
+  Glow-/Icon-Impuls plus expandierender Burst-Ring); auch der erste Start aus
+  dem Nichts boomt passend.
+  `prefers-reduced-motion` deaktiviert den Pop. Entfernen einer ganzen Gruppe
+  behält den leisen Leave-Übergang.
+- **Phase B:** Trigger rufen später nur `buffRuntime.activate(...)` auf.
+
+### Offene Fragen (C-13)
+
+1. Weitere Komfortdetails später: Kachel-Klick öffnet `/buffs` oder beendet
+   Buff? (V1 bewusst passiv mit Tooltip.)
+2. Weitere Buff-Quellen/Trigger und Editor erst mit Phase B/4.
+
+---
+
+## C-14 – QTooltipWrapper
+
+**Status:** Umgesetzt (28.12.2026) als HUD-Test; übrige Tooltips migrieren
+laut `TODO.md` (UI, Layout & Technik) später.
+
+### Ziel
+
+Ein eigener `QTooltipWrapper` ersetzt den grauen Quasar-Standard-Tooltip
+(`q-tooltip`) durch eine moderne, theme-aware Karte – orientiert an der
+Optik und den Design-Varianten von `QMenuWrapper`. Bestehende direkte
+`q-tooltip`-Stellen bleiben zunächst funktionsfähig; der Wrapper wird zuerst
+im Buff-HUD genutzt und danach schrittweise migriert.
+
+### UI/Erlebnis
+
+- **Fläche:** Light `#f7f7f7` mit Rand `#ddd`, Dark `#1f1f1f` mit Rand
+  `#3a3a3a`; Radius 12 px, Schatten wie `QMenuWrapper`, Padding 8×10 px,
+  `max-width: 260px`, `white-space: normal`; Text 11–12 px, kein grauer
+  Quasar-Background.
+- **Designs:** `default` (Karte mit dünnem Rand/Fläche) und `dark`
+  (erhabene Fläche ohne harten Rand); Default aus `menuDesign` (oder eigener
+  Einstellung, offene Frage). Design-Dropdown im Wrapper bleibt möglich.
+- **Verhalten:** kurzer Fade/Scale-Übergang, `delay` Default ~350 ms,
+  `prefers-reduced-motion` statisch; Position/Anchor über Quasar-Props
+  (`anchor`, `self`, `offset`, `target`); lange Inhalte umbrechen.
+
+### Technik
+
+- **`components/general/QTooltipWrapper.vue`:** dünner Wrapper um
+  `<q-tooltip class="q-tooltip-wrapper">`; Props `design`, `delay`, `anchor`,
+  `self`, `offset`, `maxWidth`, `target`, `transition`; Default-Slot für den
+  Inhalt (optional `title`-Slot). Teleport nach `body` → CSS bewusst
+  **unscoped** wie `QMenuWrapper`, Klassenname eindeutig; kein globaler
+  `.q-tooltip`-Override.
+- **Nutzung:** `<QTooltipWrapper>` als Kind des Auslösers (wie direktes
+  `q-tooltip`); zuerst `BuffWindowTile.vue` (Titel/Meta/Beschreibung/Hinweis)
+  umstellen, danach weitere zentrale Stellen (KeyHint/Toolbar) nach Bedarf.
+- **Risiken/Guards:** Anchor-Verhalten bei Wrapper-Komponenten prüfen
+  (`target`-Prop als Fallback); Tooltip darf keine Klicks blockieren; Dark/
+  Light und Mobile (max-width, Viewport-Rand) testen; keine Storage-Änderung.
+
+### Entschieden (28.12.2026)
+
+1. `QTooltipWrapper` nutzt `menuDesign` mit (kein eigenes `tooltipDesign`).
+2. Keine breite Migration: erst nur der Buff-HUD-Tooltip in
+   `BuffWindowTile.vue` als Test; wrapper für alle Tooltips migrieren ist als
+   TODO in `TODO.md` (UI, Layout & Technik) vorgemerkt.
+
+### Umsetzung (28.12.2026)
+
+- `components/general/QTooltipWrapper.vue`: kapselt `q-tooltip` mit
+  `q-tooltip-wrapper` + Design-Klasse; Props `design`, `delay`, `hideDelay`,
+  `anchor`, `self`, `offset`, `maxWidth`, `target`, `transitionShow/Hide`,
+  optionales `modelValue`; Default-Design aus `menuDesign`.
+- Unscoped Styles wie `QMenuWrapper` (Light/Dark, default/dark, Radius 12 px,
+  Rand/Schatten, 12-px-Text, max-width 260 px, reduced-motion).
+- Erster Einsatz: `BuffWindowTile.vue` (HUD-Tooltip); noch keine weiteren
+  Tooltips umgestellt (TODO).
+
+### Offene Fragen (C-14)
+
+Keine – weitere Migrationen über `TODO.md`.
+
+---
+
+## C-15 – Buff-Konzepte nach Gefühl & Kreislauf (28.12.2026)
+
+**Ziel:** Buffs werden nach dem **Gefühl** benannt, nicht nach der Aktion –
+so passen sie zu mehreren Alltagshandlungen. Die Verbindung ist ein
+sanfter Kreislauf ohne Bestrafung.
+
+**Grundregel:** Feuer = Anstrengen · Heilung = Versorgen · Glück =
+Dranbleiben · Schaden = Vernachlässigung (immer durch Heilung entfernbar).
+
+| Effekt | Name | Auslöser im echten Leben | Stufen (Beispiel) |
+|---|---|---|---|
+| Feuer | In Flammen | Bewegung: Workout, Radfahren, zügiger Spaziergang; es zählen nur die letzten 60 Min (ältere Bewegung fällt raus), Pause > 10 Min setzt Fortschritt zurück | 1 / 10 / 30 Min oder 10 / 50 / 100 Reps |
+| Heilung | Regeneration | Ernährungstracker: 5 / 15 / 30 % des Tages-Kalorienziels (z. B. ca. 200 kcal / 600–700 kcal); Workout ≥ 10 Min hebt eine bereits aktive Heilung +1 Stufe (stacked, max. 1×/Tag, Deckel Stufe 3, löst allein keine Heilung aus) | Stufe 1–3 nach Kalorienfortschritt (Makro-Balance vorerst raus) |
+| Schaden (Debuff) | Erschöpfung | Schlaf letzte 24 h < 6 h / < 4 h / < 2 h, Sitzen am Stück 2 h / 4 h / 8 h oder keine richtige Mahlzeit (≥ 20 % des Tages-Kalorienziels, Einträge in 60 Min zusammengerechnet) > 5 h / > 8 h nur bei heutigem Ernährungstracking; Snack < 20 % pausiert nur 30 Min; Haltedauer 30 Min / 60 Min / 2 h | leicht / mittel / stark (Stufe 1–3) |
+| Fokus | Klarer Kopf | konzentriert lernen oder arbeiten (blaue, ruhige Ringe) | 1 / 10 / 30 Min |
+| Ausgeruht | Erholungsbonus (Mondschein) | gut geschlafen; der nächste Buff zählt stärker (wie WoW) | 1 / 2 / 3 Nächte gut geschlafen |
+| Gruppenbuff | Gemeinschaft | Sport oder Zeit mit Freunden (goldene Aura) | 1 / 2 / 3 gemeinsame Aktivitäten/Woche |
+| Glück | Glückssträhne | Streaks, Level-up, lange aufgeschobenes To-do erledigt | 3 / 7 / 30 Tage |
+
+**Heilung im Detail (28.12.2026):** Heilung koppelt an den
+Ernährungs-Tracker: Stufe 1 bei 5 %, Stufe 2 bei 15 %, Stufe 3 bei 30 %
+des Tages-Kalorienziels (Beispiel: 5 % ≈ 200 kcal, 30 % ≈ 600–700 kcal;
+typische Mahlzeit = 25–50 %). Makro-Balance ist erstmal nicht dabei.
+Sport löst **keine** Heilung aus, aber solange mindestens Stufe 1 aktiv
+ist, gibt ein Workout ab 10 Min **+1 Stufe** (gestapelt, max. 1×/Tag,
+gedeckelt auf Stufe 3). Tagesreset, keine Bestrafung. Haltedauer:
+Stufe 1 ca. 45 Min, Stufe 2 ca. 90 Min, Stufe 3 ca. 3 h; die nächste
+Mahlzeit refresh/verlängert.
+
+**Erschöpfung im Detail (28.12.2026, noch grob):** Sanfte Quellen,
+es zählt die höhere Stufe (nicht addiert):
+- Schlaf der letzten 24 h (Sleep-Tracker): < 6 h leicht, < 4 h mittel, < 2 h stark.
+- Sitzen am Stück: 2 h leicht, 4 h mittel, 8 h stark; Pause/Bewegung setzt den Timer zurück.
+- Lange nichts gegessen: > 5 h leicht, > 8 h mittel; Hunger allein max. Stufe 2.
+  „Richtige Mahlzeit“ = ≥ 20 % des Tages-Kalorienziels, Einträge innerhalb 60 Min
+  zusammengerechnet; Snack < 20 % pausiert den Timer nur 30 Min (2 Kekse/100 kcal
+  resetten also nicht). Zählt nur, wenn heute schon Einträge im Ernährungstracker
+  stehen (kein Falsch-Trigger bei Fasten/Nicht-Trackern).
+Haltedauer: leicht 30 Min, mittel 60 Min, stark 2 h; erneuter Trigger verlängert
+bzw. eskaliert, Heilung senkt sofort 1 Stufe, guter Schlaf entfernt den Buff.
+Keine Bestrafung für ausgelassene Workouts/Essen.
+Offen: Sitzen wird nicht sensorisch gemessen – Pausen-/Bewegungs-Timer oder manueller
+Reset nötig; chronischer Schlafmangel/Schlafqualität (Sleep-Rating) als spätere Quelle.
+
+**Feuer im Detail (28.12.2026):** Auslöser ist kumulierte Bewegung im
+rollenden 60-Min-Fenster; eine Pause > 10 Min setzt den Fortschritt zurück.
+Zeitweg: Stufe 1 nach 1 Min, Stufe 2 nach 10 Min, Stufe 3 nach 30 Min.
+Reps-Weg bewusst ungleich/schneller (Reps sind anstrengender): Stufe 1 nach
+10 Reps (innerhalb von max. 3 Min), Stufe 2 nach 50 Reps, Stufe 3 nach
+100 Reps. Der Buff startet sofort beim Erreichen und hält 15 / 30 / 60 Min
+(Stufe 1–3), Workout verlängert/refresh.
+
+**Workout-Verknüpfung – Entwurf (28.12.2026, noch nicht umgesetzt):**
+- **Quelle:** `storeWorkoutStatistics` bleibt Single Source of Truth; neue
+  reine Trigger-Logik (`services/buffs/` o. ä.) leitet aus den heutigen
+  Einträgen/Markern (`at`, `reps`, `duration`, `trainingType`, `sessionId`)
+  den Zustand ab und ruft `storeBuffRuntime.activate` auf. Kein zweiter
+  Event-Speicher; dadurch sind Uncheck/Resync/Sync-Änderungen automatisch
+  korrekt.
+- **Bewegung zählen:** Minuten zählen **nur bei `follow` (Workout/Follow
+  along)** – live während laufender Wiedergabe (abgelaufene Videominuten)
+  und beim Commit. `reps`/`tutorial` zählen keine Minuten, sondern echte
+  Reps (`reps × repDuration`, Default 5 s/Rep); `knowledge` zählt nicht.
+  Live-Schwellen aktivieren den Buff sofort (z. B. nach 1 Min Follow-Video);
+  beim Commit/Laden wird aus den Markern neu berechnet, damit Uncheck/Sync
+  korrekt bleiben. (28.12.2026 entschieden: Live-Trigger ja, Minuten nur
+  Follow.)
+- **Feuer:** rollierendes 60-Min-Fenster (nur letzte 60 Min zählen; Pause
+  > 10 Min setzt Fortschritt zurück). Zeitweg 1/10/30 Min, Reps-Weg
+  10/50/100 Reps (10 Reps nur in ≤ 3 Min); höherer Wert zählt. Stufe
+  aktiviert/ersetzt `fire`-Buff mit 15/30/60 Min Haltedauer; jeder neue
+  Workout-Commit refresht. Bei Uncheck fällt Stufe ggf. zurück.
+- **Heilung:** Workout startet nie Heilung; existiert aktive `heal`-Instanz
+  und wird ein Workout mit ≥ 10 Min Bewegung gebucht, wird sie um +1 Stufe
+  erhöht (max. 1×/Tag, Deckel Stufe 3, Guard pro Tag) und refresht; History
+  „1 × 10 min Workout (gestapelt)“.
+- **Sitzen/Erschöpfung:** jeder Workout-Commit/Pausen-Reset setzt den
+  Sitzen-Timer auf 0; Schlaf-/Hunger-Trigger bleiben unabhängig.
+- **Multiplikatoren:** Beim Booking von Workout-Rewards (`applySkillRewards`,
+  Charakter-XP) wird der aktive Feuer-Multiplikator (×1,25/×1,5/×2,0)
+  abzüglich Erschöpfungs-Dämpfung als Snapshot am Eintrag/Marker
+  gespeichert; Undo stellt exakt den Snapshot wieder her. Keine
+  rückwirkende Änderung, keine Multiplikatoren auf Nutrition/Quests.
+- **Guards:** `buffAnimationsEnabled === false` ⇒ Trigger-Logik no-op und
+  Runtime leer; `trackingPeriod`/Zeitzone lokal; keine Doppelzählung bei
+  `resyncCheckedVideo`; Performance nur bei Commit/Laden neu rechnen.
+- **Entschieden (28.12.2026):** Library-Tracks (`VideoLibraryContent`/
+  `WorkoutBuilderPage` → `trackVideo`), Skilltree-Video-Track
+  (`submitTrackVideo` → `trackSkillVideo`, nur `follow`/`knowledge`) und
+  Challenge-Buchungen (`trackChallengeEntry`) zählen mit (`knowledge`
+  ausgenommen). Wichtig: `storeWorkoutStatistics.trackVideo` speichert nur
+  `count`/Rewards, noch keinen `at`-Marker – für Live-/60-Min-Fenster und
+  Historie Marker/Zeitstempel ergänzen. Sets (`reps`) und Tutorial (`tutorial`)
+  sind beide echte Reps; Unterschied nur Sets×Reps-Chips/Gewicht vs. Nur-Reps-
+  Zähler – für Feuer zählen beide gleich als Reps.
+- **Offene Fragen:** Sitzen-Timer ist noch nicht angebunden (eigenes Todo;
+  Idee Sleep-Präsenzstatistik als grobe Näherung, ungenau).
+
+**Buff-HUD-Tooltip (Trigger-Historie):** Beim Hover über eine HUD-Kachel
+zeigt der Tooltip, wodurch der Buff ausgelöst wurde – je Auslöser mit
+Anzahl/Menge und bei Stacking als Zusatzzeile, z. B. bei Heilung:
+`1 × 200 kcal` (erste Zeile), `1 × 10 min Workout (gestapelt)` (zweite
+Zeile). Die Historie kommt aus den noch aktiven Trigger-Ereignissen der
+laufenden Buff-Instanz.
+
+**Kreislauf & Beispiel:** Nach langem Sitzen erscheinen Kratzer (Erschöpfung);
+eine Pause mit kurzem Spaziergang bringt grüne Funken und lässt das Rot
+verschwinden. Schaden bleibt bewusst sanft und bestraft weder ausgelassene
+Workouts noch Essen – Heilung bewertet Mahlzeiten nicht.
+
+**Sichtbarkeit:** Die sieben Einträge stehen auf `/tools-test` unter den
+Animationsdesign-Buttons zum Nachschlagen (Effekt, Name, Auslöser, Stufen,
+Beispiel). Die Anbindung an Trigger/Engine bleibt offen (`TODO.md`).
+
+---
+
+## C-16 – Workout Builder: Wochenplan (7 Tage, 28.12.2026)
+
+**Ziel:** Eine Woche im Voraus planen: pro Wochentag ein Workout-Template
+wählen oder den Tag frei lassen. 2, 3 oder 4 geplante Tage werden
+automatisch als „2-/3-/4-Tage-Woche“ erkannt; nicht geplante Tage sind
+einfach frei/aus. Kein Zwang, kein Pflicht-Tracking, keine Bestrafung.
+
+**UI / Platzierung:**
+- Dünne, einklappbare Leiste als Expansion-Section (`q-expansion-item`-Optik)
+  in `WorkoutBuilderPage.vue` **direkt über `<WorkoutTemplates>`**.
+  Zugeklappt: Icon `mdi-calendar-week`, Titel „Wochenplan“, rechts Summary
+  z. B. „3-Tage-Woche · Mo / Mi / Fr“ + heute-Status („Heute: Push“ oder
+  „Heute frei“). Aufgeklappt: 7 Tage Mo–So nebeneinander (mobil umbrechend),
+  jeder Tag mit Wochentag, Datum und Template-Chip oder „Frei“.
+- Klick auf einen Tag öffnet die Template-Auswahl (bestehende Templates,
+  plus „Frei/Aus“); dasselbe Template darf mehrfach vorkommen.
+  Heute wird hervorgehoben; ein Button „Heute laden“ lädt das heutige
+  Template wie ein Klick in `WorkoutTemplates`. „Woche leeren“ setzt alle
+  Tage auf frei. Kein eigenes Template-System, sondern Verweis auf
+  bestehende Template-IDs.
+
+**Automatik & Regeln:**
+- Geplante Tage zählen (Template gesetzt): 0 = „Kein Wochenplan“,
+  1–7 = „N-Tage-Woche“ (z. B. 2/3/4/5) – Label aktualisiert sich live.
+- Mo–So, lokale Zeit; ein Tag = ein Template. Wird ein Template gelöscht,
+  zeigt der Tag „Template fehlt“ und zählt nicht als geplant.
+- Vorerst wiederkehrendes Wochenmuster (`weekday → templateId`), damit
+  nicht jede Woche neu geplant werden muss; konkrete Datums-Overrides für
+  einzelne Wochen als spätere Erweiterung vorsehen.
+- Keine automatischen Buchungen/XP/Statistik-Einträge durch Planung;
+  „Heute laden“ startet nur den normalen Builder-Ablauf. Später möglich:
+  Hinweis „Heute geplant“ in Dailies/Stats, Erinnerung, Wochenrückblick.
+
+**Daten:** Neuer Key `hgc-workout-week-plan` (Version 1, Sync/Backup):
+`{version: 1, days: {mo: templateId|null, di, mi, do, fr, sa, so}, updatedAt}`.
+Keine bestehenden Storage-Keys ändern; Template-IDs referenzieren
+`storeWorkouts`; Auflösen fehlender IDs abfangen.
+
+**Offene Fragen:** wiederkehrend vs. nur aktuelle Woche (Default-Vorschlag:
+wiederkehrend), ob geplante Tage automatisch geladen/erinnert werden,
+Anbindung an Dailies/Quest-/Stats-Ziele und später an Glück/Streaks.
 
 ---
 

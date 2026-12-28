@@ -1,363 +1,60 @@
 <template>
   <q-page>
     <wrapper-card>
-      <wrapper-header :title="texts.title"/>
+      <wrapper-header
+        :title="texts.title"
+        enable-back-button
+      >
+        <template #back>
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-arrow-left"
+            to="/buffs"
+            :aria-label="label('Zurück zu Buffs', 'Back to Buffs')"
+          >
+            <q-tooltip>{{ label('Zurück zu Buffs', 'Back to Buffs') }}</q-tooltip>
+          </q-btn>
+        </template>
+      </wrapper-header>
 
       <wrapper-text-block class="text-body2">
         {{ texts.intro }}
       </wrapper-text-block>
 
       <!-- ROUTEN-TEST: alle App-Pfade als Baum, Klick navigiert direkt. -->
-      <wrapper-inline-header :label="texts.routeTreeLabel"/>
+      <q-expansion-item
+        v-model="routeTreeExpanded"
+        class="tools-test__section"
+        header-class="tools-test__section-header"
+        icon="mdi-file-tree"
+        :label="texts.routeTreeLabel"
+      >
+        <wrapper-text-block class="text-body2">
+          {{ texts.routeTreeIntro }}
+        </wrapper-text-block>
 
-      <wrapper-text-block class="text-body2">
-        {{ texts.routeTreeIntro }}
-      </wrapper-text-block>
-
-      <div class="tools-test__route-tree">
-        <FileTreeWrapper
-          v-model="selectedRoutePath"
-          v-model:expanded="expandedRouteNodes"
-          :nodes="routeTreeNodes"
-          @update:model-value="goToRoutePath"
-        />
-      </div>
+        <div class="tools-test__route-tree">
+          <FileTreeWrapper
+            v-model="selectedRoutePath"
+            v-model:expanded="expandedRouteNodes"
+            :nodes="routeTreeNodes"
+            @update:model-value="goToRoutePath"
+          />
+        </div>
+      </q-expansion-item>
 
       <!-- ANIMATIONS-TEST: rein visuell, bucht nichts -->
-      <wrapper-inline-header :label="texts.animationLabel"/>
-
-      <wrapper-text-block class="text-body2">
-        {{ texts.animationIntro }}
-      </wrapper-text-block>
-
-      <div class="tools-test__anim">
-        <!-- Dieselbe Profil-Option wie im Skilltree – nur zum Testen hier. -->
-        <div class="tools-test__anim-toggle">
-          <q-toggle
-            v-model="animateIndividually"
-            dense
-            label="Skillpunkte einzeln animieren"
-          />
-
-          <div class="text-caption text-grey-7">
-            20 XP zählen auf der Hauptzahl auf (mit Wachsen/Bubbling bei Meilensteinen) - ohne Einzelzahlen.
-          </div>
-        </div>
-
-        <div class="tools-test__anim-item">
-          <q-btn
-            unelevated
-            no-caps
-            class="tools-test__anim-btn tools-test__anim-btn--xp"
-            icon="mdi-star-four-points"
-            :style="{backgroundColor: xpColor}"
-            @click="simulateReward('xp', $event)"
-          >
-            <span>{{ texts.spawnXp }}</span>
-
-            <q-tooltip
-              :offset="[0, 6]"
-              class="tools-test__tip"
-            >
-              <div
-                v-for="line in simulationDetails('xp')"
-                :key="line"
-                class="tools-test__tip-line"
-                :class="{
-                  'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                  'tools-test__tip-line--loop': isLoopTipLine(line)
-                }"
-              >
-                <q-icon
-                  :name="tipIcon(line)"
-                  size="11px"
-                />
-                <span>{{ line }}</span>
-              </div>
-            </q-tooltip>
-          </q-btn>
-
-          <!-- Referenz wie RLG-Quests: Animation startet am Button-Mittelpunkt. -->
-          <q-btn
-            class="toolbar-btn tools-test__anim-anchor"
-            outline
-            dense
-            no-caps
-            size="11px"
-            icon="mdi-cursor-default-click-outline"
-            :style="{color: xpColor}"
-            @click="simulateAtButton('xp', $event)"
-          >
-            <span>{{ texts.atButton }}</span>
-
-            <q-tooltip
-              :offset="[0, 6]"
-              class="tools-test__tip"
-            >
-              <div
-                v-for="line in simulationDetails('xp', true)"
-                :key="line"
-                class="tools-test__tip-line"
-                :class="{
-                  'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                  'tools-test__tip-line--loop': isLoopTipLine(line)
-                }"
-              >
-                <q-icon
-                  :name="tipIcon(line)"
-                  size="11px"
-                />
-                <span>{{ line }}</span>
-              </div>
-            </q-tooltip>
-          </q-btn>
-
-          <color-swatch-picker
-            v-model="xpColor"
-            :label="texts.colorXp"
-            :presets="COLOR_PRESETS"
-            :presets-label="texts.suggestedColors"
-            :recent-label="texts.lastUsed"
-          />
-        </div>
-
-        <div class="tools-test__anim-item">
-          <q-btn
-            unelevated
-            no-caps
-            class="tools-test__anim-btn tools-test__anim-btn--mastery"
-            icon="mdi-dumbbell"
-            :style="{backgroundColor: masteryColor}"
-            @click="simulateReward('mastery', $event)"
-          >
-            <span>{{ texts.spawnMastery }}</span>
-
-            <q-tooltip
-              :offset="[0, 6]"
-              class="tools-test__tip"
-            >
-              <div
-                v-for="line in simulationDetails('mastery')"
-                :key="line"
-                class="tools-test__tip-line"
-                :class="{
-                  'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                  'tools-test__tip-line--loop': isLoopTipLine(line)
-                }"
-              >
-                <q-icon
-                  :name="tipIcon(line)"
-                  size="11px"
-                />
-                <span>{{ line }}</span>
-              </div>
-            </q-tooltip>
-          </q-btn>
-
-          <!-- Referenz wie RLG-Quests: Animation startet am Button-Mittelpunkt. -->
-          <q-btn
-            class="toolbar-btn tools-test__anim-anchor"
-            outline
-            dense
-            no-caps
-            size="11px"
-            icon="mdi-cursor-default-click-outline"
-            :style="{color: masteryColor}"
-            @click="simulateAtButton('mastery', $event)"
-          >
-            <span>{{ texts.atButton }}</span>
-
-            <q-tooltip
-              :offset="[0, 6]"
-              class="tools-test__tip"
-            >
-              <div
-                v-for="line in simulationDetails('mastery', true)"
-                :key="line"
-                class="tools-test__tip-line"
-                :class="{
-                  'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                  'tools-test__tip-line--loop': isLoopTipLine(line)
-                }"
-              >
-                <q-icon
-                  :name="tipIcon(line)"
-                  size="11px"
-                />
-                <span>{{ line }}</span>
-              </div>
-            </q-tooltip>
-          </q-btn>
-
-          <color-swatch-picker
-            v-model="masteryColor"
-            :label="texts.colorMastery"
-            :presets="COLOR_PRESETS"
-            :presets-label="texts.suggestedColors"
-            :recent-label="texts.lastUsed"
-          />
-        </div>
-
-        <div class="tools-test__anim-item">
-          <q-btn
-            unelevated
-            no-caps
-            class="tools-test__anim-btn tools-test__anim-btn--skill"
-            icon="mdi-arrow-up-bold-circle-outline"
-            :style="{backgroundColor: skillLevelColor}"
-            @click="simulateReward('skill-level', $event)"
-          >
-            <span>{{ texts.spawnSkillLevel }}</span>
-
-            <q-tooltip
-              :offset="[0, 6]"
-              class="tools-test__tip"
-            >
-              <div
-                v-for="line in simulationDetails('skill-level')"
-                :key="line"
-                class="tools-test__tip-line"
-                :class="{
-                  'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                  'tools-test__tip-line--loop': isLoopTipLine(line)
-                }"
-              >
-                <q-icon
-                  :name="tipIcon(line)"
-                  size="11px"
-                />
-                <span>{{ line }}</span>
-              </div>
-            </q-tooltip>
-          </q-btn>
-
-          <color-swatch-picker
-            v-model="skillLevelColor"
-            :label="texts.colorSkillLevel"
-            :presets="COLOR_PRESETS"
-            :presets-label="texts.suggestedColors"
-            :recent-label="texts.lastUsed"
-          />
-        </div>
-
-        <div class="tools-test__anim-item">
-          <q-btn
-            unelevated
-            no-caps
-            class="tools-test__anim-btn tools-test__anim-btn--level"
-            icon="mdi-trophy-outline"
-            :style="{backgroundColor: levelUpColor}"
-            @click="simulateReward('profile-level', $event)"
-          >
-            <span>{{ texts.spawnProfileLevel }}</span>
-
-            <q-tooltip
-              :offset="[0, 6]"
-              class="tools-test__tip"
-            >
-              <div
-                v-for="line in simulationDetails('profile-level')"
-                :key="line"
-                class="tools-test__tip-line"
-                :class="{
-                  'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                  'tools-test__tip-line--loop': isLoopTipLine(line)
-                }"
-              >
-                <q-icon
-                  :name="tipIcon(line)"
-                  size="11px"
-                />
-                <span>{{ line }}</span>
-              </div>
-            </q-tooltip>
-          </q-btn>
-
-          <color-swatch-picker
-            v-model="levelUpColor"
-            :label="texts.colorLevelUp"
-            :presets="COLOR_PRESETS"
-            :presets-label="texts.suggestedColors"
-            :recent-label="texts.lastUsed"
-          />
-        </div>
-
-        <div class="tools-test__anim-item">
-          <q-btn
-            unelevated
-            no-caps
-            class="tools-test__anim-btn tools-test__anim-btn--mastered"
-            icon="mdi-crown-outline"
-            :style="{backgroundColor: masteredColor}"
-            @click="simulateReward('skill-mastered', $event)"
-          >
-            <span>{{ texts.spawnMastered }}</span>
-
-            <q-tooltip
-              :offset="[0, 6]"
-              class="tools-test__tip"
-            >
-              <div
-                v-for="line in simulationDetails('skill-mastered')"
-                :key="line"
-                class="tools-test__tip-line"
-                :class="{
-                  'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                  'tools-test__tip-line--loop': isLoopTipLine(line)
-                }"
-              >
-                <q-icon
-                  :name="tipIcon(line)"
-                  size="11px"
-                />
-                <span>{{ line }}</span>
-              </div>
-            </q-tooltip>
-          </q-btn>
-
-          <color-swatch-picker
-            v-model="masteredColor"
-            :label="texts.colorMastered"
-            :presets="COLOR_PRESETS"
-            :presets-label="texts.suggestedColors"
-            :recent-label="texts.lastUsed"
-          />
-        </div>
-
-        <q-btn
-          unelevated
-          no-caps
-          class="toolbar-btn tools-test__vignette-btn"
-          color="grey-10"
-          text-color="white"
-          icon="mdi-weather-night"
-          @click="startVignetteTest()"
-        >
-          <span>{{ texts.vignetteTest }}</span>
-
-          <q-tooltip
-            :offset="[0, 6]"
-            class="tools-test__tip"
-          >
-            <div
-              v-for="line in vignetteTestDetails()"
-              :key="line"
-              class="tools-test__tip-line"
-              :class="{
-                'tools-test__tip-line--at-button': isAtButtonTipLine(line),
-                'tools-test__tip-line--loop': isLoopTipLine(line)
-              }"
-            >
-              <q-icon
-                :name="tipIcon(line)"
-                size="11px"
-              />
-              <span>{{ line }}</span>
-            </div>
-          </q-tooltip>
-        </q-btn>
-      </div>
-
+      <q-expansion-item
+        v-model="animationExpanded"
+        class="tools-test__section"
+        header-class="tools-test__section-header"
+        icon="mdi-play-circle-outline"
+        :label="texts.animationLabel"
+      >
       <!-- Design-Test für Animationen: je Typ eine Zeile mit Versions-Buttons.
            V1 ist immer die aktuell ausgelieferte Animation; weitere Versionen
            kommen als zusätzliche Codes (z. B. LU2) in `variants` dazu. -->
@@ -365,6 +62,7 @@
 
       <!-- Testbühne: Ort und Ebenen steuern die Checkboxen über der Design-Liste. -->
       <div
+        v-show="animationInTheater"
         ref="stageRef"
         class="tools-test__stage"
       >
@@ -410,6 +108,14 @@
           :key="healVariant"
           :active="healActive"
           :variant="healVariant"
+          :within="animationInTheater"
+          :over-header="animationOverHeader"
+        />
+
+        <water-drop-overlay
+          :key="waterDropVariant"
+          :active="waterDropActive"
+          :variant="waterDropVariant"
           :within="animationInTheater"
           :over-header="animationOverHeader"
         />
@@ -506,18 +212,34 @@
           :key="group.key"
           class="tools-test__design-group"
         >
-          <div class="tools-test__design-title">{{ group.title }}</div>
+          <div class="tools-test__design-title-wrap">
+            <div class="tools-test__design-title">{{ group.title }}</div>
+
+            <ColorSwatchPicker
+              v-if="hasDesignColor(group.key)"
+              :model-value="designColorValues[group.key]"
+              :label="designColorLabel(group.key)"
+              :presets="COLOR_PRESETS"
+              :presets-label="texts.suggestedColors"
+              :recent-label="texts.lastUsed"
+              class="tools-test__design-color"
+              @update:model-value="value => setDesignColor(group.key, value)"
+            />
+          </div>
 
           <div class="tools-test__design-variants">
             <q-btn
               v-for="variant in group.variants"
               :key="variant.code"
+              :data-animation-code="variant.code"
               :class="[
                 'toolbar-btn',
                 'tools-test__design-btn',
                 {
                   'tools-test__design-btn--secondary': isSecondaryDesign(group.key, variant),
-                  'tools-test__design-btn--active': isDesignButtonActive(group.key, variant)
+                  'tools-test__design-btn--active': isDesignButtonActive(group.key, variant),
+                  'tools-test__design-btn--buff-used': isBuffAnimationCode(variant.code),
+                  'tools-test__design-btn--highlight': highlightedDesignCode === variant.code
                 }
               ]"
               :aria-pressed="isDesignButtonActive(group.key, variant)"
@@ -527,7 +249,26 @@
               size="11px"
               @click="triggerDesignVariant(group.key, variant, $event)"
             >
+              <q-icon
+                v-if="isLoopDesign(group.key, variant.design)"
+                name="mdi-repeat"
+                size="11px"
+                class="tools-test__design-btn-loop"
+                aria-hidden="true"
+              />
+              <q-icon
+                v-if="isMouseAnchoredDesign(group.key, variant)"
+                name="mdi-cursor-default-click-outline"
+                size="11px"
+                class="tools-test__design-btn-mouse"
+                aria-hidden="true"
+              />
               <span>{{ variant.code }}</span>
+              <span
+                v-if="isBuffAnimationCode(variant.code)"
+                class="tools-test__design-btn-buff-dot"
+                aria-hidden="true"
+              />
 
               <q-tooltip
                 :offset="[0, 6]"
@@ -554,8 +295,157 @@
         </div>
       </div>
 
-      <!-- Reward-Layer liegt global im MainLayout. -->
+      <div class="tools-test__buff-concepts">
+        <div class="tools-test__buff-concepts-title">{{ texts.buffConceptsTitle }}</div>
+        <div class="tools-test__buff-concepts-intro">{{ texts.buffConceptsRules }}</div>
 
+        <div class="tools-test__buff-concepts-list">
+          <div
+            v-for="concept in buffConcepts"
+            :key="concept.id"
+            class="tools-test__buff-concept"
+            :style="{'--concept-accent': concept.accent}"
+          >
+            <div class="tools-test__buff-concept-table">
+              <div class="tools-test__buff-concept-row tools-test__buff-concept-row--head">
+                <div class="tools-test__buff-concept-label">{{ texts.buffConceptStageTab }}</div>
+                <div class="tools-test__buff-concept-label">{{ texts.buffConceptAnimationTab }}</div>
+                <div class="tools-test__buff-concept-label">{{ texts.buffConceptTriggerTab }}</div>
+                <div class="tools-test__buff-concept-label">{{ texts.buffConceptBuffLengthTab }}</div>
+                <div class="tools-test__buff-concept-label">{{ texts.buffConceptBuffEffectTab }}</div>
+              </div>
+
+              <template v-if="concept.stages?.length">
+                <div
+                  v-for="(stage, index) in concept.stages"
+                  :key="stage.stage"
+                  class="tools-test__buff-concept-row"
+                >
+                  <div
+                    class="tools-test__buff-concept-value tools-test__buff-concept-value--stage"
+                    :class="`tools-test__buff-concept-value--stage-${index + 1}`"
+                  >
+                    {{ stage.stage }}
+                  </div>
+                  <div class="tools-test__buff-concept-value tools-test__buff-concept-value--animation">
+                    <q-icon
+                      :name="concept.icon"
+                      size="12px"
+                      class="tools-test__buff-concept-animation-icon"
+                    />
+                    <span>{{ concept.name }}</span>
+                  </div>
+                  <div class="tools-test__buff-concept-value">{{ stage.trigger }}</div>
+                  <div class="tools-test__buff-concept-value tools-test__buff-concept-value--length">
+                    {{ stage.length }}
+                  </div>
+                  <div class="tools-test__buff-concept-value">{{ concept.effect }}</div>
+                </div>
+              </template>
+
+              <div
+                v-else
+                class="tools-test__buff-concept-empty"
+              >
+                {{ texts.buffConceptNoConcrete }}
+              </div>
+            </div>
+
+            <div
+              v-if="concept.specialRule?.length"
+              class="tools-test__buff-concept-special"
+            >
+              <div class="tools-test__buff-concept-label">{{ texts.buffConceptSpecialRule }}</div>
+              <div
+                v-for="rule in concept.specialRule"
+                :key="rule"
+                class="tools-test__buff-concept-value"
+              >
+                {{ rule }}
+              </div>
+            </div>
+
+            <div class="tools-test__buff-concept-notes">
+              <div class="tools-test__buff-concept-cell">
+                <div class="tools-test__buff-concept-label">{{ texts.buffConceptTriggerRaw }}</div>
+
+                <div
+                  v-for="line in concept.trigger"
+                  :key="line"
+                  class="tools-test__buff-concept-line"
+                >
+                  {{ line }}
+                </div>
+              </div>
+
+              <div class="tools-test__buff-concept-cell">
+                <div class="tools-test__buff-concept-label">{{ texts.buffConceptBuffNotes }}</div>
+
+                <div
+                  v-for="line in concept.buff"
+                  :key="line"
+                  class="tools-test__buff-concept-line"
+                >
+                  {{ line }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reward-Layer liegt global im MainLayout. -->
+      </q-expansion-item>
+
+      <q-expansion-item
+        v-model="iconsExpanded"
+        class="tools-test__section"
+        header-class="tools-test__section-header"
+        icon="mdi-shape-outline"
+        :label="texts.iconTestLabel"
+      >
+        <wrapper-text-block class="text-body2">
+          {{ texts.iconTestIntro }}
+        </wrapper-text-block>
+
+        <div class="tools-test__icon-test">
+          <div
+            v-for="group in iconTestGroups"
+            :key="group.key"
+            class="tools-test__icon-test-row"
+          >
+            <div class="tools-test__icon-test-label">{{ group.title }}</div>
+
+            <div class="tools-test__icon-test-icons">
+              <span
+                v-for="icon in group.icons"
+                :key="icon"
+                class="tools-test__icon-test-item"
+                :class="{'tools-test__icon-test-item--used': isActivelyUsedIcon(icon)}"
+                tabindex="0"
+                :aria-label="icon"
+              >
+                <q-icon
+                  :name="icon"
+                  size="20px"
+                />
+
+                <q-tooltip :delay="300">
+                  {{ icon }}<template v-if="isActivelyUsedIcon(icon)"> · {{ label('aktiv', 'active') }}</template>
+                </q-tooltip>
+              </span>
+            </div>
+          </div>
+        </div>
+      </q-expansion-item>
+
+      <q-expansion-item
+        v-model="testsExpanded"
+        class="tools-test__section"
+        header-class="tools-test__section-header"
+        icon="mdi-check-circle-outline"
+        :label="texts.systemTestsLabel"
+      >
       <div class="tools-test__grid">
         <div
           v-for="test in tests"
@@ -613,23 +503,26 @@
           />
         </div>
       </div>
+      </q-expansion-item>
     </wrapper-card>
   </q-page>
 </template>
 
 <script setup>
-import {computed, onBeforeUnmount, onMounted, reactive, ref} from 'vue'
-import {useRouter} from 'vue-router'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
 
 import {getGlobalLanguage} from '@/utils/browserUtils'
 import {useCharacterStats} from '@/composables/useCharacterStats'
 import {rewardStyles} from '@/data/rewardStyles'
+import {BUFF_CATALOG} from '@/data/buffs/buffCatalog'
 
 import {storageService} from '@/services/storage/storageService'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {getSessionEmail} from '@/services/sync/syncService'
 
+import {useStoreConfig} from '@/stores/storeConfig'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {setTrackingDisplay} from '@/services/skilltree/trackingRewardSettings'
@@ -644,6 +537,7 @@ import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import VignetteLayer from '@/components/overlay/VignetteLayer.vue'
 import StreakOverlay from '@/components/overlay/StreakOverlay.vue'
 import HealOverlay from '@/components/overlay/HealOverlay.vue'
+import WaterDropOverlay from '@/components/overlay/WaterDropOverlay.vue'
 import DamageOverlay from '@/components/overlay/DamageOverlay.vue'
 import FireOverlay from '@/components/overlay/FireOverlay.vue'
 import XpBurstOverlay from '@/components/overlay/XpBurstOverlay.vue'
@@ -775,7 +669,60 @@ const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
 // Routen-Baum: alle App-Pfade dynamisch aus `APP_ROUTES` (abgeleitet aus
 // `router/routes.js`), als Segment-Baum gruppiert. Klick navigiert direkt.
+const route = useRoute()
 const router = useRouter()
+
+// Auf der Buffs-Seite verwendete Animationscodes (kleiner Punkt am Button +
+// Direktlink über `/tools-test?anim=<code>`).
+const buffAnimationCodes = new Set(
+  BUFF_CATALOG.map(buff => buff.animationCode).filter(Boolean)
+)
+
+// Alte Vignette-Codes (VG1–VG6) bleiben als Deep-Link-Aliase gültig und
+// zeigen auf die umbenannte Level-Up-Szene (LS1–LS6).
+const legacyAnimationCodeAliases = {
+  VG1: 'LS1',
+  VG2: 'LS2',
+  'VG2-2': 'LS2-2',
+  VG3: 'LS3',
+  'VG3-2': 'LS3-2',
+  VG4: 'LS4',
+  VG5: 'LS5',
+  VG6: 'LS6'
+}
+
+const highlightedDesignCode = ref('')
+const routeTreeExpanded = ref(false)
+const animationExpanded = ref(false)
+const iconsExpanded = ref(false)
+const testsExpanded = ref(false)
+let highlightTimer = null
+
+function isBuffAnimationCode(code) {
+  return buffAnimationCodes.has(code)
+}
+
+// Icons, die aktuell in Buffs bzw. Reward-Styles aktiv verwendet werden –
+// in der Icon-Test-Sektion in Primary hervorgehoben.
+const activelyUsedIcons = new Set([
+  ...BUFF_CATALOG.map(buff => buff.icon),
+  ...Object.values(rewardStyles).map(style => style.icon)
+].filter(Boolean))
+
+function isActivelyUsedIcon(icon) {
+  return activelyUsedIcons.has(icon)
+}
+
+/**
+ * Design-Varianten, die am Maus-/Button-Punkt starten (XP1-2/XP4–XP6/MP1-2).
+ * Erhalten im Design-Button ein kleines Maus-Icon links vom Code.
+ */
+function isMouseAnchoredDesign(key, variant) {
+  return (
+    (key === 'xp' || key === 'mastery') &&
+    ['v3', 'v4', 'v5', 'v6'].includes(variant?.design)
+  )
+}
 
 function buildRouteTree(routes) {
   const routePaths = new Set(routes.map(entry => entry.path))
@@ -858,7 +805,53 @@ const skillLevelColor = ref(rewardStyles['skill-level'].color)
 const levelUpColor = ref(rewardStyles['profile-level'].color)
 const masteredColor = ref(rewardStyles['skill-mastered'].color)
 
-// Level-Up-Szene (VG1): 4,5 s, Vignette steuert der gemeinsame Toggle.
+const DESIGN_COLOR_KEYS = new Set([
+  'xp',
+  'mastery',
+  'skill-level',
+  'profile-level',
+  'skill-mastered'
+])
+
+const designColorValues = computed(() => ({
+  xp: xpColor.value,
+  mastery: masteryColor.value,
+  'skill-level': skillLevelColor.value,
+  'profile-level': levelUpColor.value,
+  'skill-mastered': masteredColor.value
+}))
+
+function hasDesignColor(key) {
+  return DESIGN_COLOR_KEYS.has(key)
+}
+
+function setDesignColor(key, value) {
+  if (key === 'xp') {
+    xpColor.value = value
+  } else if (key === 'mastery') {
+    masteryColor.value = value
+  } else if (key === 'skill-level') {
+    skillLevelColor.value = value
+  } else if (key === 'profile-level') {
+    levelUpColor.value = value
+  } else if (key === 'skill-mastered') {
+    masteredColor.value = value
+  }
+}
+
+function designColorLabel(key) {
+  const map = {
+    xp: texts.value.colorXp,
+    mastery: texts.value.colorMastery,
+    'skill-level': texts.value.colorSkillLevel,
+    'profile-level': texts.value.colorLevelUp,
+    'skill-mastered': texts.value.colorMastered
+  }
+
+  return map[key] || ''
+}
+
+// Level-Up-Szene (LS1): 4,5 s, Vignette steuert der gemeinsame Toggle.
 const VIGNETTE_HOLD_MS = 4500
 const vignetteDesign = ref('v1')
 let vignetteTimer = null
@@ -866,10 +859,21 @@ let vignetteTimer = null
 // Gemeinsame Vignette für ALLE Animationstests: Der Toggle oben (Default aus)
 // entscheidet, ob eine Szene auf schwarzem Hintergrund läuft. Ort/Ebene
 // steuern die beiden Platzierungs-Checkboxen über der Design-Liste.
-const vignetteEnabled = ref(false)
+const storeConfig = useStoreConfig()
+const vignetteEnabled = computed({
+  get: () => storeConfig.settings.vignetteEnabled === true,
+  set: value => {
+    storeConfig.settings.vignetteEnabled = value === true
+  }
+})
 const vignetteRunning = ref(false)
 const animationInTheater = ref(false)
-const animationOverHeader = ref(false)
+const animationOverHeader = computed({
+  get: () => storeConfig.settings.animationOverHeader === true,
+  set: value => {
+    storeConfig.settings.animationOverHeader = value === true
+  }
+})
 const sharedVignetteActive = computed(() => (
   vignetteEnabled.value && vignetteRunning.value
 ))
@@ -899,7 +903,7 @@ function beginTestScene(duration = 0) {
   }, total)
 }
 
-// VG2-Sequenz: Streifen bei 0,5 s, Level-Up bei 3 s, Vignette danach aus.
+// LS2-Sequenz: Streifen bei 0,5 s, Level-Up bei 3 s, Vignette danach aus.
 const streaksActive = ref(false)
 let streakOnTimer = null
 let streakOffTimer = null
@@ -910,6 +914,11 @@ let levelUpTimer = null
 const healActive = ref(false)
 const healVariant = ref('neon')
 let healTimer = null
+
+// Wassertropfen-Design-Test: nur Wellenringe (WD1–WD3), einmalige Szene.
+const waterDropActive = ref(false)
+const waterDropVariant = ref('drop')
+let waterDropTimer = null
 
 // Damage-Design-Test: kurze, harte Schadens-Szene auf derselben Bühne.
 const damageActive = ref(false)
@@ -939,7 +948,7 @@ const MULTI_ACTIVE_DESIGN_GROUPS = new Set([
 ])
 
 function designButtonKey (key, variant) {
-  return `${key}:${variant?.code ?? ''}`
+  return `${key}:${variant?.code ?? ''}:${variant?.design ?? ''}`
 }
 
 function isDesignButtonActive (key, variant) {
@@ -1031,7 +1040,7 @@ function startShineTest(drift = false, fullscreen = false, flash = true) {
   }, duration)
 }
 
-// Light-Coins-Test (LC1, LC1-L/L2/L3/L4): fallende, drehende Lichtmünzen im Vollbild.
+// Light-Coins-Test (LC1, LC1-2…LC1-4): fallende, drehende Lichtmünzen im Vollbild.
 const lightCoinsActive = ref(false)
 const lightCoinsLoop = ref(false)
 const lightCoinsLite = ref(false)
@@ -1088,6 +1097,7 @@ function startXpBurst(point, color, {
 
 function startHealTest(variant, duration = 4000) {
   clearTimeout(healTimer)
+  clearTimeout(waterDropTimer)
   clearTimeout(damageTimer)
   clearTimeout(fireTimer)
   clearTimeout(teleportTimer)
@@ -1095,6 +1105,7 @@ function startHealTest(variant, duration = 4000) {
   clearTimeout(streakOffTimer)
   clearTimeout(levelUpTimer)
 
+  clearActiveDesignGroup('water-drop')
   clearActiveDesignGroup('damage')
   clearActiveDesignGroup('fire')
   clearActiveDesignGroup('vignette')
@@ -1102,6 +1113,7 @@ function startHealTest(variant, duration = 4000) {
 
   healVariant.value = variant
   streaksActive.value = false
+  waterDropActive.value = false
   damageActive.value = false
   fireActive.value = false
   teleportActive.value = false
@@ -1116,6 +1128,44 @@ function startHealTest(variant, duration = 4000) {
 }
 
 /**
+ * Wassertropfen-Design-Test (WD1–WD3): nur Ringe, die aus der Mitte
+ * nach außen laufen; einmalige Szene plus Fade.
+ *
+ * @param {'drop'|'double'|'rain'} [variant]
+ * @param {number} [duration]
+ */
+function startWaterDropTest(variant = 'drop', duration = 7000) {
+  clearTimeout(waterDropTimer)
+  clearTimeout(healTimer)
+  clearTimeout(damageTimer)
+  clearTimeout(fireTimer)
+  clearTimeout(teleportTimer)
+  clearTimeout(streakOnTimer)
+  clearTimeout(streakOffTimer)
+  clearTimeout(levelUpTimer)
+
+  clearActiveDesignGroup('heal')
+  clearActiveDesignGroup('damage')
+  clearActiveDesignGroup('fire')
+  clearActiveDesignGroup('vignette')
+  clearActiveDesignGroup('teleport')
+
+  healActive.value = false
+  damageActive.value = false
+  fireActive.value = false
+  teleportActive.value = false
+  streaksActive.value = false
+  vignetteDesign.value = 'v1'
+  waterDropVariant.value = variant
+  waterDropActive.value = true
+  beginTestScene(duration)
+
+  waterDropTimer = setTimeout(() => {
+    waterDropActive.value = false
+  }, duration)
+}
+
+/**
  * Teleport-Design-Test (TP1–TP3): Wirbel-Portal in der Mitte, einmalige
  * Szene; der Button bleibt bis inklusive Ausblenden (700 ms) aktiv.
  *
@@ -1125,6 +1175,7 @@ function startHealTest(variant, duration = 4000) {
 function startTeleportTest(kind = 'swirl', duration = 4500) {
   clearTimeout(teleportTimer)
   clearTimeout(healTimer)
+  clearTimeout(waterDropTimer)
   clearTimeout(damageTimer)
   clearTimeout(fireTimer)
   clearTimeout(vignetteTimer)
@@ -1133,11 +1184,13 @@ function startTeleportTest(kind = 'swirl', duration = 4500) {
   clearTimeout(levelUpTimer)
 
   clearActiveDesignGroup('heal')
+  clearActiveDesignGroup('water-drop')
   clearActiveDesignGroup('damage')
   clearActiveDesignGroup('fire')
   clearActiveDesignGroup('vignette')
 
   healActive.value = false
+  waterDropActive.value = false
   damageActive.value = false
   fireActive.value = false
   streaksActive.value = false
@@ -1154,6 +1207,7 @@ function startTeleportTest(kind = 'swirl', duration = 4500) {
 function startDamageTest(variant, duration = 2200) {
   clearTimeout(damageTimer)
   clearTimeout(healTimer)
+  clearTimeout(waterDropTimer)
   clearTimeout(fireTimer)
   clearTimeout(teleportTimer)
   clearTimeout(vignetteTimer)
@@ -1162,11 +1216,13 @@ function startDamageTest(variant, duration = 2200) {
   clearTimeout(levelUpTimer)
 
   clearActiveDesignGroup('heal')
+  clearActiveDesignGroup('water-drop')
   clearActiveDesignGroup('fire')
   clearActiveDesignGroup('vignette')
   clearActiveDesignGroup('teleport')
 
   healActive.value = false
+  waterDropActive.value = false
   fireActive.value = false
   teleportActive.value = false
   damageVariant.value = variant
@@ -1183,6 +1239,7 @@ function startDamageTest(variant, duration = 2200) {
 function startFireTest(variant, duration = 6000) {
   clearTimeout(fireTimer)
   clearTimeout(healTimer)
+  clearTimeout(waterDropTimer)
   clearTimeout(damageTimer)
   clearTimeout(teleportTimer)
   clearTimeout(vignetteTimer)
@@ -1191,11 +1248,13 @@ function startFireTest(variant, duration = 6000) {
   clearTimeout(levelUpTimer)
 
   clearActiveDesignGroup('heal')
+  clearActiveDesignGroup('water-drop')
   clearActiveDesignGroup('damage')
   clearActiveDesignGroup('vignette')
   clearActiveDesignGroup('teleport')
 
   healActive.value = false
+  waterDropActive.value = false
   damageActive.value = false
   teleportActive.value = false
   fireVariant.value = variant
@@ -1209,7 +1268,7 @@ function startFireTest(variant, duration = 6000) {
   }, duration)
 }
 
-// Menge/Tempo der Strahlen je Vignette-Design (VG2 = Streifen, VG3 = Strahlen).
+// Menge/Tempo der Strahlen je Level-Up-Szene (LS2 = Streifen, LS3 = Strahlen).
 const streakOptions = computed(() => {
   switch (vignetteDesign.value) {
     case 'v3':
@@ -1223,7 +1282,7 @@ const streakOptions = computed(() => {
   }
 })
 
-// VG2–VG6 sind die Referenzen aus denselben Streifen-Layern.
+// LS2–LS6 sind die Referenzen aus denselben Streifen-Layern.
 const stageStreakLayers = computed(() => {
   const design = vignetteDesign.value
 
@@ -1243,12 +1302,12 @@ const stageStreakLayers = computed(() => {
     ray: streakOptions.value.ray,
     ramp: streakOptions.value.ramp,
     clearEnd: ['v2', 'v3', 'v10', 'v13'].includes(design),
-    // Ausblenden statt hartem Abschalten (VG2/VG2-2 kurz, sonst länger).
+    // Ausblenden statt hartem Abschalten (LS2/LS2-2 kurz, sonst länger).
     fadeOut: design === 'v2' || design === 'v13' ? 900 : 1500
   }]
 })
 
-// VG2–VG6: Streifen-Layer für die Bühne (gemeinsame Vignette regelt der Toggle oben).
+// LS2–LS6: Streifen-Layer für die Bühne (gemeinsame Vignette regelt der Toggle oben).
 
 // Kurzlegende über der Bühne: sagt, was die aktuelle Szene zeigen soll.
 const stageLegend = computed(() => {
@@ -1366,16 +1425,19 @@ function startVignetteTest(design = 'v1') {
   clearTimeout(streakOffTimer)
   clearTimeout(levelUpTimer)
   clearTimeout(healTimer)
+  clearTimeout(waterDropTimer)
   clearTimeout(damageTimer)
   clearTimeout(fireTimer)
   clearTimeout(teleportTimer)
 
   healActive.value = false
+  waterDropActive.value = false
   damageActive.value = false
   fireActive.value = false
   teleportActive.value = false
 
   clearActiveDesignGroup('heal')
+  clearActiveDesignGroup('water-drop')
   clearActiveDesignGroup('damage')
   clearActiveDesignGroup('fire')
   clearActiveDesignGroup('vignette')
@@ -1391,7 +1453,7 @@ function startVignetteTest(design = 'v1') {
       from,
       to,
       color: levelUpColor.value,
-      // VG3-2/VG2-2 nutzen das V1-Design; die Ebene regelt die Platzierung.
+      // LS3-2/LS2-2 nutzen das V1-Design; die Ebene regelt die Platzierung.
       design: (design === 'v10' || design === 'v13') ? 'v1' : design,
       x: point?.x,
       y: point?.y,
@@ -1401,7 +1463,7 @@ function startVignetteTest(design = 'v1') {
   }
 
   if (design === 'v5' || design === 'v6') {
-    // VG5 (großes Level-Up) und VG6 (normales Level-Up): gleicher Ablauf.
+    // LS5 (großes Level-Up) und LS6 (normales Level-Up): gleicher Ablauf.
     // Ab Sekunde 3 faden Strahlen aus; die gemeinsame Vignette endet mit der Szene.
     beginTestScene(3000)
 
@@ -1423,9 +1485,9 @@ function startVignetteTest(design = 'v1') {
   }
 
   if (['v2', 'v3', 'v4', 'v10', 'v13'].includes(design)) {
-    // VG2/VG3/VG4: Strahlen nach 0,5 s, Level-Up nach 3 s.
-    // VG3: 7 s Strahlen; VG4: 10 s Aufbau (3,125/6,25/12,5/25/50 %),
-    // Vignette hält 10,5 s. VG2-2 (v13) nutzt exakt die VG2-Zeiten.
+    // LS2/LS3/LS4: Strahlen nach 0,5 s, Level-Up nach 3 s.
+    // LS3: 7 s Strahlen; LS4: 10 s Aufbau (3,125/6,25/12,5/25/50 %),
+    // Vignette hält 10,5 s. LS2-2 (v13) nutzt exakt die LS2-Zeiten.
     const isRamp = design === 'v4'
     const isVg2 = design === 'v2' || design === 'v13'
     const streakMs = isVg2 ? 4000 : (isRamp ? 10000 : 7000)
@@ -1454,12 +1516,44 @@ function startVignetteTest(design = 'v1') {
   showLevelUp()
 }
 
+// Notfall-Ausstieg: Solange die gemeinsame Vignette sichtbar ist, beendet
+// ein Klick/Tap irgendwo (auch auf einer hängenden Loop-Schicht) oder Esc
+// die laufende Szene. Der Layer selbst feuert zusätzlich `close`.
+function interruptVignetteByPointer() {
+  if (sharedVignetteActive.value) {
+    closeVignette()
+  }
+}
+
+function interruptVignetteByKey(event) {
+  if (event.key === 'Escape' && sharedVignetteActive.value) {
+    event.preventDefault()
+    closeVignette()
+  }
+}
+
+watch(sharedVignetteActive, active => {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  if (active) {
+    window.addEventListener('pointerdown', interruptVignetteByPointer, true)
+    window.addEventListener('keydown', interruptVignetteByKey, true)
+    return
+  }
+
+  window.removeEventListener('pointerdown', interruptVignetteByPointer, true)
+  window.removeEventListener('keydown', interruptVignetteByKey, true)
+})
+
 function closeVignette() {
   clearTimeout(vignetteTimer)
   clearTimeout(streakOnTimer)
   clearTimeout(streakOffTimer)
   clearTimeout(levelUpTimer)
   clearTimeout(healTimer)
+  clearTimeout(waterDropTimer)
   clearTimeout(damageTimer)
   clearTimeout(fireTimer)
   clearTimeout(teleportTimer)
@@ -1472,6 +1566,7 @@ function closeVignette() {
   vignetteRunning.value = false
   streaksActive.value = false
   healActive.value = false
+  waterDropActive.value = false
   damageActive.value = false
   fireActive.value = false
   teleportActive.value = false
@@ -1514,27 +1609,77 @@ function vignetteDurationFor(design) {
   return VIGNETTE_HOLD_MS
 }
 
+// Buff-Stufen je Animationsgruppe (Stufe 1→3) aus dem Katalog: Diese
+// Buttons stehen in der Design-Zeile immer zuerst, danach der Rest.
+const buffAnimationCodeTiers = new Map()
+for (const buff of BUFF_CATALOG) {
+  if (!buff?.animationCode || !buff?.animation?.kind) {
+    continue
+  }
+
+  const groupKey = buff.animation.kind
+  const entries = buffAnimationCodeTiers.get(groupKey) ?? []
+  entries.push({code: buff.animationCode, tier: Number(buff.tier) || 0})
+  buffAnimationCodeTiers.set(groupKey, entries)
+}
+for (const entries of buffAnimationCodeTiers.values()) {
+  entries.sort((a, b) => a.tier - b.tier)
+}
+
+function orderVariantsWithBuffStagesFirst(groupKey, variants) {
+  const buffEntries = buffAnimationCodeTiers.get(groupKey)
+
+  if (!buffEntries?.length) {
+    return variants
+  }
+
+  const tierByCode = new Map(buffEntries.map(entry => [entry.code, entry.tier]))
+
+  return variants
+    .map((variant, index) => ({variant, index}))
+    .sort((a, b) => {
+      const tierA = tierByCode.has(a.variant.code) ? tierByCode.get(a.variant.code) : null
+      const tierB = tierByCode.has(b.variant.code) ? tierByCode.get(b.variant.code) : null
+
+      if (tierA !== null && tierB !== null) {
+        return tierA - tierB
+      }
+
+      if (tierA !== null) {
+        return -1
+      }
+
+      if (tierB !== null) {
+        return 1
+      }
+
+      return a.index - b.index
+    })
+    .map(entry => entry.variant)
+}
+
 /**
  * Animations-Design-Test: eine Zeile pro Belohnungstyp, jede Zeile startet
  * dieselbe Animation wie der große Button (V1 = aktueller Stand). Neue
  * Design-Versionen bekommen einfach einen weiteren Code (z. B. `LU1-2`).
+ * Buff-Stufen 1–3 stehen pro Zeile immer zuerst.
  */
 const animationDesignGroups = computed(() => [
   {key: 'xp', title: label('XP', 'XP'), variants: [{code: 'XP1', design: 'v1'}, {code: 'XP1-2', design: 'v3'}, {code: 'XP4', design: 'v4'}, {code: 'XP5', design: 'v5'}, {code: 'XP6', design: 'v6'}]},
   {key: 'mastery', title: label('Mastery', 'Mastery'), variants: [{code: 'MP1', design: 'v1'}, {code: 'MP1-2', design: 'v3'}]},
   {key: 'skill-level', title: label('Skill-Level', 'Skill level'), variants: [{code: 'SL1', design: 'v1'}]},
   {key: 'profile-level', title: label('Level-Up', 'Level up'), variants: [{code: 'LU1', design: 'v1'}, {code: 'LU1-2', design: 'v17'}, {code: 'LU1-3', design: 'v2'}, {code: 'LU1-2-2', design: 'v18'}, {code: 'LU1-2-3', design: 'v19'}, {code: 'LU1-2-4', design: 'v20'}]},
-  {key: 'skill-mastered', title: label('Gemeistert', 'Mastered'), variants: [{code: 'GM1', design: 'v1'}, {code: 'GM2', design: 'v2'}]},
-  {key: 'vignette', title: label('Vignette', 'Vignette'), variants: [
-    {code: 'VG1', design: 'v1'},
-    {code: 'VG2', design: 'v2'},
-    {code: 'VG2-2', design: 'v13'},
-    {code: 'VG3', design: 'v3'},
-    {code: 'VG3-2', design: 'v10'},
-    {code: 'VG4', design: 'v4'},
-    {code: 'VG5', design: 'v5'},
-    {code: 'VG6', design: 'v6'}
+  {key: 'vignette', title: label('Level-Up-Szene', 'Level up scene'), variants: [
+    {code: 'LS1', design: 'v1'},
+    {code: 'LS2', design: 'v2'},
+    {code: 'LS2-2', design: 'v13'},
+    {code: 'LS3', design: 'v3'},
+    {code: 'LS3-2', design: 'v10'},
+    {code: 'LS4', design: 'v4'},
+    {code: 'LS5', design: 'v5'},
+    {code: 'LS6', design: 'v6'}
   ]},
+  {key: 'skill-mastered', title: label('Gemeistert', 'Mastered'), variants: [{code: 'GM1', design: 'v1'}, {code: 'GM2', design: 'v2'}]},
   {key: 'heal', title: label('Heal', 'Heal'), variants: [
     {code: 'HE1', design: 'v1'},
     {code: 'HE2', design: 'v11'},
@@ -1543,24 +1688,37 @@ const animationDesignGroups = computed(() => [
     {code: 'HE2-3', design: 'v5'},
     {code: 'HE2-4', design: 'v13'},
     {code: 'HE2-5', design: 'v14'},
+    {code: 'HE2-6', design: 'v17'},
     {code: 'HE3', design: 'v3'},
     {code: 'HE3-2', design: 'v9'},
     {code: 'HE4', design: 'v4'},
     {code: 'HE5', design: 'v6'},
     {code: 'HE6', design: 'v7'},
+    {code: 'HE6-2', design: 'v15'},
     {code: 'HE7', design: 'v8'}
   ]},
+  {key: 'water-drop', title: label('Wassertropfen', 'Water drops'), variants: [
+    {code: 'WD1', design: 'v1'},
+    {code: 'WD2', design: 'v2'},
+    {code: 'WD3', design: 'v3'}
+  ]},
   {key: 'damage', title: label('Damage', 'Damage'), variants: [
-    {code: 'DM1', design: 'v1'},
-    {code: 'DM1-2', design: 'v6'},
-    {code: 'DM1-3', design: 'v11'},
-    {code: 'DM1-4', design: 'v12'},
-    {code: 'DM2', design: 'v2'},
-    {code: 'DM2-2', design: 'v16'},
+    {code: 'DM-R1', design: 'v1'},
+    {code: 'DM-R2', design: 'v6'},
+    {code: 'DM-R3', design: 'v11'},
+    {code: 'DM-R4', design: 'v12'},
+    {code: 'DM-R2-F1', design: 'v19'},
+    {code: 'DM-F2', design: 'v2'},
+    {code: 'DM-F3', design: 'v16'},
     {code: 'DM3', design: 'v3'},
     {code: 'DM3-2', design: 'v8'},
     {code: 'DM3-3', design: 'v9'},
+    {code: 'DM3-3-2', design: 'v17'},
+    {code: 'DM3-3-3', design: 'v18'},
+    {code: 'DM3-3-4', design: 'v20'},
+    {code: 'DM3-3-5', design: 'v21'},
     {code: 'DM3-4', design: 'v14'},
+    {code: 'DM3-4-2', design: 'v22'},
     {code: 'DM4', design: 'v4'},
     {code: 'DM5', design: 'v5'},
     {code: 'DM6', design: 'v7'},
@@ -1575,18 +1733,276 @@ const animationDesignGroups = computed(() => [
     {code: 'FI3-3', design: 'v6'},
     {code: 'FI3-4', design: 'v7'},
     {code: 'FI3-2-2', design: 'v8'},
-    {code: 'FI3-2-L', design: 'v11'},
+    {code: 'FI3-2', design: 'v11'},
     {code: 'FI3-5', design: 'v9'},
     {code: 'FI3-6', design: 'v10'}
   ]},
   {key: 'shine', title: label('Shine', 'Shine'), variants: [{code: 'SH1', design: 'v1'}, {code: 'SH2', design: 'v2'}, {code: 'SH3', design: 'v3'}, {code: 'SH3-2', design: 'v4'}]},
-  {key: 'light-coins', title: label('Light Coins', 'Light Coins'), variants: [{code: 'LC1', design: 'v1'}, {code: 'LC1-L', design: 'v4'}, {code: 'LC1-L2', design: 'v5'}, {code: 'LC1-L3', design: 'v6'}, {code: 'LC1-L4', design: 'v7'}, {code: 'LC1-L5', design: 'v8'}, {code: 'LC1-L6', design: 'v9'}]},
+  {key: 'light-coins', title: label('Light Coins', 'Light Coins'), variants: [{code: 'LC1', design: 'v4'}, {code: 'LC1-2', design: 'v5'}, {code: 'LC1-3', design: 'v6'}, {code: 'LC1-4', design: 'v7'}, {code: 'LC1-5', design: 'v8'}, {code: 'LC1-6', design: 'v9'}]},
   {key: 'teleport', title: label('Teleport', 'Teleport'), variants: [{code: 'TP1', design: 'v1'}, {code: 'TP2', design: 'v2'}, {code: 'TP3', design: 'v3'}]}
+].map(group => ({
+  ...group,
+  variants: orderVariantsWithBuffStagesFirst(group.key, group.variants)
+})))
+
+// Buff-Konzepte nach Gefühl (nicht nach Aktion): sieben Einträge zum
+// Nachschlagen unter den Animationsdesign-Buttons. Auslöser/Stufen sind
+// Vorschläge für die spätere Buff-Engine, noch nicht im Katalog aktiv.
+const buffConcepts = computed(() => [
+  {
+    id: 'fire',
+    effect: label('Feuer', 'Fire'),
+    name: label('In Flammen', 'Ablaze'),
+    icon: 'mdi-fire',
+    accent: '#ff7a00',
+    stages: [
+      {stage: label('Stufe 1', 'Stage 1'), trigger: label('1 Min / 10 Reps (≤ 3 Min)', '1 min / 10 reps (≤ 3 min)'), length: label('15 Min', '15 min')},
+      {stage: label('Stufe 2', 'Stage 2'), trigger: label('10 Min / 50 Reps', '10 min / 50 reps'), length: label('30 Min', '30 min')},
+      {stage: label('Stufe 3', 'Stage 3'), trigger: label('30 Min / 100 Reps', '30 min / 100 reps'), length: label('60 Min', '60 min')}
+    ],
+    specialRule: [
+      label('Nur die letzten 60 Min zählen – ältere Bewegung fällt raus', 'Only the last 60 min count – older movement drops out'),
+      label('Pause > 10 Min → setzt Fortschritt zurück', 'Break > 10 min → resets progress')
+    ],
+    trigger: [
+      label('Anstrengen', 'Effort'),
+      label('Bewegung: Workout, Radfahren, zügiger Spaziergang', 'Movement: workout, cycling, brisk walk')
+    ],
+    buff: [
+      label('Workout verlängert/refresht den Buff', 'Workout extends/refreshes the buff')
+    ]
+  },
+  {
+    id: 'heal',
+    effect: label('Heilung', 'Heal'),
+    name: label('Regeneration', 'Regeneration'),
+    icon: 'mdi-heart-pulse',
+    accent: '#4ade80',
+    stages: [
+      {stage: label('Stufe 1', 'Stage 1'), trigger: label('5 % Tageskalorien (≈ 200 kcal)', '5 % daily calories (≈ 200 kcal)'), length: label('45 Min', '45 min')},
+      {stage: label('Stufe 2', 'Stage 2'), trigger: label('15 % Tageskalorien', '15 % daily calories'), length: label('90 Min', '90 min')},
+      {stage: label('Stufe 3', 'Stage 3'), trigger: label('30 % Tageskalorien (≈ 600–700 kcal)', '30 % daily calories (≈ 600–700 kcal)'), length: label('3 h', '3 h')}
+    ],
+    specialRule: [
+      label('Workout ≥ 10 Min gibt aktiver Heilung +1 Stufe (max. 1×/Tag, Deckel Stufe 3)', 'Workout ≥ 10 min gives active heal +1 stage (max. 1×/day, cap stage 3)'),
+      label('Nächste Mahlzeit refresh/verlängert; Makro-Balance erstmal raus', 'Next meal refreshes/extends; no macro balance for now')
+    ],
+    trigger: [
+      label('Versorgen: Ernährungstracker, Mahlzeiten nicht bewerten', 'Care: nutrition tracker, never judge meals'),
+      label('Essen, Wasser trinken, Schlaf, Pause, frische Luft', 'Food, drinking water, sleep, a break, fresh air')
+    ],
+    buff: [
+      label('HUD-Tooltip: „1 × 200 kcal“ / „1 × 10 min Workout (gestapelt)“', 'HUD tooltip: “1 × 200 kcal” / “1 × 10 min workout (stacked)”')
+    ]
+  },
+  {
+    id: 'damage',
+    effect: label('Schaden (Debuff)', 'Damage (debuff)'),
+    name: label('Erschöpfung', 'Exhaustion'),
+    icon: 'mdi-flash',
+    accent: '#e64a19',
+    stages: [
+      {stage: label('Stufe 1', 'Stage 1'), trigger: label('Schlaf < 6 h / Sitzen 2 h / keine richtige Mahlzeit > 5 h', 'Sleep < 6 h / sitting 2 h / no proper meal > 5 h'), length: label('30 Min', '30 min')},
+      {stage: label('Stufe 2', 'Stage 2'), trigger: label('Schlaf < 4 h / Sitzen 4 h / keine richtige Mahlzeit > 8 h', 'Sleep < 4 h / sitting 4 h / no proper meal > 8 h'), length: label('60 Min', '60 min')},
+      {stage: label('Stufe 3', 'Stage 3'), trigger: label('Schlaf < 2 h / Sitzen 8 h', 'Sleep < 2 h / sitting 8 h'), length: label('2 h', '2 h')}
+    ],
+    specialRule: [
+      label('Höchste Quelle zählt (nicht addiert)', 'Highest source counts (not added)'),
+      label('Heilung senkt Erschöpfung um 1 Stufe', 'Healing lowers exhaustion by 1 stage'),
+      label('Mahlzeit = ≥ 20 % des Tages-Kalorienziels, Einträge in 60 Min zusammengerechnet', 'Proper meal = ≥ 20 % of daily calorie target, entries within 60 min combined'),
+      label('Hunger allein max. Stufe 2; zählt nur bei heutigem Ernährungstracking', 'Hunger alone max. stage 2; only counts with nutrition tracking today'),
+      label('Snack < 20 % pausiert Timer nur 30 Min', 'Snack < 20 % pauses timer only 30 min'),
+      label('Erneuter Trigger verlängert; guter Schlaf entfernt', 'New trigger extends; good sleep removes')
+    ],
+    trigger: [
+      label('Vernachlässigung', 'Neglect'),
+      label('Zu wenig Schlaf, stundenlang sitzen, lange ohne Pause am Bildschirm', 'Too little sleep, hours of sitting, long screen time without a break'),
+      label('Lange nichts gegessen', 'Long without food'),
+      label('Sanft; bestraft weder ausgelassene Workouts noch Essen', 'Gentle; never punishes skipped workouts or food')
+    ],
+    buff: [
+      label('HUD-Tooltip zeigt Trigger-Historie, z. B. „Sitzen 2 h“ / „Schlaf < 4 h“', 'HUD tooltip shows trigger history, e.g. “Sitting 2 h” / “Sleep < 4 h”')
+    ]
+  },
+  {
+    id: 'focus',
+    effect: label('Fokus', 'Focus'),
+    name: label('Klarer Kopf', 'Clear Mind'),
+    icon: 'mdi-circle-double',
+    accent: '#38bdf8',
+    stages: [
+      {stage: label('Stufe 1', 'Stage 1'), trigger: label('1 Min konzentriert', '1 min focused'), length: label('noch offen', 'open')},
+      {stage: label('Stufe 2', 'Stage 2'), trigger: label('10 Min konzentriert', '10 min focused'), length: label('noch offen', 'open')},
+      {stage: label('Stufe 3', 'Stage 3'), trigger: label('30 Min konzentriert', '30 min focused'), length: label('noch offen', 'open')}
+    ],
+    trigger: [
+      label('Konzentriert lernen oder arbeiten', 'Focused learning or working'),
+      label('Blaue, ruhige Ringe', 'Calm blue rings')
+    ],
+    buff: [
+      label('Dauer und konkreter Effekt noch offen', 'Duration and concrete effect still open')
+    ]
+  },
+  {
+    id: 'rested',
+    effect: label('Ausgeruht', 'Rested'),
+    name: label('Erholungsbonus', 'Recovery Bonus'),
+    icon: 'mdi-weather-night',
+    accent: '#a78bfa',
+    stages: null,
+    trigger: [
+      label('Gut geschlafen (Schlafziel erreicht)', 'Slept well (sleep goal reached)'),
+      label('Mondschein wie der WoW-Erholungsbonus', 'Moonlight like the WoW rested bonus')
+    ],
+    buff: [
+      label('Der nächste Buff zählt stärker', 'The next buff counts stronger')
+    ]
+  },
+  {
+    id: 'group',
+    effect: label('Gruppenbuff', 'Group buff'),
+    name: label('Gemeinschaft', 'Togetherness'),
+    icon: 'mdi-account-group-outline',
+    accent: '#fbbf24',
+    stages: null,
+    trigger: [
+      label('Sport oder Zeit mit Freunden', 'Sports or time with friends')
+    ],
+    buff: [
+      label('Goldene Aura', 'Golden aura')
+    ]
+  },
+  {
+    id: 'luck',
+    effect: label('Glück', 'Luck'),
+    name: label('Glückssträhne', 'Lucky Streak'),
+    icon: 'mdi-circle-multiple-outline',
+    accent: '#ffd166',
+    stages: [
+      {stage: label('Stufe 1', 'Stage 1'), trigger: label('3 Tage Streak', '3-day streak'), length: label('bis Strähne endet', 'until streak ends')},
+      {stage: label('Stufe 2', 'Stage 2'), trigger: label('7 Tage Streak', '7-day streak'), length: label('bis Strähne endet', 'until streak ends')},
+      {stage: label('Stufe 3', 'Stage 3'), trigger: label('30 Tage Streak', '30-day streak'), length: label('bis Strähne endet', 'until streak ends')}
+    ],
+    trigger: [
+      label('Dranbleiben: Streaks, Level-up, ein lang aufgeschobenes To-do erledigt', 'Consistency: streaks, level-up, finishing a long-postponed to-do')
+    ],
+    buff: [
+      label('Belohnung für Dranbleiben; kein Verbrauch', 'Reward for consistency; no consumption')
+    ]
+  }
 ])
+
+// Icon-Kandidaten für die Icon-Test-Sektion (alle gegen die MDI-7-Glyphen
+// geprüft); pro Animationsdesign-Typ eine Zeile zum Vergleichen für Buffs.
+const ICON_TEST_ICONS = {
+  xp: [
+    'mdi-star-four-points', 'mdi-star-four-points-outline', 'mdi-star-shooting',
+    'mdi-star-shooting-outline', 'mdi-star', 'mdi-star-outline', 'mdi-creation',
+    'mdi-auto-fix', 'mdi-flare', 'mdi-lightning-bolt', 'mdi-lightning-bolt-outline',
+    'mdi-chart-line', 'mdi-trending-up', 'mdi-arrow-up-bold', 'mdi-hexagon-multiple',
+    'mdi-hexagon-multiple-outline', 'mdi-circle-multiple', 'mdi-circle-multiple-outline',
+    'mdi-shimmer', 'mdi-led-on', 'mdi-cube-outline', 'mdi-firework'
+  ],
+  mastery: [
+    'mdi-dumbbell', 'mdi-weight-lifter', 'mdi-arm-flex', 'mdi-arm-flex-outline',
+    'mdi-medal', 'mdi-medal-outline', 'mdi-trophy', 'mdi-trophy-outline', 'mdi-crown',
+    'mdi-crown-outline', 'mdi-sword', 'mdi-shield-star', 'mdi-shield-star-outline',
+    'mdi-lightning-bolt', 'mdi-fire', 'mdi-brain', 'mdi-head-snowflake', 'mdi-weight',
+    'mdi-weight-kilogram', 'mdi-gauge'
+  ],
+  'skill-level': [
+    'mdi-arrow-up-bold-circle', 'mdi-arrow-up-bold-circle-outline', 'mdi-arrow-up-bold',
+    'mdi-chevron-double-up', 'mdi-chevron-triple-up', 'mdi-stairs-up', 'mdi-ladder',
+    'mdi-signal', 'mdi-rocket-launch', 'mdi-rocket-launch-outline', 'mdi-trending-up',
+    'mdi-cube', 'mdi-hexagon', 'mdi-star-circle', 'mdi-star-circle-outline',
+    'mdi-arrow-up-circle', 'mdi-arrow-up-circle-outline', 'mdi-arrow-up-bold-hexagon-outline',
+    'mdi-arrow-up-bold-outline', 'mdi-chevron-up', 'mdi-sort-ascending'
+  ],
+  'profile-level': [
+    'mdi-trophy', 'mdi-trophy-outline', 'mdi-trophy-variant', 'mdi-trophy-variant-outline',
+    'mdi-trophy-award', 'mdi-crown', 'mdi-crown-outline', 'mdi-account-star',
+    'mdi-account-star-outline', 'mdi-account-arrow-up', 'mdi-account-arrow-up-outline',
+    'mdi-arrow-up-bold', 'mdi-chevron-double-up', 'mdi-chevron-triple-up',
+    'mdi-chart-timeline-variant', 'mdi-chart-timeline-variant-shimmer', 'mdi-creation',
+    'mdi-medal', 'mdi-medal-outline', 'mdi-chevron-up-box', 'mdi-chevron-up-box-outline',
+    'mdi-pentagon', 'mdi-hexagon', 'mdi-star-four-points'
+  ],
+  'skill-mastered': [
+    'mdi-crown', 'mdi-crown-outline', 'mdi-crown-circle', 'mdi-crown-circle-outline',
+    'mdi-medal', 'mdi-medal-outline', 'mdi-trophy', 'mdi-trophy-outline', 'mdi-star',
+    'mdi-star-outline', 'mdi-star-four-points', 'mdi-seal', 'mdi-seal-variant',
+    'mdi-shield-star', 'mdi-shield-star-outline', 'mdi-diamond-stone', 'mdi-diamond',
+    'mdi-diamond-outline', 'mdi-certificate', 'mdi-certificate-outline', 'mdi-check-decagram',
+    'mdi-check-decagram-outline', 'mdi-hexagon-multiple'
+  ],
+  vignette: [
+    'mdi-weather-night', 'mdi-weather-night-partly-cloudy', 'mdi-weather-sunset',
+    'mdi-weather-sunset-down', 'mdi-weather-sunset-up', 'mdi-weather-sunny',
+    'mdi-weather-cloudy', 'mdi-moon-waning-crescent', 'mdi-moon-full', 'mdi-circle-half-full',
+    'mdi-contrast', 'mdi-contrast-box', 'mdi-contrast-circle', 'mdi-theater',
+    'mdi-drama-masks', 'mdi-creation', 'mdi-flash', 'mdi-flash-outline', 'mdi-spotlight',
+    'mdi-spotlight-beam', 'mdi-lightbulb-on', 'mdi-lightbulb-on-outline', 'mdi-brightness-6'
+  ],
+  'water-drop': [
+    'mdi-water', 'mdi-water-outline', 'mdi-waves', 'mdi-wave', 'mdi-water-pump',
+    'mdi-water-well', 'mdi-water-opacity', 'mdi-waveform', 'mdi-pool',
+    'mdi-droplet', 'mdi-droplet-outline', 'mdi-water-percent', 'mdi-ripple'
+  ],
+  heal: [
+    'mdi-heart-pulse', 'mdi-heart-plus', 'mdi-heart-plus-outline', 'mdi-heart',
+    'mdi-heart-outline', 'mdi-medical-bag', 'mdi-hand-heart', 'mdi-hand-heart-outline',
+    'mdi-plus-circle', 'mdi-plus-circle-outline', 'mdi-bottle-tonic', 'mdi-bottle-tonic-plus',
+    'mdi-pill', 'mdi-iv-bag', 'mdi-spa', 'mdi-spa-outline', 'mdi-water', 'mdi-water-outline',
+    'mdi-leaf', 'mdi-weather-sunny', 'mdi-hospital-box', 'mdi-hospital-box-outline'
+  ],
+  damage: [
+    'mdi-flash', 'mdi-flash-outline', 'mdi-flash-alert', 'mdi-flash-alert-outline',
+    'mdi-lightning-bolt', 'mdi-lightning-bolt-outline', 'mdi-sword', 'mdi-sword-cross',
+    'mdi-knife-military', 'mdi-axe', 'mdi-hammer', 'mdi-fire-alert', 'mdi-alert',
+    'mdi-alert-outline', 'mdi-skull', 'mdi-skull-outline', 'mdi-skull-crossbones',
+    'mdi-skull-crossbones-outline', 'mdi-bomb', 'mdi-image-broken-variant'
+  ],
+  fire: [
+    'mdi-fire', 'mdi-fire-circle', 'mdi-fire-alert', 'mdi-firework', 'mdi-campfire',
+    'mdi-candle', 'mdi-weather-sunny', 'mdi-weather-sunset', 'mdi-spa', 'mdi-flare',
+    'mdi-fireplace', 'mdi-torch', 'mdi-flash', 'mdi-lightning-bolt', 'mdi-weather-lightning'
+  ],
+  shine: [
+    'mdi-white-balance-sunny', 'mdi-weather-sunny', 'mdi-weather-sunset',
+    'mdi-weather-sunset-up', 'mdi-brightness-5', 'mdi-brightness-7', 'mdi-brightness-auto',
+    'mdi-lightbulb-on', 'mdi-lightbulb-on-outline', 'mdi-flare', 'mdi-star-four-points',
+    'mdi-star-four-points-outline', 'mdi-creation', 'mdi-shimmer', 'mdi-circle-opacity',
+    'mdi-opacity', 'mdi-flash', 'mdi-flash-outline', 'mdi-spotlight', 'mdi-spotlight-beam',
+    'mdi-lamp', 'mdi-lightning-bolt', 'mdi-sun-wireless', 'mdi-sun-wireless-outline'
+  ],
+  'light-coins': [
+    'mdi-circle-multiple', 'mdi-circle-multiple-outline', 'mdi-circle-slice-8',
+    'mdi-circle-slice-6', 'mdi-circle-slice-4', 'mdi-circle-slice-2', 'mdi-circle-slice-1',
+    'mdi-circle-double', 'mdi-currency-usd', 'mdi-cash', 'mdi-cash-multiple', 'mdi-cash-100',
+    'mdi-gold', 'mdi-diamond-stone', 'mdi-diamond', 'mdi-diamond-outline', 'mdi-star-circle',
+    'mdi-star-circle-outline', 'mdi-shimmer', 'mdi-circle-outline'
+  ],
+  teleport: [
+    'mdi-weather-hurricane', 'mdi-rotate-3d-variant', 'mdi-weather-tornado', 'mdi-cached', 'mdi-sync',
+    'mdi-sync-circle', 'mdi-rotate-right', 'mdi-rotate-left', 'mdi-earth', 'mdi-pinwheel',
+    'mdi-pinwheel-outline', 'mdi-orbit', 'mdi-atom', 'mdi-atom-variant', 'mdi-flash',
+    'mdi-flash-outline', 'mdi-lightning-bolt', 'mdi-star-four-points', 'mdi-creation',
+    'mdi-vector-circle', 'mdi-rotate-360', 'mdi-gate', 'mdi-door-open', 'mdi-weather-windy',
+    'mdi-weather-windy-variant'
+  ]
+}
+
+const iconTestGroups = computed(() => (
+  animationDesignGroups.value.map(group => ({
+    key: group.key,
+    title: group.title,
+    icons: ICON_TEST_ICONS[group.key] ?? []
+  }))
+))
 
 /**
  * Secondary-Markierung für besondere Design-Buttons: `DM3-4`, `FI1+2`
- * (Fire-Overlay-Mix), `VG2` und `HE5`. Alle anderen bleiben dunkelgrau;
+ * (Fire-Overlay-Mix), `LS2` und `HE5`. Alle anderen bleiben dunkelgrau;
  * Primary bleibt den aktiven Animationen vorbehalten.
  *
  * @param {string} key
@@ -1657,6 +2073,10 @@ function rewardLines(key) {
 function variantDetails(key, variant) {
   const design = variant?.design ?? 'v1'
   const lines = []
+
+  if (isBuffAnimationCode(variant?.code)) {
+    lines.push(label('Auf Buffs-Seite verwendet', 'Used on Buffs page'))
+  }
 
   if ((key === 'xp' || key === 'mastery') && design === 'v3') {
     lines.push(label(
@@ -1741,13 +2161,39 @@ function variantDetails(key, variant) {
     return [...lines, ...(map[design] ?? [])]
   }
 
+  if (key === 'water-drop') {
+    const map = {
+      v1: [
+        label('Einzelwurf', 'Single drop'),
+        label('ruhige, konzentrische Ringe', 'calm concentric rings'),
+        label('heller Kamm + dunkler Trog', 'bright crest + dark trough'),
+        label('exakt runde Ringe', 'perfectly round rings')
+      ],
+      v2: [
+        label('Doppelschlag', 'Double impact'),
+        label('zwei versetzte Ringfamilien', 'two staggered ring families'),
+        label('Abpraller mit Echo', 'bounce with echo'),
+        label('überlappende Wellen', 'overlapping waves')
+      ],
+      v3: [
+        label('Tropfenregen', 'Drop rain'),
+        label('Hauptwelle + kleine Einschläge', 'main wave + small impacts'),
+        label('mehrere Ringgruppen verteilt', 'several ring groups spread out'),
+        label('zeitversetzt, schnell ausklingend', 'staggered, fading fast')
+      ]
+    }
+
+    return [...lines, ...(map[design] ?? [])]
+  }
+
   if (key === 'heal') {
     const map = {
       v1: [label('Neon-Grün', 'Neon green'), label('fallende Sporen', 'falling motes'), label('weicher Glow', 'soft glow')],
       v12: [label('Neon-Grün + Wasser-Grün', 'Neon green + water green'), label('fallende Sporen kombiniert', 'combined falling motes'), label('nur Partikel', 'particles only')],
-      v2: [label('Bänder', 'Bands'), label('Wasser-Grün', 'Water green'), label('Sporen', 'Motes')],
+      v2: [label('Bänder', 'Bands'), label('Wasser-Grün', 'Water green'), label('Sporen', 'Motes'), label('ease-in-out (sanft)', 'ease-in-out (soft)')],
       v13: [label('Lichtstrahlen (oben verankert)', 'Light rays (top anchored)'), label('werden länger', 'grow longer'), label('langsam fast vertikal', 'slowly near vertical'), label('Wasser-Grün + Sporen', 'Water green + motes')],
       v14: [label('Lichtstrahlen (lang)', 'Light rays (long)'), label('wie HE2-4, ~1,9× langsamer', 'like HE2-4, ~1.9× slower'), label('werden länger', 'grow longer'), label('Wasser-Grün + Sporen', 'Water green + motes')],
+      v17: [label('Kopie von HE2-5', 'Copy of HE2-5'), label('Glow pro Lichtstrahl wie HE2-3', 'glow per ray like HE2-3'), label('Glow wächst mit dem Strahl', 'glow grows with the ray'), label('~1,9× langsamer + Sporen', '~1.9× slower + motes'), label('ease-in-out (sanft)', 'ease-in-out (soft)')],
       v5: [label('Bänder wachsen', 'Bands grow'), label('Glow je Band', 'Glow per band'), label('Summen-Glow', 'Sum glow')],
       v11: [label('Wasser-Grün', 'Water green'), label('fallende Sporen', 'falling motes'), label('ohne Bänder', 'no bands')],
       v3: [label('Fäden', 'Threads'), label('Atem-Kern', 'Breathing core'), label('Sporen', 'Motes')],
@@ -1755,6 +2201,7 @@ function variantDetails(key, variant) {
       v4: [label('Fäden flexen', 'Threads flex'), 'Glow'],
       v6: [label('Sonnenaufgang', 'Sunrise'), label('Lichtschäfte', 'Light shafts'), label('Horizont-Glow', 'Horizon glow'), label('Sporen', 'Motes')],
       v7: [label('Quelle', 'Wellspring'), label('Ringe (wachsend)', 'Rings (growing)'), label('Kern', 'Core'), label('Sporen', 'Motes')],
+      v15: [label('Quellblüte', 'Bloom'), label('versetzte, weiche Ringe', 'staggered soft rings'), label('wandernder Glanz', 'wandering shimmer'), label('Sporen Mint → Gold', 'mint → gold motes')],
       v8: [label('Herzlicht', 'Heart light'), label('Doppelpuls', 'Double pulse'), label('Beat-Ringe', 'Beat rings')]
     }
 
@@ -1843,6 +2290,11 @@ function variantDetails(key, variant) {
     const map = {
       v1: [label('Rand-Glut', 'Edge glow')],
       v6: [label('Rand-Glut (tief)', 'Edge glow (deep)')],
+      v19: [
+        label('DM-R2 + leichter Doppel-Flash (F1)', 'DM-R2 + light double flash (F1)'),
+        label('Rand-Glut + leichter Doppel-Flash', 'Edge glow + light double flash'),
+        label('schwächer als DM-F3', 'softer than DM-F3')
+      ],
       v11: [label('Rand-Glut (tief, einmal)', 'Edge glow (deep, once)')],
       v12: [label('Rand-Glut (max, einmal)', 'Edge glow (max, once)')],
       v2: [label('Flash (doppelt)', 'Flash (double)')],
@@ -1854,10 +2306,37 @@ function variantDetails(key, variant) {
       v3: [label('Kratzer', 'Scratches')],
       v8: [label('Klauen ×2', 'Claws ×2'), label('größer', 'larger')],
       v9: [label('Klauen ×3', 'Claws ×3'), label('maximal', 'maximum')],
+      v17: [
+        label('Kopie von DM3-3', 'Copy of DM3-3'),
+        label('Rand-Glut steigt pro Kratzer', 'Edge glow escalates per scratch'),
+        label('kurz halten, dann langsam ausfaden', 'brief hold, then slow fade')
+      ],
+      v18: [
+        label('Kopie von DM3-3-2', 'Copy of DM3-3-2'),
+        label('3 Phasen: wenige → mehr → dichte Kratzer', '3 phases: few → more → dense scratches'),
+        label('zusätzlich wachsender Flash', 'plus escalating flash'),
+        label('beginnt hell, wird kräftiger + tiefer rot', 'starts light, gets stronger + deeper red')
+      ],
+      v20: [
+        label('Kopie von DM3-3-3 + DM3-4-Cluster', 'Copy of DM3-3-3 + DM3-4 clusters'),
+        label('3 Klauen pro Cluster leicht versetzt', '3 claws per cluster slightly staggered'),
+        label('Mitte länger, äußere Klauen ähnlich lang', 'middle claw longer, outer claws similar length')
+      ],
+      v21: [
+        label('Kopie von DM3-3-4', 'Copy of DM3-3-4'),
+        label('1–3 Klauen pro Cluster, je Phase variiert', '1–3 claws per cluster, varied by phase'),
+        label('Mitte länger, Paare ähnlich lang', 'middle longer, pairs similar length')
+      ],
       v14: [
         label('3–5 Cluster', '3–5 clusters'),
         label('1–3 Striche je Cluster', '1–3 strokes per cluster'),
         label('10–70 vw / mobil 5–150 vw', '10–70vw / mobile 5–150vw')
+      ],
+      v22: [
+        label('Kopie von DM3-4', 'Copy of DM3-4'),
+        label('6–9 Cluster, länger verteilt', '6–9 clusters, spread over time'),
+        label('Klauen halten länger, dann weich faden', 'claws hold longer, then fade softly'),
+        label('längere Animationsdauer', 'longer animation duration')
       ],
       v4: [label('Riss', 'Crack'), label('Impact-Punkt', 'Impact point')],
       v5: [label('Schockwellen', 'Shockwaves')],
@@ -1991,38 +2470,6 @@ function variantDetails(key, variant) {
 }
 
 /**
- * Tooltip für die großen Simulations-Buttons oben.
- *
- * @param {string} key
- * @param {boolean} [atButton]
- * @returns {string[]}
- */
-function simulationDetails(key, atButton = false) {
-  const lines = []
-
-  if (atButton) {
-    lines.push(label('Am Button', 'At button'))
-  }
-
-  lines.push(...placementLines(), ...rewardLines(key))
-
-  return lines
-}
-
-/**
- * Tooltip für den großen Vignette-Test-Button.
- *
- * @returns {string[]}
- */
-function vignetteTestDetails() {
-  return [
-    ...placementLines(),
-    label('Level-Up', 'Level up'),
-    label('Vignette: Toggle oben', 'Vignette: toggle above')
-  ]
-}
-
-/**
  * Startet die Animation eines Design-Tests. `design: 'v1'` ist der
  * ausgelieferte Standard; `v2` usw. laufen durch dieselbe Pipeline, tragen
  * aber eigene CSS-Klassen (`floating-reward--design-v2`) — Änderungen an V2
@@ -2066,7 +2513,7 @@ function triggerDesignVariant(key, variant, event = null) {
     }
 
     const fireKind = fireVariants[design] ?? 'embers'
-    // FI3-2-L (v11) ist die Loop-Kopie von FI3-2-2 und läuft im Test 28 s;
+    // FI3-2 (v11) ist die Loop-Kopie von FI3-2-2 und läuft im Test 28 s;
     // die übrigen Wellen-Designs laufen 14 s, die Basis-Funken 6 s.
     const duration = design === 'v11'
       ? 28000
@@ -2181,11 +2628,12 @@ function triggerDesignVariant(key, variant, event = null) {
     return
   }
 
-  // Damage: DM1 → DM1-4 = Rand-Glut in vier Stufen (immer stärker),
-  // DM1-3/DM1-4 flashen einmal, DM1-4 global;
-  // DM2 = Flash, DM2-2 = Flash + ein großer 3-Klauen-Hieb (synchron zum
+  // Damage: DM-R1 → DM-R4 = Rand-Glut in vier Stufen (immer stärker),
+  // DM-R3/DM-R4 flashen einmal, DM-R4 global;
+  // DM-F2 = Flash, DM-F3 = Flash + ein großer 3-Klauen-Hieb (synchron zum
   // zweiten Flash), DM3 = Kratzer, DM3-2/DM3-3 = mehr/größere Klauen,
-  // DM3-4 = alle drei Kratzer-Stufen zusammen,
+  // DM3-4 = alle drei Kratzer-Stufen zusammen, DM3-4-2 = mehr Cluster,
+  // längerer Halt und längere Dauer,
   // DM4 = Riss, DM5 = Schockwelle, DM6 = Glut + Kratzer,
   // DM6-2 = dasselbe mit fünfmal so vielen Kratzern.
   if (key === 'damage') {
@@ -2202,12 +2650,19 @@ function triggerDesignVariant(key, variant, event = null) {
       v11: 'edge-deep-once',
       v12: 'edge-deep-once-max',
       v14: 'scratches-all',
+      v22: 'scratches-all-long',
       v15: 'edge-scratch-many',
-      v16: 'flash-scratch'
+      v16: 'flash-scratch',
+      v17: 'scratches-charged',
+      v18: 'scratches-charged-flash',
+      v19: 'edge-deep-flash',
+      v20: 'scratches-charged-clusters',
+      v21: 'scratches-charged-varied'
     }
     const damageDurations = {
       edge: 2400,
       'edge-deep': 2800,
+      'edge-deep-flash': 2800,
       'edge-deep-once': 2400,
       'edge-deep-once-max': 2600,
       flash: 1600,
@@ -2215,7 +2670,12 @@ function triggerDesignVariant(key, variant, event = null) {
       scratches: 2200,
       'scratches-more': 2400,
       'scratches-max': 2600,
+      'scratches-charged': 4700,
+      'scratches-charged-flash': 6500,
+      'scratches-charged-clusters': 6500,
+      'scratches-charged-varied': 6500,
       'scratches-all': 3000,
+      'scratches-all-long': 8500,
       crack: 1800,
       shock: 2000,
       'edge-scratch': 2600,
@@ -2237,10 +2697,11 @@ function triggerDesignVariant(key, variant, event = null) {
   }
 
   // Heal: HE1 = Neon-Grün (SVG), HE2 = Wasser-Grün (Skew-Bänder),
+  // HE2-6 = HE2-5 + Glow pro Lichtstrahl,
   // HE3 = Atemlicht (mint, aufsteigende Fäden, atmender Kern, 6 s),
   // HE3-2 = HE3 mit gesättigtem Kern und dunklem Grün nach außen,
-  // HE3-2 = HE3 mit gesättigtem Kern und dunklem Grün nach außen,
-  // HE5 = Sonnenaufgang, HE6 = Quelle (Ringe), HE7 = Herzlicht.
+  // HE5 = Sonnenaufgang, HE6 = Quelle (Ringe), HE6-2 = Quellblüte,
+  // HE7 = Herzlicht.
   if (key === 'heal') {
     const healVariants = {
       v1: 'neon',
@@ -2251,19 +2712,34 @@ function triggerDesignVariant(key, variant, event = null) {
       v5: 'aqua-grow',
       v13: 'aqua-rays',
       v14: 'aqua-rays-long',
+      v17: 'aqua-rays-long-glow',
       v11: 'aqua-motes',
       v6: 'dawn',
       v7: 'well',
+      v15: 'well-bloom',
       v8: 'pulse',
       v9: 'breathe-fade'
     }
     const healKind = healVariants[design] ?? 'neon'
-    const sceneVariants = ['breathe', 'breathe-fade', 'dawn', 'well', 'pulse']
+    const sceneVariants = [
+      'breathe',
+      'breathe-fade',
+      'dawn',
+      'well',
+      'well-bloom',
+      'pulse'
+    ]
+    const sceneDurations = {
+      'well-bloom': 7000,
+      pulse: 5000
+    }
     const duration = healKind === 'aqua-rays'
       ? 8000
-      : (healKind === 'aqua-rays-long'
+      : (['aqua-rays-long', 'aqua-rays-long-glow'].includes(healKind)
           ? 15200
-          : (healKind === 'pulse' ? 5000 : (sceneVariants.includes(healKind) ? 6000 : 4000)))
+          : (sceneVariants.includes(healKind)
+              ? (sceneDurations[healKind] ?? 6000)
+              : 4000))
 
     startHealTest(healKind, duration)
     registerActiveDesign(key, variant, {
@@ -2271,6 +2747,25 @@ function triggerDesignVariant(key, variant, event = null) {
       stop: () => {
         clearTimeout(healTimer)
         healActive.value = false
+      }
+    })
+
+    return
+  }
+
+  // Wassertropfen (WD1–WD3): nur Ringe, die aus der Mitte nach außen laufen.
+  if (key === 'water-drop') {
+    const waterDropVariants = {v1: 'drop', v2: 'double', v3: 'rain'}
+    const waterDropKind = waterDropVariants[design] ?? 'drop'
+    const waterDropDurations = {drop: 7000, double: 8500, rain: 9000}
+    const duration = waterDropDurations[waterDropKind] ?? 7000
+
+    startWaterDropTest(waterDropKind, duration)
+    registerActiveDesign(key, variant, {
+      duration: duration + 1000,
+      stop: () => {
+        clearTimeout(waterDropTimer)
+        waterDropActive.value = false
       }
     })
 
@@ -2299,7 +2794,7 @@ function triggerDesignVariant(key, variant, event = null) {
   if (key === 'vignette') {
     startVignetteTest(design)
     // Aktiv genau bis zum Ende der sichtbaren Szene: Level-Up (Start 0 s bei
-    // VG1, sonst 3 s), Vignette-Fade (1 s) und Streifen-Fade.
+    // LS1, sonst 3 s), Vignette-Fade (1 s) und Streifen-Fade.
     const levelUpStart = design === 'v1' ? 0 : 3000
     const levelUpEnd = levelUpStart + rewardSceneDuration('profile-level')
     const sceneHold = design === 'v5' || design === 'v6'
@@ -2333,11 +2828,18 @@ function triggerDesignVariant(key, variant, event = null) {
 
 onBeforeUnmount(() => {
   clearAllActiveDesigns(false)
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pointerdown', interruptVignetteByPointer, true)
+    window.removeEventListener('keydown', interruptVignetteByKey, true)
+  }
+  clearTimeout(highlightTimer)
+  highlightTimer = null
   clearTimeout(vignetteTimer)
   clearTimeout(streakOnTimer)
   clearTimeout(streakOffTimer)
   clearTimeout(levelUpTimer)
   clearTimeout(healTimer)
+  clearTimeout(waterDropTimer)
   clearTimeout(damageTimer)
   clearTimeout(fireTimer)
   clearTimeout(teleportTimer)
@@ -2721,16 +3223,6 @@ function buttonCenterPoint(event) {
 }
 
 /**
- * Rein visuelle Belohnung direkt am geklickten Button (XP/Mastery).
- *
- * @param {'xp'|'mastery'} type
- * @param {MouseEvent|null} event
- */
-function simulateAtButton(type, event) {
-  simulateReward(type, event, 'v1', placementPoint(event))
-}
-
-/**
  * Dauer der gemeinsamen Vignette für eine Belohnungs-Animation (ms) – richtet
  * sich nach der Lebensdauer des Belohnungsstils.
  *
@@ -2830,7 +3322,75 @@ function simulateReward (type, event, design = 'v1', point = null, tag = null) {
 
 // region LIFECYCLE HOOKS
 
+async function focusAnimationFromQuery() {
+  const rawCode = String(route.query.anim || '').trim()
+  const isLegacyAlias = Object.prototype.hasOwnProperty.call(
+    legacyAnimationCodeAliases,
+    rawCode
+  )
+  const code = isLegacyAlias ? legacyAnimationCodeAliases[rawCode] : rawCode
+
+  if (!code || (!isBuffAnimationCode(code) && !isLegacyAlias)) {
+    return
+  }
+
+  const group = animationDesignGroups.value.find(item =>
+    item.variants.some(variant => variant.code === code)
+  )
+  const variant = group?.variants.find(item => item.code === code)
+
+  if (!group || !variant) {
+    return
+  }
+
+  // Beim Deep-Link nur die Animation-Sektion öffnen; die anderen bleiben zu.
+  routeTreeExpanded.value = false
+  iconsExpanded.value = false
+  testsExpanded.value = false
+  animationExpanded.value = true
+
+  await nextTick()
+
+  // Router-`scrollBehavior` setzt nach dem Navigations-Paint auf (0,0)
+  // zurück, und die Expansion animiert ihre Höhe; deshalb erst nach zwei
+  // Frames + kurzem Settle scrollen.
+  await new Promise(resolve => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 380)
+      })
+    })
+  })
+
+  const selector = `[data-animation-code="${code.replace(/"/g, '\\"')}"]`
+  const button = document.querySelector(selector)
+
+  button?.scrollIntoView?.({behavior: 'smooth', block: 'center'})
+
+  highlightedDesignCode.value = code
+
+  if (highlightTimer !== null) {
+    clearTimeout(highlightTimer)
+  }
+
+  highlightTimer = setTimeout(() => {
+    highlightedDesignCode.value = ''
+    highlightTimer = null
+  }, 3400)
+
+  triggerDesignVariant(group.key, variant, null)
+}
+
+watch(
+  () => route.query.anim,
+  () => {
+    focusAnimationFromQuery()
+  }
+)
+
 onMounted(async () => {
+  focusAnimationFromQuery()
+
   // Dieselben Stores wie die Systemkarte: ohne Load wären XP- und
   // Skill-Tests auf 0, wenn die Seite zuerst geöffnet wird.
   await Promise.all([
@@ -2864,6 +3424,12 @@ const texts = computed(() => ({
     'Click a row to open the page directly.'
   ),
   animationLabel: label('Animationen testen', 'Test animations'),
+  iconTestLabel: label('Icons testen', 'Test icons'),
+  iconTestIntro: label(
+    'Alle Animationsdesign-Typen mit passenden MDI-Icon-Kandidaten pro Zeile – zum Vergleichen für die Buffs (Name per Hover/Fokus).',
+    'All animation design types with matching MDI icon candidates per row – for comparing buff icons (name on hover/focus).'
+  ),
+  systemTestsLabel: label('Systemtests', 'System tests'),
   animationIntro: label(
     'Rein visuell: Die Buttons buchen keine XP, keine Mastery und keine ' +
     'Punkte — sie zeigen nur, wie die Belohnung später aussehen soll. ' +
@@ -2877,7 +3443,7 @@ const texts = computed(() => ({
     'Gilt für alle Animationen hier – Standard: aus.',
     'Applies to all animations here – default: off.'
   ),
-  animationInTheater: label('Animation in Theater-Sektion', 'Animation in theater section'),
+  animationInTheater: label('Animationen im Theater-Modus', 'Animations in theater mode'),
   animationOverHeader: label('Animation über Header', 'Animation over header'),
   spawnXp: label('XP simulieren', 'Simulate XP'),
   spawnMastery: label('Mastery simulieren', 'Simulate mastery'),
@@ -2887,6 +3453,23 @@ const texts = computed(() => ({
   spawnMastered: label('Gemeistert simulieren', 'Simulate mastered'),
   vignetteTest: label('Vignette-Test + Level-Up', 'Vignette test + level up'),
   animationDesigns: label('Animationsdesigns', 'Animation designs'),
+  buffConceptsTitle: label('Buff-Konzepte (Ideen)', 'Buff concepts (ideas)'),
+  buffConceptsRules: label(
+    'Regel: Feuer = Anstrengen, Heilung = Versorgen, Glück = Dranbleiben, Schaden = Vernachlässigung (sanft; Heilung entfernt ihn). Kreislauf: Nach langem Sitzen erscheinen Kratzer; Pause/Spaziergang bringt grüne Funken und lässt das Rot verschwinden. Heilung bewertet Mahlzeiten nie.',
+    'Rule: fire = effort, heal = care, luck = consistency, damage = neglect (gentle; healing removes it). Loop: long sitting causes scratches; a break/walk brings green sparks and clears the red. Healing never judges meals.'
+  ),
+  buffConceptStageTab: label('Stufe', 'Stage'),
+  buffConceptAnimationTab: label('Animation', 'Animation'),
+  buffConceptTriggerTab: label('Auslöser', 'Trigger'),
+  buffConceptBuffLengthTab: label('Bufflänge', 'Buff length'),
+  buffConceptBuffEffectTab: label('Buff-Effekt', 'Buff effect'),
+  buffConceptTriggerRaw: label('Auslöser (grob/abstrakt)', 'Trigger (rough/abstract)'),
+  buffConceptBuffNotes: label('Buff (Hinweis)', 'Buff (note)'),
+  buffConceptSpecialRule: label('Sonderregel', 'Special rule'),
+  buffConceptNoConcrete: label(
+    'Noch kein konkretes Konzept vorhanden.',
+    'No concrete concept yet.'
+  ),
   stageLabel: label('Theater-Sektion (Testbühne)', 'Theater section (test stage)'),
   colorXp: label('XP-Farbe wählen', 'Pick XP color'),
   colorMastery: label('Mastery-Farbe wählen', 'Pick mastery color'),
@@ -2901,6 +3484,15 @@ const texts = computed(() => ({
 </script>
 
 <style scoped lang="scss">
+.tools-test__section {
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.tools-test__section-header {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .tools-test__route-tree {
   max-width: 420px;
   padding: 0 16px 16px;
@@ -2911,6 +3503,81 @@ const texts = computed(() => ({
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 12px;
   padding: 0 16px 16px;
+}
+
+.tools-test__icon-test {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  padding: 0 16px 16px;
+}
+
+.tools-test__icon-test-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tools-test__icon-test-label {
+  display: flex;
+  flex: 0 0 120px;
+  align-items: center;
+
+  min-width: 120px;
+  min-height: 24px;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  opacity: 0.7;
+}
+
+.tools-test__icon-test-icons {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  min-width: 0;
+}
+
+.tools-test__icon-test-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 8px;
+
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  color: inherit;
+  cursor: default;
+
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.tools-test__icon-test-item:hover,
+.tools-test__icon-test-item:focus-visible {
+  border-color: color-mix(in srgb, var(--q-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--q-primary) 8%, transparent);
+  color: var(--q-primary);
+  outline: none;
+}
+
+.tools-test__icon-test-item--used {
+  border-color: color-mix(in srgb, var(--q-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--q-primary) 10%, transparent);
+  color: var(--q-primary);
 }
 
 .tools-test__anim {
@@ -2986,6 +3653,258 @@ const texts = computed(() => ({
   padding: 4px 16px 16px;
 }
 
+/* Buff-Konzepte unter den Animationsdesign-Buttons: kompakte Kartenliste
+   (Effekt, Name, Auslöser, Stufen, Beispiel) zum Nachschlagen. */
+.tools-test__buff-concepts {
+  padding: 0 16px 16px;
+}
+
+.tools-test__buff-concepts-title {
+  margin-bottom: 2px;
+
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.tools-test__buff-concepts-intro {
+  margin-bottom: 8px;
+
+  font-size: 11px;
+  line-height: 1.45;
+  opacity: 0.72;
+}
+
+.tools-test__buff-concepts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tools-test__buff-concept {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  padding: 10px 12px;
+
+  border: 1px solid rgba(127, 127, 127, 0.22);
+  border-left: 3px solid var(--concept-accent, #9e9e9e);
+  border-radius: 8px;
+
+  background: rgba(127, 127, 127, 0.07);
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* Pseudo-Tabelle nur für die 3 Stufen-Zeilen: kleine graue Labels oben,
+   darunter je Zeile Stufe | Auslöser | Buff mit gleichem Padding. */
+.tools-test__buff-concept-table {
+  display: flex;
+  flex-direction: column;
+
+  overflow-x: auto;
+
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.tools-test__buff-concept-row {
+  display: grid;
+  grid-template-columns: 58px minmax(84px, 0.85fr) minmax(0, 1.7fr) 88px minmax(88px, 0.85fr);
+  align-items: start;
+
+  min-width: 640px;
+
+  border-bottom: 1px solid rgba(127, 127, 127, 0.14);
+}
+
+.tools-test__buff-concept-row--head {
+  border-bottom-color: rgba(127, 127, 127, 0.22);
+}
+
+.tools-test__buff-concept-row:last-child {
+  border-bottom: 0;
+}
+
+.tools-test__buff-concept-row > * {
+  min-width: 0;
+  padding: 4px 6px;
+}
+
+.tools-test__buff-concept-row > :first-child {
+  padding-left: 0;
+}
+
+.tools-test__buff-concept-row > :last-child {
+  padding-right: 0;
+}
+
+.tools-test__buff-concept-row--head > * {
+  padding-top: 6px;
+}
+
+.tools-test__buff-concept-value {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.tools-test__buff-concept-value--animation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  font-weight: 600;
+}
+
+.tools-test__buff-concept-animation-icon {
+  flex: none;
+
+  color: var(--concept-accent, #9e9e9e);
+}
+
+.tools-test__buff-concept-value--length {
+  white-space: nowrap;
+}
+
+.tools-test__buff-concept-value--stage {
+  color: var(--concept-accent, #9e9e9e);
+
+  white-space: nowrap;
+}
+
+/* Stufe 1 → 3 in aufsteigender Buff-Farbe: schwach → stark. */
+.tools-test__buff-concept-value--stage-1 {
+  opacity: 0.5;
+  font-weight: 500;
+}
+
+.tools-test__buff-concept-value--stage-2 {
+  opacity: 0.75;
+  font-weight: 600;
+}
+
+.tools-test__buff-concept-value--stage-3 {
+  opacity: 1;
+  font-weight: 700;
+}
+
+.tools-test__buff-concept-special {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  padding-top: 5px;
+
+  border-top: 1px solid rgba(127, 127, 127, 0.16);
+}
+
+/* Hintergrund-Notizen unter der Stufen-Tabelle (2 Spalten, nicht alles 3-spaltig). */
+.tools-test__buff-concept-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+  padding-top: 6px;
+
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.tools-test__buff-concept-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  min-width: 0;
+  padding: 0 10px;
+
+  border-left: 1px solid rgba(127, 127, 127, 0.16);
+}
+
+.tools-test__buff-concept-cell:first-child {
+  padding-left: 0;
+
+  border-left: 0;
+}
+
+.tools-test__buff-concept-cell:last-child {
+  padding-right: 0;
+}
+
+/* Kleine graue Spalten-Labels über den Werten. */
+.tools-test__buff-concept-label {
+  margin-bottom: 1px;
+
+  color: rgba(127, 127, 127, 0.95);
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.tools-test__buff-concept-line {
+  position: relative;
+
+  padding-left: 9px;
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.tools-test__buff-concept-line::before {
+  position: absolute;
+  top: 0.55em;
+  left: 1px;
+
+  width: 3px;
+  height: 3px;
+
+  border-radius: 50%;
+
+  background: currentColor;
+  opacity: 0.45;
+
+  content: '';
+}
+
+.tools-test__buff-concept-empty {
+  padding: 5px 0;
+
+  font-size: 11px;
+  font-style: italic;
+  opacity: 0.55;
+}
+
+@media (max-width: 640px) {
+  .tools-test__buff-concept-row {
+    min-width: 620px;
+  }
+
+  .tools-test__buff-concept-row > * {
+    padding: 4px;
+  }
+
+  .tools-test__buff-concept-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tools-test__buff-concept-cell {
+    padding: 4px 0;
+
+    border-top: 1px solid rgba(127, 127, 127, 0.14);
+    border-left: 0;
+  }
+
+  .tools-test__buff-concept-cell:first-child {
+    padding-top: 0;
+
+    border-top: 0;
+  }
+}
+
 /* Platzierung der Animationen: Toggles/Checkboxen als dünne Liste untereinander. */
 .tools-test__placement {
   display: flex;
@@ -3046,29 +3965,60 @@ const texts = computed(() => ({
 
 .tools-test__design-group {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   gap: 8px;
 }
 
-.tools-test__design-title {
-  flex: 0 0 auto;
+.tools-test__design-title-wrap {
+  display: flex;
+  flex: 0 0 120px;
+  align-items: center;
+  gap: 4px;
 
-  min-width: 96px;
+  min-width: 120px;
+  min-height: 24px;
+}
+
+.tools-test__design-title {
+  flex: 1 1 auto;
+
+  min-width: 0;
+  overflow: hidden;
 
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
   opacity: 0.7;
 }
 
+.tools-test__design-color {
+  flex: none;
+
+  width: 16px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  padding: 0 !important;
+
+  border-width: 1px !important;
+}
+
+.tools-test__design-color :deep(.q-icon) {
+  font-size: 10px !important;
+}
+
 .tools-test__design-variants {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   gap: 6px;
 
+  min-width: 0;
   margin-top: 0;
 }
 
@@ -3078,9 +4028,61 @@ const texts = computed(() => ({
   color: #666;
 }
 
-/* Besondere Design-Buttons (DM3-4, FI1+2, VG2, HE5) in Secondary-Farbe, alle anderen dunkelgrau. */
+/* Besondere Design-Buttons (DM3-4, FI1+2, LS2, HE5) in Secondary-Farbe, alle anderen dunkelgrau. */
 .tools-test__design-btn--secondary {
   color: var(--q-secondary);
+}
+
+/* Loop- und Maus-verankerte Designs: kleines Icon links vom Code. */
+.tools-test__design-btn-loop,
+.tools-test__design-btn-mouse {
+  margin-right: 3px;
+  color: currentColor !important;
+  opacity: 1 !important;
+  filter: none;
+}
+
+.tools-test__design-btn-loop {
+  margin-right: 4px;
+}
+
+/* Auf der Buffs-Seite verwendete Animationen: kleiner Punkt am Button-Code. */
+.tools-test__design-btn-buff-dot {
+  display: inline-block;
+
+  width: 5px;
+  height: 5px;
+  margin-left: 4px;
+
+  border-radius: 50%;
+
+  background: var(--q-primary);
+  vertical-align: middle;
+}
+
+/* Direktlink aus der Buffs-Seite: Button kurz hervorheben. */
+.tools-test__design-btn--highlight {
+  outline: 2px solid var(--q-primary);
+  outline-offset: 2px;
+
+  animation: tools-test-buff-highlight 1.1s ease-in-out 2;
+}
+
+@keyframes tools-test-buff-highlight {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+
+  50% {
+    filter: brightness(1.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tools-test__design-btn--highlight {
+    animation: none;
+  }
 }
 
 /* Aktive Design-Animation: Button leuchtet, erneuter Klick stoppt sie.

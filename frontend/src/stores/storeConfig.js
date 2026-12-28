@@ -70,6 +70,19 @@ export const useStoreConfig = defineStore(
       headerGradient: 'glow', // 'solid' | 'depth' | 'glow' | 'edge' | 'diagonal'
       // colorBackground: getCssVar('accent'),
 
+      // Buff-Animationen global aktivieren (nur Buffs, nicht XP/Mastery/
+      // Level-Up usw.); Default aus, muss bewusst eingeschaltet werden.
+      buffAnimationsEnabled: false,
+
+      // Globales Buff-Fenster (HUD unten rechts) anzeigen. Die Buff-
+      // Animationen laufen unabhängig davon; gerätespezifische UI-Präferenz.
+      showBuffWindow: true,
+
+      // Buff-Animationen: über dem Header zeichnen und gemeinsame Vignette
+      // (schwarzer Hintergrund) für die Test-Ansicht auf /buffs.
+      animationOverHeader: false,
+      vignetteEnabled: false,
+
       // Workout-Builder-Playlist: Checkbox-/Status-Spalte anzeigen.
       // Globale UI-Präferenz (gerätespezifisch, kein Sync).
       showPlaylistCheckboxes: true,
@@ -725,6 +738,9 @@ export const useStoreConfig = defineStore(
       // Workout-Builder-UI-Toggles: Altbestand kann null/undefined sein,
       // Default ist jeweils an (nicht nur optisch im Toggle).
       ;[
+        'showBuffWindow',
+        'animationOverHeader',
+        'vignetteEnabled',
         'showPlaylistCheckboxes',
         'showPlaylistTags',
         'showPlaylistDescription',
@@ -878,6 +894,9 @@ export const useStoreConfig = defineStore(
       settings.sleepQuickRoundMinutes = [0, 15, 30].includes(quickRound)
         ? quickRound
         : 30
+
+      // Buff-Animationen: Default aus, nur bewusstes true aktiviert.
+      settings.buffAnimationsEnabled = settings.buffAnimationsEnabled === true
 
       // Sleep-Präsenz: Default aus; Samples müssen eine Liste sein
       // (Detail-Normalisierung übernimmt der Presence-Service).
