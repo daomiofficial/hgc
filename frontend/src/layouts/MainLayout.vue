@@ -44,6 +44,9 @@
     <!-- GLOBALE BUFF-SCHICHT: Animationen aktiver Buffs + Buff-Fenster -->
     <BuffRuntimeLayer/>
 
+    <!-- WORKOUT-SUMMARY nach einer Buchung (Phase B) -->
+    <WorkoutSummaryOverlay/>
+
     <!-- GLOBALER VIDEO-MINI-PLAYER (schwebend, verschiebbar, seitenunabhängig) -->
     <VideoMiniPlayer/>
 
@@ -105,6 +108,7 @@ import VaultUnlockDialog from '@/components/crypto/VaultUnlockDialog.vue'
 import RLGModuleDialog from '@/components/RLG/RLGModuleDialog.vue'
 import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import BuffRuntimeLayer from '@/components/buffs/BuffRuntimeLayer.vue'
+import WorkoutSummaryOverlay from '@/components/workout/WorkoutSummaryOverlay.vue'
 import LibraryImagePreviewDialog from '@/components/library/LibraryImagePreviewDialog.vue'
 import KeybindHelpDialog from '@/components/general/KeybindHelpDialog.vue'
 import {registerKeybind} from '@/services/keybinds/keybindService'

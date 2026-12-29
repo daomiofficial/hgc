@@ -29,6 +29,18 @@ Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 ``fileSystemService.js``  = Daten-Speicherung auf dem Gerät (_Vierte Funktionsschicht, Datenspeicher Lokal_)  
 ``xxxAPI.js``             = Daten-Speicherung zu/von Cloud (_Fünfte Funktionsschicht, Datenspeicher Server_)  
 
+## Versionierung
+git ``master``-branch for ``HGC``
+
+XX.XX.XX.XX: erste drei = App-Version (Major/Minor/Patch), letzte = Commit-Nummer
+z.B. ``0.8.0.143`` = Version 0.8.0 nach 143 Commits.
+
+(Stand 2026-12-29)
+
+## Inhalte_Jumps
+
+[Modul_Skilltree](#Modul_Skilltree)
+
 ## Schichten
 
 **UI-Schicht**    = Frontend & Design (Ansichten)  
@@ -63,6 +75,8 @@ Dialog
 ``DialogShell.vue`` -> ``ConfirmDialog.vue``
 ^-> (``ConfirmDeleteDialog.vue``, ``ButtonInfoDialog.vue``, ``InputDialog.vue``)
 ``QMenuWrapper.vue`` -> ``SkillTreeMenu.vue`` (wrapper & inhalt von skilltrees menü)
+^-> ``HoldDragToolbar.vue``
+
 Section
 ``GlowWrapper.vue`` (wrapper for hover glow icon sections) (rare currently)
 
@@ -358,7 +372,7 @@ UX:
 ``gestureService.js``
 - pinch zoom / double click mini player to fullscreen
 
-###### Modul: Skilltree
+###### Modul_Skilltree
 
 ``Skilltree.vue``
 
@@ -369,6 +383,10 @@ Skilltree Menu & List:
 ^-> ``skillTreeManager.vue`` (actual LIST)
 ^-> ``SortableList.vue``
 
+**Vue-Flow CANVAS (Trees)**
+Layer 1: visible nodes
+Layer 2: hidden nodes
+layout-sorting is separated
 
 **selection**:
 - multi-select connection change: ``bulkEdgeBuckets`` (bucket = temp data bucket of edges)
@@ -443,6 +461,18 @@ Tagesdaten über ``suncalc``
 Geodaten über ``Open-Meteo-Geocoding``
 
 ##### Animation: Buffs
+
+store: ``hgc-buff-runtime`` (saves buffs for relaod)
+
+1. Feuer - Mastery Points (physical) (reps/min)
+- workout builder (3 Trainingstypen außer Wissen)
+- video library "track video"
+- skilltree video "track video"
+
+videoplayer overlay checkbox hat 2 Funktionen:
+- track minutes / sets / reps (start & in between)
+- final check done (save to statistics, show pt summary!)
+``WorkoutSummaryOverlay.vue``
 
 Effekt	Name	Auslöser im echten Leben	Stufen (Beispiel)
 Feuer	In Flammen	Bewegung: Workout, Radfahren, zügiger Spaziergang	1 / 10 / 30 Min

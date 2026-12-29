@@ -417,6 +417,13 @@
         <slot name="track-menu"/>
       </q-btn>
 
+      <span
+        v-if="trackable && trackInfo"
+        class="overlay-track-pill"
+      >
+        {{ trackInfo }}
+      </span>
+
       <!-- Button: Nächstes Video -->
       <q-btn
         flat
@@ -456,6 +463,10 @@ import {
   setVideoPlayerPlaying
 } from '@/composables/useVideoPlaybackManager'
 import {useVideoMiniPlayer, isSameVideo} from '@/composables/useVideoMiniPlayer'
+import {
+  AUTO_MINI_SUPPRESS_MS,
+  observeAutoMiniSlot
+} from '@/composables/useVideoAutoMini'
 import {
   isMediaShortcutBlockedTarget,
   useMediaFocus
@@ -551,6 +562,12 @@ const props = defineProps({
   trackAsMenu: {
     type: Boolean,
     default: false
+  },
+
+  // Kompakter Live-Track-Hinweis neben der Checkbox (Phase B).
+  trackInfo: {
+    type: String,
+    default: ''
   }
 })
 
@@ -597,8 +614,35 @@ const isLoading = ref(false)
 const hasError = ref(false)
 const errorType = ref('')
 const isPlaying = ref(false)
+// Echte Wiedergabezeit (nur bei playing; Pause/Seek zählen nicht).
+const playedSeconds = ref(0)
+let lastProgressTime = null
+
+function accumulatePlayed(seconds) {
+  const current = Number(seconds)
+
+  if (!Number.isFinite(current)) {
+    return
+  }
+
+  if (lastProgressTime === null) {
+    lastProgressTime = current
+    return
+  }
+
+  const delta = current - lastProgressTime
+
+  lastProgressTime = current
+
+  if (!isPlaying.value || delta <= 0 || delta > 2) {
+    return
+  }
+
+  playedSeconds.value += delta
+}
 const showControls = ref(true)
 const isFullscreen = ref(false)
+const fullscreenOrigin = ref('inline')
 const autoMiniDocked = ref(false)
 const duration = ref(0)
 
@@ -844,9 +888,13 @@ const miniModeHint = computed(
 )
 
 // Icon zeigt jeweils den nächsten Zustand des Zyklus.
+const fullscreenFromMini = computed(() => fullscreenOrigin.value === 'mini')
+
 const displayModeIcon = computed(() => {
   if (isFullscreen.value) {
-    return 'mdi-picture-in-picture-bottom-right'
+    return fullscreenFromMini.value
+      ? 'mdi-picture-in-picture-bottom-right'
+      : 'mdi-fullscreen-exit'
   }
 
   if (localAutoMiniActive.value) {
@@ -862,7 +910,9 @@ const displayModeIcon = computed(() => {
 
 const displayModeLabel = computed(() => {
   if (isFullscreen.value) {
-    return t('videoPlayer.fullscreenToMini')
+    return fullscreenFromMini.value
+      ? t('videoPlayer.fullscreenToMini')
+      : t('videoPlayer.exitFullscreen')
   }
 
   if (localAutoMiniActive.value) {
@@ -1028,8 +1078,11 @@ const playbackKey = computed(() => {
 watch(
   playbackKey,
   async () => {
+    playedSeconds.value = 0
+    lastProgressTime = null
+
     // Ein offener Mini-Rückweg gehört immer zum vorherigen Video und darf
-    // ein späteres Laden nicht mehr verschieben.
+    // ein späteres Laden nicht mehr verschieben. 
     pendingResume = null
     pendingSeek = 0
     hasPlaybackStarted = false
@@ -1204,9 +1257,12 @@ function handleLocalVideoProgress() {
     return
   }
 
+  accumulatePlayed(localVideo.value.currentTime)
   emit('progress', {
     currentTime: localVideo.value.currentTime,
-    duration: localVideo.value.duration
+    duration: localVideo.value.duration,
+    playedSeconds: playedSeconds.value,
+    playing: isPlaying.value
   })
 }
 
@@ -1581,10 +1637,13 @@ function startYoutubeProgressPolling() {
     }
 
     duration.value = youtubeDuration
+    accumulatePlayed(currentTime)
 
     emit('progress', {
       currentTime,
-      duration: youtubeDuration
+      duration: youtubeDuration,
+      playedSeconds: playedSeconds.value,
+      playing: isPlaying.value
     })
   }, 250)
 }
@@ -1801,7 +1860,7 @@ function closeAutoMini() {
   hasPlaybackStarted = false
   pendingResume = null
   pendingSeek = 0
-  autoMiniSuppressedUntil = Date.now() + 2500
+  autoMiniSuppressedUntil = Date.now() + AUTO_MINI_SUPPRESS_MS
   isPlaying.value = false
   setVideoPlayerPlaying(playerInstanceId, false)
   closeOverlayMenus()
@@ -1820,7 +1879,7 @@ function closeFromMini() {
   pendingResume = null
   pendingSeek = 0
   autoMiniManualDock = false
-  autoMiniSuppressedUntil = Date.now() + 2500
+  autoMiniSuppressedUntil = Date.now() + AUTO_MINI_SUPPRESS_MS
   isPlaying.value = false
   setVideoPlayerPlaying(playerInstanceId, false)
   closeOverlayMenus()
@@ -1903,18 +1962,15 @@ function returnFromMiniToSource() {
 }
 
 function setupAutoMiniObserver() {
-  if (visibilityObserver || typeof IntersectionObserver === 'undefined') {
+  if (visibilityObserver) {
     return
   }
 
-  visibilityObserver = new IntersectionObserver(entries => {
-    const entry = entries[0]
-
-    if (!entry) {
-      return
-    }
-
-    if (entry.intersectionRatio > 0.35) {
+  // Gemeinsamer Wächter für Video Library und Workout Builder: beobachtet
+  // den markierten Page-Slot (`data-video-auto-mini-slot`), statt den im
+  // Mini fixierten Player selbst.
+  visibilityObserver = observeAutoMiniSlot(videoContainer.value, {
+    onVisible: () => {
       if (autoMiniManualDock) {
         return
       }
@@ -1922,22 +1978,11 @@ function setupAutoMiniObserver() {
       if (!undockAutoMini()) {
         returnFromMiniToSource()
       }
-
-      return
+    },
+    onHidden: () => {
+      dockAutoMini()
     }
-
-    dockAutoMini()
-  }, {
-    threshold: [0, 0.1, 0.2, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
   })
-
-  // Statt des (im Mini fixierten) Players den stabilen Page-Slot beobachten.
-  const observerTarget = videoContainer.value?.closest('.video-library__player-slot') ||
-    videoContainer.value
-
-  if (observerTarget) {
-    visibilityObserver.observe(observerTarget)
-  }
 }
 
 function teardownAutoMiniObserver() {
@@ -2722,9 +2767,15 @@ async function unlockOrientation() {
 async function cycleDisplayMode() {
   handleUserInteraction()
 
-  // Vollbild → Mini (im Mini bleibt es beim Panel).
+  // Vollbild → zurück zum Ursprung: Mini bleibt Mini, Inline/Seite bleibt Seite.
   if (isFullscreen.value) {
+    const returnToMini = fullscreenFromMini.value
+
     await leavePlayerFullscreen()
+
+    if (!returnToMini) {
+      return
+    }
 
     // Video Library: lokaler Auto-Mini statt globalem Mini über dem Slot.
     if (enterAutoMiniMode()) {
@@ -2812,6 +2863,10 @@ async function enterPlayerFullscreen() {
   if (!videoContainer.value) {
     return false
   }
+
+  fullscreenOrigin.value = (props.miniPlayer || miniModeActive.value)
+    ? 'mini'
+    : 'inline'
 
   if (!document.fullscreenElement) {
     let entered = false
@@ -2931,7 +2986,7 @@ function resumeFromMiniPlayer(state = null) {
 
   // Sichtbarkeits-Übergabe kurz sperren: der Node ist erst nach dem Scrollen
   // wirklich im Blickfeld.
-  autoMiniSuppressedUntil = Date.now() + 2500
+  autoMiniSuppressedUntil = Date.now() + AUTO_MINI_SUPPRESS_MS
 
   pendingSeek = time
 
@@ -3425,7 +3480,25 @@ function holdControls(value) {
 
 // Icon size of the check button only (not the button size).
 // Change the variable to adjust: 18px, 1.25em, clamp(12px, 4vw, 20px) …
-.video-overlay .overlay-check-btn {
+.video-overlay .overlay-track-pill {
+  display: inline-flex;
+  align-items: center;
+
+  margin-left: 4px;
+  padding: 3px 8px;
+
+  border-radius: 999px;
+
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.overlay-check-btn {
   --overlay-check-icon-size: 1.4em;
 
   .q-icon {

@@ -35,6 +35,10 @@ export const BUFF_CATALOG = [
       de: 'Leichte gelb-orange Glutfunken steigen sanft auf.',
       en: 'Light yellow-orange embers rise gently.'
     },
+    effect: {
+      de: 'Workout-Multiplikator: XP & Mastery × 1,25',
+      en: 'Workout multiplier: XP & Mastery × 1.25'
+    },
     animationCode: 'FI1',
     animationLabel: {de: 'Feuer-Funken · Embers', en: 'Fire sparks · Embers'},
     animation: {kind: 'fire', variant: 'embers'}
@@ -52,6 +56,10 @@ export const BUFF_CATALOG = [
       de: 'Orange Funken sprühen lebhaft nach oben.',
       en: 'Orange sparks spray upward lively.'
     },
+    effect: {
+      de: 'Workout-Multiplikator: XP & Mastery × 1,5',
+      en: 'Workout multiplier: XP & Mastery × 1.5'
+    },
     animationCode: 'FI2',
     animationLabel: {de: 'Feuer-Funken · Sparks', en: 'Fire sparks · Sparks'},
     animation: {kind: 'fire', variant: 'sparks'}
@@ -68,6 +76,10 @@ export const BUFF_CATALOG = [
     description: {
       de: 'Dichte Glut- und Magmafunken, intensive Feueraura.',
       en: 'Dense ember and magma sparks, intense fire aura.'
+    },
+    effect: {
+      de: 'Workout-Multiplikator: XP & Mastery × 2,0',
+      en: 'Workout multiplier: XP & Mastery × 2'
     },
     animationCode: 'FI3',
     animationLabel: {de: 'Feuer-Funken · Blaze', en: 'Fire sparks · Blaze'},

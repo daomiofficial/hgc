@@ -76,5 +76,8 @@ export const STORAGE_KEYS = {
   journal: 'hgc-journal',
   // Fokus-Tripel: editierbare Inhaltstexte (Awareness/Focus/Release).
   // Standardtexte liegen in `data/focus/focusTripletTemplates.js`.
-  focusTriplet: 'hgc-focus-triplet'
+  focusTriplet: 'hgc-focus-triplet',
+  // Buff-Runtime (Phase B): aktive Buffs + Heal-Tagesguard; gerätelokal,
+  // kein Sync/Backup. Eigener Key für Reload-Persistenz.
+  buffRuntime: 'hgc-buff-runtime'
 }

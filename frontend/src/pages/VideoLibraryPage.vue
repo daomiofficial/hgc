@@ -59,7 +59,8 @@
     <wrapper-card width="full" mobile-full>
       <div
         ref="playerSlotRef"
-        class="video-library__player-slot"
+        class="video-auto-mini-slot"
+        data-video-auto-mini-slot
       >
         <VideoPlayer
           ref="playerRef"
@@ -210,12 +211,6 @@ function playSiblingVideo(direction) {
 <style lang="scss">
 .video-library-page :deep(.hgc-fade-separator) {
   display: none;
-}
-
-/* Reserviert die Player-Fläche auch im gedockten Auto-Mini (kein Layoutsprung). */
-.video-library__player-slot {
-  width: 100%;
-  aspect-ratio: 16 / 9;
 }
 
 /*

@@ -1516,6 +1516,41 @@
           </q-btn>
         </div>
 
+        <!-- VIEW: Undo/Redo fuer den zuletzt fokussierten Bereich (Canvas/Detail) -->
+        <SkillTreeToolbarButton
+          v-if="!isEditMode && canUndoActiveHistory"
+          class="skill-tree-toolbar__undo"
+          icon="mdi-undo"
+          :aria-label="activeUndoHistoryLabel
+            ? `Rückgängig: ${activeUndoHistoryLabel}`
+            : 'Rückgängig'"
+          @click="undoActiveHistory()"
+        >
+          <q-tooltip>
+            {{ activeUndoHistoryLabel
+              ? `Rückgängig: ${activeUndoHistoryLabel}`
+              : 'Rückgängig' }}
+            (Strg+Z)
+          </q-tooltip>
+        </SkillTreeToolbarButton>
+
+        <SkillTreeToolbarButton
+          v-if="!isEditMode && canRedoActiveHistory"
+          class="skill-tree-toolbar__redo"
+          icon="mdi-redo"
+          :aria-label="activeRedoHistoryLabel
+            ? `Wiederholen: ${activeRedoHistoryLabel}`
+            : 'Wiederholen'"
+          @click="redoActiveHistory()"
+        >
+          <q-tooltip>
+            {{ activeRedoHistoryLabel
+              ? `Wiederholen: ${activeRedoHistoryLabel}`
+              : 'Wiederholen' }}
+            (Strg+Y)
+          </q-tooltip>
+        </SkillTreeToolbarButton>
+
       <!-- VIEW / EDIT UMSCHALTER (rechts neben dem Filter) -->
       <div class="skill-tree-toolbar__mode-stack">
         <SkillTreeToolbarButton
@@ -1543,11 +1578,18 @@
             icon="mdi-undo"
             dense
             flat
-            :disable="!canUndoSkillTree"
-            aria-label="Rückgängig"
-            @click="undoSkillTree()"
+            :disable="!canUndoActiveHistory"
+            :aria-label="activeUndoHistoryLabel
+              ? `Rückgängig: ${activeUndoHistoryLabel}`
+              : 'Rückgängig'"
+            @click="undoActiveHistory()"
           >
-            <q-tooltip>Rückgängig (Strg+Z)</q-tooltip>
+            <q-tooltip>
+              {{ activeUndoHistoryLabel
+                ? `Rückgängig: ${activeUndoHistoryLabel}`
+                : 'Rückgängig' }}
+              (Strg+Z)
+            </q-tooltip>
           </q-btn>
 
           <q-btn
@@ -1555,11 +1597,18 @@
             icon="mdi-redo"
             dense
             flat
-            :disable="!canRedoSkillTree"
-            aria-label="Wiederholen"
-            @click="redoSkillTree()"
+            :disable="!canRedoActiveHistory"
+            :aria-label="activeRedoHistoryLabel
+              ? `Wiederholen: ${activeRedoHistoryLabel}`
+              : 'Wiederholen'"
+            @click="redoActiveHistory()"
           >
-            <q-tooltip>Wiederholen (Strg+Y)</q-tooltip>
+            <q-tooltip>
+              {{ activeRedoHistoryLabel
+                ? `Wiederholen: ${activeRedoHistoryLabel}`
+                : 'Wiederholen' }}
+              (Strg+Y)
+            </q-tooltip>
           </q-btn>
 
           <q-btn
@@ -2256,7 +2305,13 @@
                 </div>
 
                 <div class="skill-layout-menu__field">
-                  <div class="skill-layout-menu__label">Auto-Layout</div>
+                  <div class="skill-layout-menu__label-row">
+                    <div class="skill-layout-menu__label">Auto-Layout</div>
+
+                    <MiniInfoIcon
+                      text="Auto ordnet nach dem Ausklappen eines Zweigs oder einer neuen Verbindung neu an (nur im Edit-Modus, nie beim Einklappen)."
+                    />
+                  </div>
 
                   <BtnTabs
                     v-model="skillTreeSettingsStore.layoutAuto"
@@ -2266,11 +2321,6 @@
                     unelevated
                     toggle-color="primary"
                   />
-                </div>
-
-                <div class="skill-layout-menu__caption">
-                  Auto ordnet nach dem Ausklappen eines Zweigs oder einer neuen
-                  Verbindung neu an (nur im Edit-Modus, nie beim Einklappen).
                 </div>
 
                 <template v-if="pendingLayoutNeedsFocus">
@@ -2760,7 +2810,7 @@
       v-if="isEditMode && hoveredEdge"
       class="skill-edge-bubble"
       :style="{left: `${hoveredEdge.x}px`, top: `${hoveredEdge.y}px`}"
-      @pointerdown.stop
+      @pointerdown.stop="activateCanvasHistory"
       @mouseenter="cancelEdgeBubbleHide"
       @mouseleave="scheduleEdgeBubbleHide"
     >
@@ -2877,6 +2927,7 @@
       ref="vueFlow"
       :zoom-on-pinch="false"
       :zoom-on-double-click="false"
+      @pointerdown.capture="activateCanvasHistory"
       @wheel.capture="handlePinchZoom"
       @viewport-change="handleViewportChange"
       :nodes="flowNodes"
@@ -3059,6 +3110,9 @@
         {'skill-detail-panel--mastered': !isHeaderNode && stateChipMastered},
         {'skill-detail-panel--mobile-dragging': isMobileSheetDragging}]"
       :style="{'--mobile-sheet-height': `${mobileSheetHeight}vh`}"
+      @pointerdown.capture="activatePanelHistory"
+      @focusin.capture="activatePanelHistory"
+      @focusout.capture="handlePanelHistoryFocusOut"
       @pointerdown="keepTreeMenuOpenOnPanelInteraction"
       @click="keepTreeMenuOpenOnPanelInteraction"
       @focusin="keepTreeMenuOpenOnPanelInteraction"
@@ -5549,10 +5603,7 @@ import {
 import {useStoreSources} from '@/stores/sources/storeSources'
 import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 
-import {
-  useSkillTreeSettingsStore,
-  normalizeEditorHistoryLimit
-} from '@/stores/skilltree/settings-store'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -5569,6 +5620,13 @@ import {
 } from '@/services/skilltree/skillTreeIdentity';
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {videoMinutes} from '@/utils/skilltree/trackingRewards'
+import {
+  applyHistoryPatch,
+  cloneHistoryValue,
+  createHistoryPatch,
+  estimateHistoryPatchBytes,
+  historyPatchChangedFields
+} from '@/utils/skilltree/historyPatch'
 import {getTrackingRates} from '@/services/skilltree/trackingRewardSettings'
 import {skillClipboardService} from '@/services/skilltree/skillClipboardService'
 import {extractYouTubeId} from '@/utils/youtube'
@@ -7273,6 +7331,7 @@ function commitMasteryCap() {
     return
   }
 
+  setCanvasHistoryLabel('Mastery-Cap ändern')
   masteryCapOverride.value = next
 
   // Werte über dem neuen Cap kappen, damit nichts über 100 % steht.
@@ -7289,6 +7348,7 @@ function commitMasteryCap() {
   // „Gemeistert“ an den neuen Cap anpassen und sofort speichern.
   updateSkillAvailability()
   saveSkillTree()
+  commitCanvasHistory('Mastery-Cap ändern')
 }
 
 // XP-Cap analog zur Mastery (Default 3.000, pro Tree änderbar).
@@ -7331,6 +7391,7 @@ function commitXpCap() {
     return
   }
 
+  setCanvasHistoryLabel('XP-Cap ändern')
   xpCapOverride.value = next
 
   // Werte über dem neuen Cap kappen.
@@ -7345,6 +7406,7 @@ function commitXpCap() {
   })
 
   saveSkillTree()
+  commitCanvasHistory('XP-Cap ändern')
 }
 
 // Heutiger Statistik-Eintrag des ausgewählten Skills. Es gibt bewusst
@@ -8380,6 +8442,11 @@ function SkillNodeWithDesign(props) {
 
       if (node) {
         handleNodeClick({node, event: event ?? {}})
+      }
+    },
+    onSelectSubtree: nodeId => {
+      if (!embedded) {
+        selectNodeSubtree(nodeId)
       }
     },
     onCycleTitle: nodeId => {
@@ -10152,8 +10219,13 @@ function toggleNodeCollapse(nodeId) {
   collapsedNodeIds.value = [...next]
   collapsedSnapshots.value = nextSnapshots
 
+  setCanvasHistoryLabel(opened ? 'Zweig ausklappen' : 'Zweig einklappen')
+
   if (opened) {
     scheduleAutoLayout()
+    commitCanvasHistory('Zweig ausklappen')
+  } else {
+    commitCanvasHistory('Zweig einklappen')
   }
 
   // Das Detail-Panel darf keinen gerade ausgeblendeten Node anzeigen.
@@ -10218,6 +10290,7 @@ function expandAllBelow(nodeId) {
   expandNodeBranch(nodeId)
 
   if (!descendants?.size) {
+    commitCanvasHistory('Alles ausklappen')
     return
   }
 
@@ -10247,6 +10320,7 @@ function expandAllBelow(nodeId) {
   }
 
   scheduleAutoLayout()
+  commitCanvasHistory('Alles ausklappen')
 }
 
 /** „Gesamten Tree ausklappen“: alle Einklapp-Zustände im Tree lösen. */
@@ -10266,11 +10340,13 @@ function expandWholeTree() {
   hoveredEdge.value = null
 
   scheduleAutoLayout()
+  commitCanvasHistory('Gesamten Tree ausklappen')
 }
 
 /** „Nur die nicht willentlichen ausklappen“: Tags bleiben bestehen. */
 function expandKeepFoldedBelow(nodeId) {
   expandNodeBranch(nodeId)
+  commitCanvasHistory('Zweig ausklappen')
 }
 
 /**
@@ -10324,6 +10400,7 @@ function expandOneLevelBelow(nodeId) {
   hoveredEdge.value = null
 
   scheduleAutoLayout()
+  commitCanvasHistory('Eine Ebene ausklappen')
 }
 
 /**
@@ -10349,6 +10426,7 @@ function expandFoldedNode({parentId, nodeId}) {
   selfCollapsedNodeIds.value = [...next]
 
   scheduleAutoLayout()
+  commitCanvasHistory('Node ausklappen')
 }
 
 /**
@@ -11251,6 +11329,15 @@ function handleSelectionExitContextMenu(event) {
 }
 
 function handleSelectionPointerDown(event) {
+  const historyTargetEl = event?.target
+  const historyPanel = historyTargetEl?.closest?.('.skill-detail-panel')
+
+  if (historyPanel) {
+    activatePanelHistory()
+  } else if (historyTargetEl?.closest?.('.vue-flow, .skill-edge-bubble')) {
+    activateCanvasHistory(event)
+  }
+
   if (event?.button !== 0) {
     return
   }
@@ -11392,6 +11479,7 @@ function handleNodeDragStart() {
 
 function handleNodeDragStop(payload) {
   isVueFlowNodeDragging.value = false
+  setCanvasHistoryLabel('Node verschieben')
   handleSubtreeCardDragStop(payload)
   handleLayoutNodeDragStop()
 
@@ -11404,6 +11492,7 @@ function handleNodeDragStop(payload) {
   }
 
   flushScheduledSkillTreeSave()
+  commitCanvasHistory('Node verschieben', {force: true})
 }
 
 // Falls Drag-Stop ausbleibt (Pointer-Cancel, Fensterfokus weg), darf der
@@ -11468,7 +11557,8 @@ onUnmounted(() => {
   window.removeEventListener('keyup', handleSelectionPanKeyUp)
   window.removeEventListener('keydown', handleMultiSelectKeyDown)
   window.removeEventListener('keyup', handleMultiSelectKeyUp)
-  clearTimeout(treeHistoryTimer)
+  clearTimeout(canvasHistoryTimer)
+  clearTimeout(nodeHistoryTimer)
   window.removeEventListener('pointermove', syncMultiSelectModifier)
   window.removeEventListener('blur', resetMultiSelectModifier)
   window.removeEventListener('blur', handleWindowBlur)
@@ -11558,6 +11648,92 @@ function handleSkillTreeCopyKeybind() {
 function handleSkillTreePasteKeybind() {
   pasteSkill()
   return true
+}
+
+function isHistoryTextEntryTarget(target) {
+  const tag = target?.tagName
+
+  return tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    Boolean(target?.isContentEditable)
+}
+
+function handleHistoryKeybind(direction, event) {
+  const target = event?.target
+  const insidePanel = Boolean(target?.closest?.('.skill-detail-panel'))
+
+  // Texteingaben ausserhalb des Detail-Panels behalten das native Undo.
+  if (isHistoryTextEntryTarget(target) && !insidePanel) {
+    return false
+  }
+
+  if (insidePanel && selectedNode.value) {
+    historyTarget.value = 'panel'
+  }
+
+  if (direction === 'undo') {
+    undoActiveHistory()
+  } else {
+    redoActiveHistory()
+  }
+
+  return true
+}
+
+function nodeHistoryMetaForProperty(property) {
+  switch (property) {
+    case 'title':
+      return {key: 'title', label: 'Titel bearbeiten', fields: ['title']}
+    case 'multiline':
+      return {key: 'multiline', label: 'Titelzeilen ändern', fields: ['multiline']}
+    case 'scopeRoot':
+      return {key: 'scopeRoot', label: 'Teil-Tree-Option ändern', fields: ['scopeRoot']}
+    case 'description':
+      return {key: 'description', label: 'Beschreibung bearbeiten', fields: ['description']}
+    case 'personalNote':
+      return {
+        key: 'personalNote',
+        label: 'Notiz bearbeiten',
+        fields: ['personalNote', 'personalNoteOrigin']
+      }
+    case 'content':
+      return {key: 'content', label: 'Inhalt bearbeiten', fields: ['content']}
+    case 'image':
+    case 'imageName':
+      return {
+        key: 'image',
+        label: 'Bild ändern',
+        fields: ['image', 'imageName']
+      }
+    case 'icon':
+      return {key: 'icon', label: 'Icon ändern', fields: ['icon']}
+    case 'rarity':
+      return {key: 'rarity', label: 'Seltenheit ändern', fields: ['rarity']}
+    case 'mastery':
+      return {key: 'mastery', label: 'Mastery ändern', fields: ['mastery']}
+    case 'xp':
+      return {key: 'xp', label: 'XP ändern', fields: ['xp']}
+    case 'pointStat':
+      return {key: 'pointStat', label: 'Charakterwert ändern', fields: ['pointStat']}
+    case 'progressDisplay':
+      return {
+        key: 'progressDisplay',
+        label: 'Fortschritts-Anzeige ändern',
+        fields: ['progressDisplay']
+      }
+    case 'focusTier':
+    case 'focusUpdatedAt':
+      return {
+        key: 'focus',
+        label: 'Fokus ändern',
+        fields: ['focusTier', 'focusUpdatedAt']
+      }
+    case 'imageFit':
+      return {key: 'imageFit', label: 'Bildausschnitt ändern', fields: ['imageFit']}
+    default:
+      return {key: property, label: 'Node bearbeiten', fields: [property]}
+  }
 }
 
 function registerSkillTreeKeybinds() {
@@ -11664,9 +11840,8 @@ function registerSkillTreeKeybinds() {
     label: 'Rückgängig',
     priority: 30,
     ignoreRepeat: true,
-    handler: () => {
-      undoSkillTree()
-    }
+    allowInInput: true,
+    handler: event => handleHistoryKeybind('undo', event)
   })
 
   addSkillTreeKeybind({
@@ -11677,9 +11852,8 @@ function registerSkillTreeKeybinds() {
     label: 'Wiederholen',
     priority: 30,
     ignoreRepeat: true,
-    handler: () => {
-      redoSkillTree()
-    }
+    allowInInput: true,
+    handler: event => handleHistoryKeybind('redo', event)
   })
 
   addSkillTreeKeybind({
@@ -11690,9 +11864,8 @@ function registerSkillTreeKeybinds() {
     label: 'Wiederholen',
     priority: 30,
     ignoreRepeat: true,
-    handler: () => {
-      redoSkillTree()
-    }
+    allowInInput: true,
+    handler: event => handleHistoryKeybind('redo', event)
   })
 
   addSkillTreeKeybind({
@@ -12713,31 +12886,135 @@ function saveSkillTree() {
   )
 }
 
-// region UNDO / REDO (Strg+Z / Strg+Y, Verlauf in den Settings: 1–100)
+// region UNDO / REDO (Canvas + Detail-Panel getrennte RAM-Verlaeufe)
 /*
- * Snapshot-Verlauf über den kompletten Tree-Zustand: Nodes, Kanten,
- * Edge-Overrides, Einklapp-Zustand, Positions-Ebenen und Mastery-/XP-Kappen.
- * Änderungen werden 500 ms gebündelt (Tipp-/Drag-Bursts = ein Schritt);
- * Strg+Z springt einen Schritt zurück, Strg+Y / Strg+Umschalt+Z vor.
- * Baum-Wechsel und externe Sync-Stände setzen den Verlauf zurück.
+ * Phase B: Zwei getrennte, rein im RAM gehaltene Diff-/Patch-Verlaeufe.
+ * - Canvas: 20 Schritte, max. 25 MB; Patch nur geaenderter Nodes/Felder/Kanten
+ *   sowie Struktur/Ansicht (Expand/Collapse, Layout/Ebenen, Add/Delete/Convert,
+ *   Drag/Resize, Kanten, Status/Orb, Text-/Content-Nodes).
+ * - Detail-Panel/Node: 200 Schritte, max. 25 MB; Patch nur geaenderter Felder
+ *   des offenen Nodes (Titel, Text, Bild, Mastery/XP, ...); Clear bei Panel
+ *   zu/Node-Wechsel.
+ * Strings (Bilder/Data-URLs) werden per Referenz in Patches gehalten, nicht
+ * per JSON serialisiert/kopiert. Persistenz-Guard: RAM-only; vor einer
+ * Store-/Sync-Persistenz weiterhin Sync-/Konfliktregeln klaeren.
  */
+const CANVAS_HISTORY_LIMIT = 20
+const NODE_HISTORY_LIMIT = 200
+const CANVAS_HISTORY_MAX_BYTES = 25 * 1024 * 1024
+const NODE_HISTORY_MAX_BYTES = 25 * 1024 * 1024
 const TREE_HISTORY_GROUP_MS = 500
-const treeUndoStack = ref([])
-const treeRedoStack = ref([])
-let treeHistoryCurrent = ''
-let treeHistoryTimer = null
-let treeHistoryRestoring = false
+const NODE_HISTORY_GROUP_MS = 600
 
-const canUndoSkillTree = computed(() => treeUndoStack.value.length > 0)
-const canRedoSkillTree = computed(() => treeRedoStack.value.length > 0)
+const historyTarget = ref('canvas')
 
-function treeHistoryLimit() {
-  return normalizeEditorHistoryLimit(skillTreeSettingsStore.editorHistoryLimit)
+const canvasUndoStack = ref([])
+const canvasRedoStack = ref([])
+let canvasHistoryCurrent = null
+let canvasHistorySignature = ''
+let canvasHistoryTimer = null
+let canvasHistoryRestoring = false
+let canvasHistoryDirty = false
+let pendingCanvasHistoryLabel = ''
+
+const nodeUndoStack = ref([])
+const nodeRedoStack = ref([])
+let nodeHistoryCurrent = null
+let nodeHistoryNodeKey = null
+let nodeHistoryTimer = null
+let nodeHistoryRestoring = false
+let nodeHistoryPending = null
+
+function nodeSelectionKey(node) {
+  return node?.id ? `${node.id}|${node.type ?? ''}` : ''
 }
 
-function takeTreeSnapshot() {
+function takeNodeDataProjection(node) {
+  return cloneHistoryValue(node?.data ?? {})
+}
+
+/*
+ * Canvas-Projektion: alle aktuell relevanten Tree-Daten als Plain-Objekt.
+ * Nodes/Edges liegen als Map nach ID (Diff trifft nur geaenderte Eintraege);
+ * Layout-Layer werden als Map + Reihenfolge gehalten, damit ein Layer-Diff
+ * nicht alle Snapshots kopiert.
+ */
+function takeCanvasProjection() {
+  const nodeMap = {}
+  const nodeOrder = []
+
+  for (const node of nodes.value) {
+    if (!node?.id) {
+      continue
+    }
+
+    nodeOrder.push(node.id)
+    nodeMap[node.id] = cloneHistoryValue(node)
+  }
+
+  const edgeMap = {}
+  const edgeOrder = []
+
+  for (const edge of edges.value) {
+    if (!edge?.id) {
+      continue
+    }
+
+    edgeOrder.push(edge.id)
+    edgeMap[edge.id] = cloneHistoryValue(edge)
+  }
+
+  const layout = layoutLayersPayload()
+  const customMap = {}
+  const customOrder = []
+
+  for (const layer of layout.custom ?? []) {
+    if (!layer?.id) {
+      continue
+    }
+
+    customOrder.push(layer.id)
+    customMap[layer.id] = cloneHistoryValue(layer)
+  }
+
+  return {
+    nodeOrder,
+    nodes: nodeMap,
+    edgeOrder,
+    edges: edgeMap,
+    edgeOverrides: cloneHistoryValue(edgeOverrides.value ?? {}),
+    collapsedNodes: cloneHistoryValue(collapsedNodeIds.value ?? []),
+    collapsedSnapshots: cloneHistoryValue(collapsedSnapshots.value ?? {}),
+    selfCollapsedNodes: cloneHistoryValue(selfCollapsedNodeIds.value ?? []),
+    layoutLayers: {
+      active: layout.active,
+      [LAYOUT_LAYER_DEFAULT]: cloneHistoryValue(
+        layout[LAYOUT_LAYER_DEFAULT] ?? null
+      ),
+      [LAYOUT_LAYER_MANUAL]: cloneHistoryValue(
+        layout[LAYOUT_LAYER_MANUAL] ?? null
+      ),
+      custom: customMap,
+      customOrder
+    },
+    masteryCap: masteryCapOverride.value ?? null,
+    xpCap: xpCapOverride.value ?? null
+  }
+}
+
+/*
+ * Canvas-relevante Signatur: Panel-Inhalte (Titel, Text, Bild, Mastery/XP)
+ * zaehlen absichtlich nicht, damit sie den Canvas-Verlauf nicht ausloesen.
+ * State wird nur ueber explizite Orb-/State-Aktionen (dirty) erfasst.
+ */
+function takeCanvasHistorySignature() {
   return JSON.stringify({
-    nodes: nodes.value,
+    nodes: nodes.value.map(node => ({
+      id: node.id,
+      type: node.type,
+      position: node.position,
+      size: node.data?.size ?? null
+    })),
     edges: edges.value,
     edgeOverrides: edgeOverrides.value,
     collapsedNodes: collapsedNodeIds.value,
@@ -12749,78 +13026,252 @@ function takeTreeSnapshot() {
   })
 }
 
-function trimTreeHistory(stack) {
-  const limit = treeHistoryLimit()
-
-  if (stack.length > limit) {
-    stack.splice(0, stack.length - limit)
+function trimHistoryStack(stack, maxEntries, maxBytes) {
+  while (stack.length > maxEntries) {
+    stack.shift()
   }
+
+  let totalBytes = 0
+
+  for (const entry of stack) {
+    totalBytes += Number(entry?.bytes) || 0
+  }
+
+  while (stack.length > 0 && totalBytes > maxBytes) {
+    const removed = stack.shift()
+    totalBytes -= Number(removed?.bytes) || 0
+  }
+}
+
+function trimCanvasHistoryStack(stack) {
+  trimHistoryStack(stack, CANVAS_HISTORY_LIMIT, CANVAS_HISTORY_MAX_BYTES)
+}
+
+function trimNodeHistoryStack(stack) {
+  trimHistoryStack(stack, NODE_HISTORY_LIMIT, NODE_HISTORY_MAX_BYTES)
+}
+
+function createHistoryEntry(label, before, after) {
+  const ops = createHistoryPatch(before, after)
+
+  if (!ops.length) {
+    return null
+  }
+
+  return {
+    label,
+    ops,
+    bytes: estimateHistoryPatchBytes(ops)
+  }
+}
+
+function ensureCanvasHistoryBaseline() {
+  if (canvasHistoryCurrent === null) {
+    canvasHistoryCurrent = takeCanvasProjection()
+    canvasHistorySignature = takeCanvasHistorySignature()
+  }
+}
+
+function resetCanvasHistory() {
+  if (canvasHistoryTimer !== null) {
+    clearTimeout(canvasHistoryTimer)
+    canvasHistoryTimer = null
+  }
+
+  canvasUndoStack.value.length = 0
+  canvasRedoStack.value.length = 0
+  canvasHistoryCurrent = takeCanvasProjection()
+  canvasHistorySignature = takeCanvasHistorySignature()
+  canvasHistoryDirty = false
+  pendingCanvasHistoryLabel = ''
+}
+
+function resetNodeHistory() {
+  if (nodeHistoryTimer !== null) {
+    clearTimeout(nodeHistoryTimer)
+    nodeHistoryTimer = null
+  }
+
+  nodeUndoStack.value.length = 0
+  nodeRedoStack.value.length = 0
+  nodeHistoryCurrent = null
+  nodeHistoryNodeKey = null
+  nodeHistoryPending = null
 }
 
 function resetTreeHistory() {
-  if (treeHistoryTimer !== null) {
-    clearTimeout(treeHistoryTimer)
-    treeHistoryTimer = null
-  }
-
-  treeUndoStack.value.length = 0
-  treeRedoStack.value.length = 0
-  treeHistoryCurrent = takeTreeSnapshot()
+  resetCanvasHistory()
+  resetNodeHistory()
+  historyTarget.value = 'canvas'
 }
 
-function commitTreeHistory() {
-  if (treeHistoryTimer !== null) {
-    clearTimeout(treeHistoryTimer)
-    treeHistoryTimer = null
+function flushPendingCanvasContentHistory() {
+  if (
+    !canvasHistoryDirty ||
+    canvasHistoryRestoring ||
+    isHydrating.value ||
+    isVueFlowNodeDragging.value
+  ) {
+    return false
   }
 
-  if (treeHistoryRestoring || isHydrating.value) {
-    return
+  return commitCanvasHistory(pendingCanvasHistoryLabel || 'Aenderung')
+}
+
+function setCanvasHistoryLabel(label) {
+  if (label) {
+    // Eine noch offene Canvas-Inhalts-Session (z. B. Text-Node) zuerst
+    // abschliessen, damit sie nicht mit der neuen Aktion verschmilzt.
+    flushPendingCanvasContentHistory()
+    pendingCanvasHistoryLabel = label
   }
 
-  const next = takeTreeSnapshot()
+  // Eine offene Inhalts-Session im Panel endet vor der Canvas-Aktion.
+  commitNodeHistory()
+  syncCanvasBaselineFromContent()
+}
 
-  if (!treeHistoryCurrent || next === treeHistoryCurrent) {
-    return
+function markCanvasHistoryDirty(label) {
+  if (label) {
+    pendingCanvasHistoryLabel = label
   }
 
-  treeUndoStack.value.push(treeHistoryCurrent)
-  trimTreeHistory(treeUndoStack.value)
-  treeRedoStack.value.length = 0
-  treeHistoryCurrent = next
+  canvasHistoryDirty = true
+  scheduleTreeHistoryCommit()
 }
 
 function scheduleTreeHistoryCommit() {
-  if (treeHistoryRestoring || isHydrating.value) {
+  if (canvasHistoryRestoring || isHydrating.value) {
     return
   }
 
-  if (treeHistoryTimer !== null) {
-    clearTimeout(treeHistoryTimer)
+  if (canvasHistoryTimer !== null) {
+    clearTimeout(canvasHistoryTimer)
   }
 
-  treeHistoryTimer = setTimeout(commitTreeHistory, TREE_HISTORY_GROUP_MS)
+  canvasHistoryTimer = setTimeout(() => {
+    canvasHistoryTimer = null
+    commitCanvasHistory()
+  }, TREE_HISTORY_GROUP_MS)
 }
 
-function applyTreeHistorySnapshot(serialized) {
-  const snapshot = JSON.parse(serialized)
+function commitCanvasHistory(label = '', options = {}) {
+  if (canvasHistoryTimer !== null) {
+    clearTimeout(canvasHistoryTimer)
+    canvasHistoryTimer = null
+  }
 
-  treeHistoryRestoring = true
+  if (canvasHistoryRestoring || isHydrating.value) {
+    return false
+  }
 
-  // Alte Auswahl löst sich mit den ersetzten Node-Objekten auf.
+  // Waehrend eines Drags keine Zwischenstaende als eigene Schritte sichern;
+  // der Drag-Stop committet die Geste gebuendelt.
+  if (isVueFlowNodeDragging.value && !options.force) {
+    return false
+  }
+
+  ensureCanvasHistoryBaseline()
+
+  const nextSignature = takeCanvasHistorySignature()
+  const nextProjection = takeCanvasProjection()
+  const dirty = canvasHistoryDirty ||
+    Boolean(options.forceDirty) ||
+    Boolean(label)
+  const structureChanged = nextSignature !== canvasHistorySignature
+
+  if (!structureChanged && !dirty) {
+    // Reine Panel-Inhaltsaenderung: Canvas-Basis still nachziehen, ohne
+    // einen Canvas-Schritt zu erzeugen.
+    canvasHistoryCurrent = nextProjection
+    canvasHistorySignature = nextSignature
+    pendingCanvasHistoryLabel = ''
+    return false
+  }
+
+  const actionLabel = label || pendingCanvasHistoryLabel || 'Aenderung'
+  const entry = createHistoryEntry(
+    actionLabel,
+    canvasHistoryCurrent,
+    nextProjection
+  )
+
+  if (!entry) {
+    canvasHistoryCurrent = nextProjection
+    canvasHistorySignature = nextSignature
+    canvasHistoryDirty = false
+    pendingCanvasHistoryLabel = ''
+    return false
+  }
+
+  canvasUndoStack.value.push(entry)
+  trimCanvasHistoryStack(canvasUndoStack.value)
+  canvasRedoStack.value.length = 0
+  canvasHistoryCurrent = nextProjection
+  canvasHistorySignature = nextSignature
+  canvasHistoryDirty = false
+  pendingCanvasHistoryLabel = ''
+  return true
+}
+
+function applyCanvasProjection(projection) {
+  canvasHistoryRestoring = true
+
+  // Alte Auswahl loest sich mit den ersetzten Node-Objekten auf.
   removeSelectedNodes([...(getSelectedNodes.value ?? [])])
 
-  nodes.value = snapshot.nodes ?? []
-  edges.value = snapshot.edges ?? []
+  const nodeMap = projection.nodes ?? {}
+  const nodeOrder = Array.isArray(projection.nodeOrder)
+    ? projection.nodeOrder
+    : []
+
+  nodes.value = nodeOrder
+    .map(id => nodeMap[id])
+    .filter(Boolean)
+    .map(node => cloneHistoryValue(node))
+
+  const edgeMap = projection.edges ?? {}
+  const edgeOrder = Array.isArray(projection.edgeOrder)
+    ? projection.edgeOrder
+    : []
+
+  edges.value = edgeOrder
+    .map(id => edgeMap[id])
+    .filter(Boolean)
+    .map(edge => cloneHistoryValue(edge))
+
   titleDisplayIndex.value = {}
-  edgeOverrides.value = snapshot.edgeOverrides ?? {}
-  collapsedNodeIds.value = snapshot.collapsedNodes ?? []
-  collapsedSnapshots.value = snapshot.collapsedSnapshots ?? {}
-  selfCollapsedNodeIds.value = snapshot.selfCollapsedNodes ?? []
-  applyLayoutLayersPayload(snapshot.layoutLayers ?? {})
+  edgeOverrides.value = cloneHistoryValue(projection.edgeOverrides ?? {})
+  collapsedNodeIds.value = cloneHistoryValue(projection.collapsedNodes ?? [])
+  collapsedSnapshots.value = cloneHistoryValue(projection.collapsedSnapshots ?? {})
+  selfCollapsedNodeIds.value = cloneHistoryValue(
+    projection.selfCollapsedNodes ?? []
+  )
+
+  const layers = projection.layoutLayers ?? {}
+  const customMap = layers.custom ?? {}
+  const customOrder = Array.isArray(layers.customOrder)
+    ? layers.customOrder
+    : []
+
+  applyLayoutLayersPayload({
+    active: layers.active,
+    [LAYOUT_LAYER_DEFAULT]: cloneHistoryValue(
+      layers[LAYOUT_LAYER_DEFAULT] ?? null
+    ),
+    [LAYOUT_LAYER_MANUAL]: cloneHistoryValue(
+      layers[LAYOUT_LAYER_MANUAL] ?? null
+    ),
+    custom: customOrder
+      .map(id => customMap[id])
+      .filter(Boolean)
+      .map(layer => cloneHistoryValue(layer))
+  })
   layoutLayerDirty.value = false
-  masteryCapOverride.value = snapshot.masteryCap ?? null
-  xpCapOverride.value = snapshot.xpCap ?? null
+  masteryCapOverride.value = projection.masteryCap ?? null
+  xpCapOverride.value = projection.xpCap ?? null
+
+  updateSkillAvailability()
 
   const focusedId = selectedNode.value?.id ?? null
 
@@ -12828,66 +13279,438 @@ function applyTreeHistorySnapshot(serialized) {
     ? (nodes.value.find(node => node.id === focusedId) ?? null)
     : null
 
+  if (
+    selectedNode.value &&
+    hiddenNodeIds.value.has(selectedNode.value.id)
+  ) {
+    selectedNode.value = null
+    detailEditMode.value = false
+  }
+
+  syncNodeHistoryBaselineToSelection()
+
   // Vue Flow misst die (wiederhergestellten) Nodes nach dem Render neu.
   nextTick(() => {
     try {
       updateNodeInternals()
     } catch {
-      // Vue Flow noch nicht bereit – der nächste Render misst selbst.
+      // Vue Flow noch nicht bereit - der naechste Render misst selbst.
     }
 
     nextTick(() => {
-      treeHistoryRestoring = false
+      canvasHistoryRestoring = false
       saveSkillTree()
     })
   })
 }
 
-/** @returns {boolean} true, wenn ein Schritt zurückgenommen wurde. */
-function undoSkillTree() {
-  commitTreeHistory()
+/** @returns {boolean} true, wenn ein Canvas-Schritt zurueckgenommen wurde. */
+function undoCanvasHistory() {
+  commitNodeHistory()
+  commitCanvasHistory()
 
-  if (!treeUndoStack.value.length) {
+  if (!canvasUndoStack.value.length) {
     return false
   }
 
-  treeRedoStack.value.push(treeHistoryCurrent)
-  trimTreeHistory(treeRedoStack.value)
+  const entry = canvasUndoStack.value.pop()
 
-  const previous = treeUndoStack.value.pop()
+  applyHistoryPatch(canvasHistoryCurrent, entry.ops, 'before')
+  applyCanvasProjection(canvasHistoryCurrent)
+  canvasHistorySignature = takeCanvasHistorySignature()
 
-  treeHistoryCurrent = previous
-  applyTreeHistorySnapshot(previous)
+  canvasRedoStack.value.push(entry)
+  trimCanvasHistoryStack(canvasRedoStack.value)
+  return true
+}
+
+/** @returns {boolean} true, wenn ein Canvas-Schritt wiederhergestellt wurde. */
+function redoCanvasHistory() {
+  commitNodeHistory()
+  commitCanvasHistory()
+
+  if (!canvasRedoStack.value.length) {
+    return false
+  }
+
+  const entry = canvasRedoStack.value.pop()
+
+  applyHistoryPatch(canvasHistoryCurrent, entry.ops, 'after')
+  applyCanvasProjection(canvasHistoryCurrent)
+  canvasHistorySignature = takeCanvasHistorySignature()
+
+  canvasUndoStack.value.push(entry)
+  trimCanvasHistoryStack(canvasUndoStack.value)
+  return true
+}
+
+function ensureNodeHistorySelection() {
+  const node = selectedNode.value
+  const key = nodeSelectionKey(node)
+
+  if (!key) {
+    if (nodeHistoryNodeKey !== null) {
+      resetNodeHistory()
+      historyTarget.value = 'canvas'
+    }
+
+    return null
+  }
+
+  if (key !== nodeHistoryNodeKey) {
+    if (nodeHistoryTimer !== null) {
+      clearTimeout(nodeHistoryTimer)
+      nodeHistoryTimer = null
+    }
+
+    nodeUndoStack.value.length = 0
+    nodeRedoStack.value.length = 0
+    nodeHistoryPending = null
+    nodeHistoryNodeKey = key
+    nodeHistoryCurrent = takeNodeDataProjection(node)
+  }
+
+  return node
+}
+
+function nodeHistorySessionWaitsForBlur() {
+  if (!nodeHistoryPending) {
+    return false
+  }
+
+  if (!['title', 'description', 'personalNote'].includes(nodeHistoryPending.key)) {
+    return false
+  }
+
+  if (typeof document === 'undefined') {
+    return false
+  }
+
+  const active = document.activeElement
+
+  return Boolean(
+    active &&
+    active.closest?.('.skill-detail-panel') &&
+    (
+      isHistoryTextEntryTarget(active) ||
+      active.isContentEditable ||
+      active.closest?.('[contenteditable="true"]')
+    )
+  )
+}
+
+function scheduleNodeHistoryCommit() {
+  if (nodeHistoryTimer !== null) {
+    clearTimeout(nodeHistoryTimer)
+  }
+
+  nodeHistoryTimer = setTimeout(() => {
+    nodeHistoryTimer = null
+
+    // Tipp-Session im selben Feld bleibt ein Schritt, bis Fokus/Blur endet.
+    if (nodeHistorySessionWaitsForBlur()) {
+      scheduleNodeHistoryCommit()
+      return
+    }
+
+    commitNodeHistory()
+  }, NODE_HISTORY_GROUP_MS)
+}
+
+/*
+ * Vor einer Inhaltsaenderung im Detail-Panel aufrufen. Gleiche Session-Keys
+ * (z. B. Titel-Tippen, Slider-Drag) werden gebuendelt; ein Wechsel committet
+ * die vorherige Session zuerst, damit die Reihenfolge stimmt.
+ */
+function prepareNodeHistoryMutation(key, label) {
+  if (nodeHistoryRestoring || isHydrating.value) {
+    return
+  }
+
+  flushPendingCanvasContentHistory()
+
+  const node = ensureNodeHistorySelection()
+
+  if (!node || selectedNodeIsEmbedded.value) {
+    return
+  }
+
+  if (nodeHistoryPending && nodeHistoryPending.key !== key) {
+    commitNodeHistory()
+  }
+
+  if (!nodeHistoryPending) {
+    nodeHistoryPending = {key, label}
+  } else if (label) {
+    nodeHistoryPending.label = label
+  }
+
+  scheduleNodeHistoryCommit()
+}
+
+function syncCanvasBaselineFromContent() {
+  if (
+    canvasHistoryRestoring ||
+    isHydrating.value ||
+    canvasHistoryCurrent === null ||
+    canvasHistoryDirty
+  ) {
+    return
+  }
+
+  // Laufende Canvas-Struktur-Aenderungen nicht ueberschreiben.
+  if (takeCanvasHistorySignature() !== canvasHistorySignature) {
+    return
+  }
+
+  canvasHistoryCurrent = takeCanvasProjection()
+}
+
+function syncNodeHistoryBaselineToSelection() {
+  if (nodeHistoryRestoring || nodeHistoryPending) {
+    return
+  }
+
+  const node = selectedNode.value
+
+  if (!node || !nodeHistoryNodeKey || nodeSelectionKey(node) !== nodeHistoryNodeKey) {
+    return
+  }
+
+  nodeHistoryCurrent = takeNodeDataProjection(node)
+}
+
+function commitNodeHistory(labelOverride = '') {
+  if (nodeHistoryTimer !== null) {
+    clearTimeout(nodeHistoryTimer)
+    nodeHistoryTimer = null
+  }
+
+  if (nodeHistoryRestoring || isHydrating.value || !nodeHistoryPending) {
+    return false
+  }
+
+  const node = ensureNodeHistorySelection()
+
+  if (!node || !nodeHistoryNodeKey) {
+    return false
+  }
+
+  const nextData = takeNodeDataProjection(node)
+  const actionLabel = labelOverride ||
+    nodeHistoryPending.label ||
+    'Node bearbeiten'
+  const entry = createHistoryEntry(
+    actionLabel,
+    nodeHistoryCurrent ?? {},
+    nextData
+  )
+
+  if (!entry) {
+    nodeHistoryCurrent = nextData
+    nodeHistoryPending = null
+    return false
+  }
+
+  nodeUndoStack.value.push(entry)
+  trimNodeHistoryStack(nodeUndoStack.value)
+  nodeRedoStack.value.length = 0
+  nodeHistoryCurrent = nextData
+  nodeHistoryPending = null
+  syncCanvasBaselineFromContent()
+  return true
+}
+
+function applyNodeHistoryPatch(patch, direction) {
+  const node = selectedNode.value
+  const nodeId = node?.id
+
+  if (!nodeId) {
+    return false
+  }
+
+  const index = nodes.value.findIndex(item => item.id === nodeId)
+
+  if (index < 0) {
+    return false
+  }
+
+  const currentData = cloneHistoryValue(nodes.value[index].data ?? {})
+  applyHistoryPatch(currentData, patch, direction)
+  const changedFields = historyPatchChangedFields(patch)
+
+  nodeHistoryRestoring = true
+
+  nodes.value = nodes.value.map(item =>
+    item.id === nodeId ? {...item, data: currentData} : item
+  )
+
+  if (changedFields.has('title') || changedFields.has('titleVariants')) {
+    resetTitleCycle(nodeId)
+  }
+
+  // Mastery kann States/Verfuegbarkeit veraendern.
+  if (changedFields.has('mastery')) {
+    updateSkillAvailability()
+  }
+
+  refreshSelectedNode()
+
+  if (
+    selectedNode.value?.type === 'header' &&
+    (changedFields.has('title') || changedFields.has('multiline'))
+  ) {
+    nextTick(() => updateNodeInternals())
+  }
+
+  nextTick(() => {
+    nextTick(() => {
+      nodeHistoryRestoring = false
+      saveSkillTree()
+    })
+  })
 
   return true
 }
 
-/** @returns {boolean} true, wenn ein Schritt wiederhergestellt wurde. */
-function redoSkillTree() {
-  commitTreeHistory()
+/** @returns {boolean} true, wenn ein Detail-Panel-Schritt zurueckgenommen wurde. */
+function undoNodeHistory() {
+  flushPendingCanvasContentHistory()
+  commitNodeHistory()
+  ensureNodeHistorySelection()
 
-  if (!treeRedoStack.value.length) {
+  if (!nodeUndoStack.value.length || !selectedNode.value) {
     return false
   }
 
-  treeUndoStack.value.push(treeHistoryCurrent)
-  trimTreeHistory(treeUndoStack.value)
+  const entry = nodeUndoStack.value.pop()
 
-  const next = treeRedoStack.value.pop()
+  if (!applyNodeHistoryPatch(entry.ops, 'before')) {
+    nodeUndoStack.value.push(entry)
+    return false
+  }
 
-  treeHistoryCurrent = next
-  applyTreeHistorySnapshot(next)
-
+  nodeHistoryCurrent = takeNodeDataProjection(selectedNode.value)
+  syncCanvasBaselineFromContent()
+  nodeRedoStack.value.push(entry)
+  trimNodeHistoryStack(nodeRedoStack.value)
   return true
 }
 
-// Verlauf bei gesenkter Einstellung sofort beschneiden.
+/** @returns {boolean} true, wenn ein Detail-Panel-Schritt wiederhergestellt wurde. */
+function redoNodeHistory() {
+  flushPendingCanvasContentHistory()
+  commitNodeHistory()
+  ensureNodeHistorySelection()
+
+  if (!nodeRedoStack.value.length || !selectedNode.value) {
+    return false
+  }
+
+  const entry = nodeRedoStack.value.pop()
+
+  if (!applyNodeHistoryPatch(entry.ops, 'after')) {
+    nodeRedoStack.value.push(entry)
+    return false
+  }
+
+  nodeHistoryCurrent = takeNodeDataProjection(selectedNode.value)
+  syncCanvasBaselineFromContent()
+  nodeUndoStack.value.push(entry)
+  trimNodeHistoryStack(nodeUndoStack.value)
+  return true
+}
+
+const activeHistoryTarget = computed(() => (
+  historyTarget.value === 'panel' && selectedNode.value ? 'panel' : 'canvas'
+))
+
+const canUndoCanvasHistory = computed(() => canvasUndoStack.value.length > 0)
+const canRedoCanvasHistory = computed(() => canvasRedoStack.value.length > 0)
+const canUndoNodeHistory = computed(() => nodeUndoStack.value.length > 0)
+const canRedoNodeHistory = computed(() => nodeRedoStack.value.length > 0)
+
+const canUndoActiveHistory = computed(() => (
+  activeHistoryTarget.value === 'panel'
+    ? canUndoNodeHistory.value
+    : canUndoCanvasHistory.value
+))
+
+const canRedoActiveHistory = computed(() => (
+  activeHistoryTarget.value === 'panel'
+    ? canRedoNodeHistory.value
+    : canRedoCanvasHistory.value
+))
+
+const activeUndoHistoryLabel = computed(() => {
+  if (activeHistoryTarget.value === 'panel') {
+    return nodeUndoStack.value[nodeUndoStack.value.length - 1]?.label ?? ''
+  }
+
+  return canvasUndoStack.value[canvasUndoStack.value.length - 1]?.label ?? ''
+})
+
+const activeRedoHistoryLabel = computed(() => {
+  if (activeHistoryTarget.value === 'panel') {
+    return nodeRedoStack.value[nodeRedoStack.value.length - 1]?.label ?? ''
+  }
+
+  return canvasRedoStack.value[canvasRedoStack.value.length - 1]?.label ?? ''
+})
+
+function undoActiveHistory() {
+  if (activeHistoryTarget.value === 'panel') {
+    return undoNodeHistory()
+  }
+
+  return undoCanvasHistory()
+}
+
+function redoActiveHistory() {
+  if (activeHistoryTarget.value === 'panel') {
+    return redoNodeHistory()
+  }
+
+  return redoCanvasHistory()
+}
+
+function activatePanelHistory() {
+  if (selectedNode.value) {
+    historyTarget.value = 'panel'
+  }
+}
+
+function activateCanvasHistory(event) {
+  const target = event?.target
+  const typingTarget = Boolean(
+    target && (
+      isHistoryTextEntryTarget(target) ||
+      target.isContentEditable ||
+      target.closest?.('[contenteditable="true"]')
+    )
+  )
+
+  if (!typingTarget) {
+    flushPendingCanvasContentHistory()
+  }
+
+  commitNodeHistory()
+  syncCanvasBaselineFromContent()
+  historyTarget.value = 'canvas'
+}
+
+function handlePanelHistoryFocusOut() {
+  if (nodeHistoryPending) {
+    commitNodeHistory()
+  }
+}
+
 watch(
-  () => skillTreeSettingsStore.editorHistoryLimit,
+  () => nodeSelectionKey(selectedNode.value),
   () => {
-    trimTreeHistory(treeUndoStack.value)
-    trimTreeHistory(treeRedoStack.value)
-  }
+    ensureNodeHistorySelection()
+  },
+  {flush: 'sync'}
 )
 // endregion
 
@@ -13338,6 +14161,13 @@ function saveExternalLink() {
 
   const editingId = externalLinkNodeId.value
 
+  const linkLabel = editingId
+    ? 'Externen Link bearbeiten'
+    : 'Externen Link hinzufügen'
+
+  setCanvasHistoryLabel(linkLabel)
+  markCanvasHistoryDirty(linkLabel)
+
   if (editingId) {
     nodes.value = nodes.value.map(node =>
       node.id === editingId
@@ -13377,6 +14207,7 @@ function saveExternalLink() {
   externalLinkError.value = ''
   externalLinkNodeId.value = null
   showExternalLinkDialog.value = false
+  commitCanvasHistory(linkLabel)
 }
 
 function openSubtreePicker(mode = 'reference') {
@@ -13728,6 +14559,9 @@ function persistSelectedSubtreeOrigins (extraNode = null) {
 
 function handleSelectedNodesDragStop () {
   persistSelectedSubtreeOrigins()
+  setCanvasHistoryLabel('Node verschieben')
+  flushScheduledSkillTreeSave()
+  commitCanvasHistory('Node verschieben', {force: true})
 }
 
 // endregion SUB-TREE VERWALTUNG
@@ -14879,9 +15713,9 @@ function confirmDeleteSkillTree() {
 
 // region SKILL ACTIONS
 
-function toggleSkill(nodeId) {
+function toggleSkill(nodeId, options = {}) {
   if (selectedNodeIsEmbedded.value || String(nodeId).startsWith('subtree-node:')) {
-    return
+    return false
   }
 
   const node = nodes.value.find(
@@ -14889,16 +15723,24 @@ function toggleSkill(nodeId) {
   )
 
   if (!node) {
-    return
+    return false
   }
 
-  // AN/AUS: „mastered“ zählt als AN. Ein gemeisterter Skill lässt sich
+  // AN/AUS: "mastered" zählt als AN. Ein gemeisterter Skill lässt sich
   // also deaktivieren und behält dabei über die Mastery seinen Gold-Look.
   const isOn = node.data.state === 'active' || node.data.state === 'mastered'
+  const canActivate = !isOn && node.data.state === 'available'
+  const canDeactivate = isOn && canDeactivateSkill(nodeId)
+  let changed = false
 
-  // AVAILABLE → ACTIVE (bei voller Mastery macht updateSkillAvailability
-  // daraus sofort wieder „mastered“).
-  if (!isOn && node.data.state === 'available') {
+  if (!options.skipHistory && (canActivate || canDeactivate)) {
+    setCanvasHistoryLabel('Status ändern')
+    canvasHistoryDirty = true
+  }
+
+  // AVAILABLE -> ACTIVE (bei voller Mastery macht updateSkillAvailability
+  // daraus sofort wieder "mastered").
+  if (canActivate) {
     nodes.value = nodes.value.map(node =>
       node.id === nodeId
         ? {
@@ -14913,10 +15755,11 @@ function toggleSkill(nodeId) {
 
     updateSkillAvailability({animateUnlocks: true})
     refreshSelectedNode()
+    changed = true
   }
 
-  // ACTIVE/MASTERED → AVAILABLE
-  else if (isOn && canDeactivateSkill(nodeId)) {
+  // ACTIVE/MASTERED -> AVAILABLE
+  else if (canDeactivate) {
     nodes.value = nodes.value.map(node =>
       node.id === nodeId
         ? {
@@ -14931,9 +15774,17 @@ function toggleSkill(nodeId) {
 
     updateSkillAvailability()
     refreshSelectedNode()
+    changed = true
   }
-}
 
+  if (changed && !options.skipHistory) {
+    canvasHistoryDirty = true
+    commitCanvasHistory('Status ändern')
+    historyTarget.value = 'canvas'
+  }
+
+  return changed
+}
 /**
  * Orb-Klick: Bei Mehrfachauswahl schalten alle ausgewählten Skills auf den
  * Zustand, den der geklickte Skill einnimmt (Basis = geklickter Skill).
@@ -14972,6 +15823,10 @@ function toggleSkillOrb(nodeId) {
     ))
   }
 
+  setCanvasHistoryLabel('Status ändern')
+
+  let changed = false
+
   for (const id of ids) {
     const current = nodes.value.find(node => node.id === id)
     const state = current?.data?.state
@@ -14990,10 +15845,15 @@ function toggleSkillOrb(nodeId) {
       continue
     }
 
-    toggleSkill(id)
+    changed = toggleSkill(id, {skipHistory: true}) || changed
+  }
+
+  if (changed) {
+    canvasHistoryDirty = true
+    commitCanvasHistory('Status ändern')
+    historyTarget.value = 'canvas'
   }
 }
-
 /**
  * Mittelpunkt des aktuell sichtbaren Canvas-Bereichs in Flow-Koordinaten.
  *
@@ -15040,6 +15900,8 @@ function addHeaderNode() {
     }
   }
 
+  setCanvasHistoryLabel('Header hinzufügen')
+
   nodes.value = [
     ...nodes.value,
     headerNode
@@ -15047,6 +15909,7 @@ function addHeaderNode() {
 
   selectedNode.value = headerNode
   detailEditMode.value = true
+  commitCanvasHistory('Header hinzufügen')
 }
 
 function addSkill() {
@@ -15077,12 +15940,15 @@ function addSkill() {
     data: newSkill
   }
 
+  setCanvasHistoryLabel('Skill hinzufügen')
+
   nodes.value = [
     ...nodes.value,
     newNode
   ]
 
   selectedNode.value = newNode
+  commitCanvasHistory('Skill hinzufügen')
 }
 
 /**
@@ -15111,12 +15977,15 @@ function addTextNode() {
     }
   }
 
+  setCanvasHistoryLabel('Text hinzufügen')
+
   nodes.value = [
     ...nodes.value,
     textNode
   ]
 
   selectedNode.value = textNode
+  commitCanvasHistory('Text hinzufügen')
 }
 
 function addClassNode() {
@@ -15139,6 +16008,8 @@ function addClassNode() {
     }
   }
 
+  setCanvasHistoryLabel('Klasse hinzufügen')
+
   nodes.value = [
     ...nodes.value,
     classNode
@@ -15146,6 +16017,7 @@ function addClassNode() {
 
   // Kein Skill-Detail-Panel für Klassen-Nodes.
   selectedNode.value = null
+  commitCanvasHistory('Klasse hinzufügen')
 }
 
 // ── TELEPORT ──────────────────────────────────────────────────────────────
@@ -15238,9 +16110,11 @@ function addTeleportNode() {
     }
   }
 
+  setCanvasHistoryLabel('Teleport hinzufügen')
   nodes.value = [...nodes.value, node]
   showTeleportDialog.value = false
   selectedNode.value = null
+  commitCanvasHistory('Teleport hinzufügen')
 
   Notify.create({
     type: 'positive',
@@ -15253,6 +16127,24 @@ function addTeleportNode() {
  * und beim nächsten Layout als gemessene Node-Größe verwendet.
  */
 function updateTextNode(nodeId, patch) {
+  const targetNode = nodes.value.find(node => node.id === nodeId)
+
+  if (!canvasHistoryRestoring && !nodeHistoryRestoring) {
+    let label = 'Inhalt bearbeiten'
+
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'size')) {
+      label = 'Node-Größe ändern'
+    } else if (patch && Object.prototype.hasOwnProperty.call(patch, 'title')) {
+      label = 'Text bearbeiten'
+    } else if (patch && Object.prototype.hasOwnProperty.call(patch, 'description')) {
+      label = 'Text bearbeiten'
+    } else if (patch && Object.prototype.hasOwnProperty.call(patch, 'contentType')) {
+      label = 'Inhaltstyp ändern'
+    }
+
+    markCanvasHistoryDirty(label)
+  }
+
   nodes.value = nodes.value.map(node => {
     if (node.id !== nodeId) {
       return node
@@ -15274,10 +16166,15 @@ function updateTextNode(nodeId, patch) {
   if (selectedNode.value?.id === nodeId) {
     selectedNode.value = nodes.value.find(node => node.id === nodeId)
   }
+
+  if (targetNode) {
+    syncNodeHistoryBaselineToSelection()
+  }
 }
 
 function updateNodeSize(nodeId, size) {
   updateTextNode(nodeId, {size})
+  commitCanvasHistory('Node-Größe ändern')
 }
 
 function nodeResizeHandler(nodeId, embedded) {
@@ -15319,12 +16216,15 @@ function addContentNode() {
     }
   }
 
+  setCanvasHistoryLabel('Inhalt hinzufügen')
+
   nodes.value = [
     ...nodes.value,
     contentNode
   ]
 
   selectedNode.value = contentNode
+  commitCanvasHistory('Inhalt hinzufügen')
 }
 
 function openContentNodeDialog(nodeId) {
@@ -15433,6 +16333,7 @@ function selectContentNodeFileLinkAsset(nodeId, resolvedAsset) {
 function saveContentNode(payload) {
   if (contentNodeId.value) {
     updateTextNode(contentNodeId.value, payload)
+    commitCanvasHistory('Inhalt bearbeiten')
   }
 
   showContentNodeDialog.value = false
@@ -15480,6 +16381,7 @@ function confirmDeleteSkill() {
     content: node.data?.content
   })
 
+  setCanvasHistoryLabel('Node löschen')
   nodes.value = nodes.value.filter(item => item.id !== node.id)
 
   if (imageEditNodeId.value === node.id) {
@@ -15502,6 +16404,7 @@ function confirmDeleteSkill() {
   // Ein gelöschter Skill kann einen Header-Branch unvollständig machen
   // (Gold muss ggf. wieder verschwinden).
   updateSkillAvailability()
+  commitCanvasHistory('Node löschen')
 }
 
 /**
@@ -15552,12 +16455,15 @@ function duplicateSkill(nodeId) {
     })
   }
 
+  setCanvasHistoryLabel('Node duplizieren')
+
   nodes.value = [
     ...nodes.value,
     clone
   ]
 
   selectedNode.value = clone
+  commitCanvasHistory('Node duplizieren')
 }
 
 function firstVideoContentBlock(content) {
@@ -15735,6 +16641,8 @@ function replaceNodeType(payload) {
     data: nextData
   }
 
+  setCanvasHistoryLabel('Node umwandeln')
+
   nodes.value = nodes.value.map(node =>
     node.id === nodeId ? replacement : node
   )
@@ -15744,6 +16652,7 @@ function replaceNodeType(payload) {
   updateSkillAvailability()
   resetTitleCycle(nodeId)
   refreshSelectedNode()
+  commitCanvasHistory('Node umwandeln')
 
   // Andere Node-Komponente hat andere Handles → neu messen.
   nextTick(() => updateNodeInternals())
@@ -15934,6 +16843,8 @@ function pasteSkill() {
     return clone
   })
 
+  setCanvasHistoryLabel('Nodes einfügen')
+
   nodes.value = [
     ...nodes.value,
     ...clones
@@ -15944,6 +16855,7 @@ function pasteSkill() {
   removeSelectedNodes([...(getSelectedNodes.value ?? [])])
 
   selectedNode.value = clones[0]
+  commitCanvasHistory('Nodes einfügen')
 
   Notify.create({
     type: 'positive',
@@ -16040,11 +16952,13 @@ function pasteTeleportSkills() {
     }
   })
 
+  setCanvasHistoryLabel('Teleports einfügen')
   nodes.value = [...nodes.value, ...teleports]
 
   // Alte Auswahl lösen; Teleport-Nodes haben kein Detail-Panel.
   removeSelectedNodes([...(getSelectedNodes.value ?? [])])
   selectedNode.value = null
+  commitCanvasHistory('Teleports einfügen')
 
   Notify.create({
     type: 'positive',
@@ -16103,6 +17017,10 @@ function updateNodeTitles(nodeId, titles) {
     return
   }
 
+  if (selectedNode.value?.id === nodeId) {
+    prepareNodeHistoryMutation('titleVariants', 'Titelvarianten bearbeiten')
+  }
+
   let changed = false
 
   nodes.value = nodes.value.map(node => {
@@ -16137,6 +17055,9 @@ function updateSkill(property, value) {
   }
 
   const selectedId = selectedNode.value.id
+  const historyMeta = nodeHistoryMetaForProperty(property)
+
+  prepareNodeHistoryMutation(historyMeta.key, historyMeta.label)
 
   if (property === 'title') {
     resetTitleCycle(selectedId)
@@ -16231,6 +17152,10 @@ function markSkillSourceUsed(block) {
  * `imageFit = {x, y, scale}` (Prozent/Scale) – dadurch reproduzierbar.
  */
 function setNodeImageFit(nodeId, fit) {
+  if (!canvasHistoryRestoring && !nodeHistoryRestoring) {
+    markCanvasHistoryDirty('Bildausschnitt ändern')
+  }
+
   nodes.value = nodes.value.map(node => {
     if (node.id !== nodeId) {
       return node
@@ -16250,6 +17175,7 @@ function setNodeImageFit(nodeId, fit) {
 
 function finishNodeImageEdit(nodeId, fit) {
   setNodeImageFit(nodeId, fit)
+  commitCanvasHistory('Bildausschnitt ändern')
 
   if (imageEditNodeId.value === nodeId) {
     imageEditNodeId.value = null
@@ -16258,6 +17184,7 @@ function finishNodeImageEdit(nodeId, fit) {
 
 function resetNodeImageFit(nodeId) {
   setNodeImageFit(nodeId, null)
+  commitCanvasHistory('Bildausschnitt zurücksetzen')
 
   if (imageEditNodeId.value === nodeId) {
     imageEditNodeId.value = null
@@ -16420,6 +17347,18 @@ function confirmClassImageDelete() {
 
 function handleNodesChange(changes) {
   changes.forEach(change => {
+    if (change.type === 'position' && change.position) {
+      setCanvasHistoryLabel('Node verschieben')
+    } else if (change.type === 'remove') {
+      setCanvasHistoryLabel(
+        edges.value.some(edge => edge.id === change.id)
+          ? 'Verbindung löschen'
+          : 'Node löschen'
+      )
+    } else if (change.type === 'add') {
+      setCanvasHistoryLabel('Node hinzufügen')
+    }
+
     // Manuelles Ziehen in Default übernimmt die Manuell-Ebene; Layout- und
     // Snapshot-Anwendungen sind ausgenommen.
     if (
@@ -16668,6 +17607,7 @@ function handleConnect(connection) {
     return
   }
 
+  setCanvasHistoryLabel('Verbindung hinzufügen')
   edges.value = normalizeEdges([
     ...edges.value,
     newEdge
@@ -16676,6 +17616,8 @@ function handleConnect(connection) {
   if (resolvedType === 'prerequisite') {
     updateSkillAvailability()
   }
+
+  commitCanvasHistory('Verbindung hinzufügen')
 
   // Auto-Layout (Setting 'auto'): neue Verbindung einordnen.
   scheduleAutoLayout()
@@ -17122,7 +18064,7 @@ function applyLayoutSnapshot(snapshot) {
 }
 
 /** Zwischen Default, Manuell und eigenen Layouts umschalten. */
-function activateLayoutLayer(layer) {
+function activateLayoutLayer(layer, options = {}) {
   const target = layoutLayerExists(layer) ? layer : LAYOUT_LAYER_DEFAULT
 
   if (target === layoutActiveLayer.value) {
@@ -17149,6 +18091,10 @@ function activateLayoutLayer(layer) {
   applyLayoutSnapshot(layoutSnapshotOf(target))
   scheduleLayoutLayersSave()
   saveSkillTree()
+
+  if (!options.skipHistory) {
+    commitCanvasHistory('Layout wechseln')
+  }
 }
 
 /**
@@ -17196,6 +18142,7 @@ function addLayoutLayer() {
     commitLayoutLayer(layoutActiveLayer.value, true)
   }
 
+  setCanvasHistoryLabel('Layout hinzufügen')
   layoutCustomLayers.value = [
     ...layoutCustomLayers.value,
     {id, label, snapshot: snapshotLayoutPositions()}
@@ -17204,6 +18151,7 @@ function addLayoutLayer() {
   layoutLayerDirty.value = false
   scheduleLayoutLayersSave()
   saveSkillTree()
+  commitCanvasHistory('Layout hinzufügen')
 }
 
 function startLayoutRename(layer) {
@@ -17216,11 +18164,13 @@ function confirmLayoutRename() {
   const label = layoutRenameValue.value.trim()
 
   if (label) {
+    setCanvasHistoryLabel('Layout umbenennen')
     layoutCustomLayers.value = layoutCustomLayers.value.map(layer =>
       layer.id === layoutRenameId.value ? {...layer, label} : layer
     )
     scheduleLayoutLayersSave()
     saveSkillTree()
+    commitCanvasHistory('Layout umbenennen')
   }
 
   showLayoutRenameDialog.value = false
@@ -17237,8 +18187,9 @@ function confirmLayoutDelete() {
   const id = layoutDeleteId.value
 
   if (id && customLayoutLayer(id)) {
+    setCanvasHistoryLabel('Layout löschen')
     if (layoutActiveLayer.value === id) {
-      activateLayoutLayer(LAYOUT_LAYER_DEFAULT)
+      activateLayoutLayer(LAYOUT_LAYER_DEFAULT, {skipHistory: true})
     }
 
     layoutCustomLayers.value = layoutCustomLayers.value.filter(
@@ -17247,6 +18198,7 @@ function confirmLayoutDelete() {
 
     scheduleLayoutLayersSave()
     saveSkillTree()
+    commitCanvasHistory('Layout löschen')
   }
 
   showLayoutDeleteConfirm.value = false
@@ -17258,12 +18210,14 @@ function resetManualLayoutLayer() {
   const snapshot = layoutSnapshotOf(LAYOUT_LAYER_DEFAULT) ??
     snapshotLayoutPositions()
 
+  setCanvasHistoryLabel('Manuell-Layout zurücksetzen')
   setLayoutSnapshot(LAYOUT_LAYER_MANUAL, snapshot)
   layoutActiveLayer.value = LAYOUT_LAYER_MANUAL
   layoutLayerDirty.value = false
   applyLayoutSnapshot(snapshot)
   scheduleLayoutLayersSave()
   saveSkillTree()
+  commitCanvasHistory('Manuell-Layout zurücksetzen')
 }
 
 function confirmManualLayoutReset() {
@@ -17277,8 +18231,10 @@ function resetDefaultLayoutLayer() {
 }
 
 function handleLayoutLayerReorder() {
+  setCanvasHistoryLabel('Layout-Reihenfolge ändern')
   scheduleLayoutLayersSave()
   saveSkillTree()
+  commitCanvasHistory('Layout-Reihenfolge ändern')
 }
 
 function confirmLayout() {
@@ -18565,7 +19521,10 @@ async function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) 
     if (treeMode.value === 'universe') {
       layoutUniverseNodes(selected)
       layoutActiveLayer.value = LAYOUT_LAYER_DEFAULT
-      nextTick(() => commitLayoutLayer(LAYOUT_LAYER_DEFAULT))
+      nextTick(() => {
+        commitLayoutLayer(LAYOUT_LAYER_DEFAULT)
+        commitCanvasHistory('Layout anwenden')
+      })
       releaseLayoutRender()
 
       return
@@ -18931,6 +19890,8 @@ async function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) 
     ])
   )
 
+  setCanvasHistoryLabel('Layout anwenden')
+
   const startTime = performance.now()
   const duration = 1200
 
@@ -19025,7 +19986,10 @@ async function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) 
     }
 
     layoutActiveLayer.value = LAYOUT_LAYER_DEFAULT
-    nextTick(() => commitLayoutLayer(LAYOUT_LAYER_DEFAULT))
+    nextTick(() => {
+      commitLayoutLayer(LAYOUT_LAYER_DEFAULT)
+      commitCanvasHistory('Layout anwenden')
+    })
     releaseLayoutRender()
   }
 
@@ -19255,6 +20219,36 @@ function collectNodeDescendantIds(rootId) {
   }
 
   return result
+}
+
+/**
+ * Triple-Click: Node + alle gerichteten Nachfahren gemeinsam auswählen.
+ * Nutzt dieselben Nachfahren wie der Subtree-Drag (alle Node-Typen, ohne
+ * eingebettete Sub-Tree-Kopien) und setzt die Auswahl als Einzelgruppe.
+ */
+function selectNodeSubtree(nodeId) {
+  const node = nodes.value.find(item => item.id === nodeId)
+
+  if (!node) {
+    return
+  }
+
+  const selectionIds = collectNodeDescendantIds(nodeId)
+
+  selectionIds.add(nodeId)
+
+  const selection = nodes.value.filter(item => selectionIds.has(item.id))
+  const previousMultiState = multiSelectionActive.value
+
+  multiSelectionActive.value = false
+  addSelectedNodes(selection)
+  multiSelectionActive.value = previousMultiState
+
+  zoomFocusNodeId.value = nodeId
+  selectedNode.value = node
+  detailEditMode.value = isEditMode.value ? true : detailEditMode.value
+  mobileSheetHeight.value = 55
+  activeSkillVideoId.value = null
 }
 
 /**
@@ -20080,6 +21074,8 @@ function applyTrackedSkillValues(skillRef, skill) {
       ...(skill.state ? {state: skill.state} : {})
     }
   }
+
+  syncNodeHistoryBaselineToSelection()
 }
 
 function setTodaySkillReps(value) {
@@ -20922,6 +21918,7 @@ function confirmBulkEdgeResolve() {
       : null
   }
 
+  setCanvasHistoryLabel('Verbindungen lösen')
   edges.value = edges.value.filter(edge => !removedIds.has(edge.id))
 
   const overrides = {...edgeOverrides.value}
@@ -20937,6 +21934,7 @@ function confirmBulkEdgeResolve() {
   hoveredEdge.value = null
 
   updateSkillAvailability()
+  commitCanvasHistory('Verbindungen lösen')
 
   Notify.create({
     message: `${list.length} Verbindung${list.length === 1 ? '' : 'en'} gelöst.`,
@@ -20969,6 +21967,9 @@ function confirmBulkEdgeResolve() {
         edgeOverrides.value = overrides
 
         updateSkillAvailability()
+        setCanvasHistoryLabel('Verbindungen wiederherstellen')
+        canvasHistoryDirty = true
+        commitCanvasHistory('Verbindungen wiederherstellen')
       }
     }]
   })
@@ -21000,6 +22001,8 @@ function convertEdgesToType (sourceEdges, type) {
   let skippedVisual = 0
   let skippedCross = 0
   let skippedCycle = 0
+
+  setCanvasHistoryLabel('Verbindungen umwandeln')
 
   for (const edge of candidates) {
     if (
@@ -21048,6 +22051,10 @@ function convertEdgesToType (sourceEdges, type) {
 
   if (type === 'prerequisite' && converted > 0) {
     updateSkillAvailability()
+  }
+
+  if (converted > 0) {
+    commitCanvasHistory('Verbindungen umwandeln')
   }
 
   const label = edgeTypeOptions.value.find(
@@ -21632,6 +22639,7 @@ function setEdgeType (edgeId, type) {
     return
   }
 
+  setCanvasHistoryLabel('Verbindungstyp ändern')
   edges.value = edges.value.map(item =>
     item.id === edgeId
       ? {...item, data: {...item.data, type}}
@@ -21648,6 +22656,7 @@ function setEdgeType (edgeId, type) {
 
   // Prerequisite-Kanten beeinflussen die Freischaltung.
   updateSkillAvailability()
+  commitCanvasHistory('Verbindungstyp ändern')
 }
 
 function deleteEdge (edgeId) {
@@ -21661,6 +22670,7 @@ function deleteEdge (edgeId) {
     return
   }
 
+  setCanvasHistoryLabel('Verbindung löschen')
   edges.value = edges.value.filter(item => item.id !== edgeId)
 
   edgeOverrides.value = {
@@ -21674,6 +22684,7 @@ function deleteEdge (edgeId) {
   hoveredEdge.value = null
 
   updateSkillAvailability()
+  commitCanvasHistory('Verbindung löschen')
 
   Notify.create({
     message: 'Verbindung gelöscht',
@@ -21701,6 +22712,9 @@ function deleteEdge (edgeId) {
 
         edgeOverrides.value = overrides
         updateSkillAvailability()
+        setCanvasHistoryLabel('Verbindung wiederherstellen')
+        canvasHistoryDirty = true
+        commitCanvasHistory('Verbindung wiederherstellen')
       }
     }]
   })
@@ -24912,6 +25926,12 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+:global(.skill-layout-menu__label-row) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 :global(.skill-layout-menu__label) {

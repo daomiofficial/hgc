@@ -1339,6 +1339,48 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
     /**
+     * Zeitpunkt des letzten gültigen Video-Check-Markers der Periode
+     * (0, wenn keiner existiert). Für Resyncs, damit bearbeitete Commits
+     * ihr ursprüngliches Zeitfenster behalten und keine neuen Buffs
+     * auslösen.
+     */
+    function getLatestCheckAt(video, {period = 'session', sessionId = null} = {}) {
+      if (!video) {
+        return 0
+      }
+
+      const normalizedPeriod = normalizeTrackingPeriod(period)
+      const key = getVideoKey(video)
+      let latest = 0
+
+      for (const date of periodDateKeys(normalizedPeriod)) {
+        const entry = findVideoEntry(video, date, key)
+        const checks = Array.isArray(entry?.checks) ? entry.checks : []
+
+        for (const check of checks) {
+          if (Number.isInteger(check?.setIndex)) {
+            continue
+          }
+
+          if (
+            normalizedPeriod === 'session' &&
+            (!sessionId || check.sessionId !== sessionId)
+          ) {
+            continue
+          }
+
+          const at = Number(check?.at) || 0
+
+          if (at > latest) {
+            latest = at
+          }
+        }
+      }
+
+      return latest
+    }
+
+    /**
      * Check: erledigt die Zeile für die Periode. Bucht die übergebenen
      * Reps (bei `reps` die angehakten Sätze, bei `tutorial` die lokal
      * geloggten Reps, bei `follow` die Durchläufe) und legt einen
@@ -1352,12 +1394,15 @@ export const useStoreWorkoutStatistics = defineStore(
         sets = null,
         mastery = 0,
         xp = 0,
+        characterXpBonus = 0,
         skillRef = null,
         sessionId = null,
-        period = 'session'
+        period = 'session',
+        at = null,
+        append = false
       } = {}
     ) {
-      if (isVideoChecked(video, {period, sessionId})) {
+      if (!append && isVideoChecked(video, {period, sessionId})) {
         return null
       }
 
@@ -1366,11 +1411,23 @@ export const useStoreWorkoutStatistics = defineStore(
       const normalizedReps = Math.max(0, Math.floor(Number(reps) || 0))
       const normalizedMastery = Math.max(0, Math.floor(Number(mastery) || 0))
       const normalizedXp = Math.max(0, Math.floor(Number(xp) || 0))
+      const normalizedCharacterXpBonus = Math.max(
+        0,
+        Math.floor(Number(characterXpBonus) || 0)
+      )
+      const markerAt = Number(at)
+
       const marker = {
         id: crypto.randomUUID(),
-        at: Date.now(),
+        at: Number.isFinite(markerAt) && markerAt > 0 ? markerAt : Date.now(),
         sessionId: sessionId ?? null,
         reps: normalizedReps
+      }
+
+      // Feuer-Bonus auf die abgeleitete Charakter-XP (Workout-Ertrag);
+      // Uncheck entfernt den Marker und damit auch den Bonus.
+      if (normalizedCharacterXpBonus > 0) {
+        marker.characterXpBonus = normalizedCharacterXpBonus
       }
 
       // Nur `reps`-Format: welche Sätze in den Commit eingeflossen sind.
@@ -1582,6 +1639,57 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
     /**
+     * Entfernt genau einen einzelnen Check-Marker (z. B. Undo eines
+     * Zusatz-Tracks an bereits erledigtem Video) und nimmt seine Reps
+     * vom Eintrag zurück. Gibt die gebuchten Skill-Rewards wie
+     * `untrackCheckedVideo` zurück.
+     */
+    function untrackVideoMarker(video, markerId) {
+      const empty = {removed: 0, reps: 0, mastery: [], xp: []}
+
+      if (!video || !markerId) {
+        return empty
+      }
+
+      const date = getLocalDateKey()
+      const entry = findVideoEntry(video, date)
+      const checks = Array.isArray(entry?.checks) ? entry.checks : []
+      const marker = checks.find(check =>
+        check?.id === markerId && !Number.isInteger(check.setIndex)
+      )
+
+      if (!entry || !marker) {
+        return empty
+      }
+
+      const reps = Number(marker.reps) || 0
+      const mastery = Number(marker.mastery) || 0
+      const xp = Number(marker.xp) || 0
+      const skillRef = marker.skillRef
+
+      entry.checks = checks.filter(check => check !== marker)
+      entry.count = Math.max(0, (Number(entry.count) || 0) - reps)
+
+      if (entry.count <= 0) {
+        deleteEntry(date, entry.id)
+      } else {
+        touch(entry)
+        saveStore()
+      }
+
+      return {
+        removed: 1,
+        reps,
+        mastery: mastery > 0 && skillRef?.nodeId
+          ? [{skillRef, amount: mastery}]
+          : [],
+        xp: xp > 0 && skillRef?.nodeId
+          ? [{skillRef, amount: xp}]
+          : []
+      }
+    }
+
+    /**
      * Legacy: liest Satz-Marker alter Reps-Einträge. Neue Commits
      * speichern die Sätze im Check-Marker (`sets`).
      */
@@ -1736,8 +1844,10 @@ export const useStoreWorkoutStatistics = defineStore(
       isVideoChecked,
       getCheckedVideoKeys,
       getTrackedReps,
+      getLatestCheckAt,
       trackCheckedVideo,
       untrackCheckedVideo,
+      untrackVideoMarker,
       toggleVideoSet,
       getCheckedSetIndexes,
       adjustTrackedReps,

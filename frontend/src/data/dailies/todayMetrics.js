@@ -7,6 +7,7 @@
  */
 
 import {questDurationMinutes} from '@/data/RLG/questDifficultyRewards'
+import {entryCharacterXpBonus} from '@/utils/workout/characterXpBonus'
 
 export const SLEEP_TARGET_HOURS = 8
 
@@ -233,6 +234,7 @@ export function collectCharacterXpToday({
 
   let reps = 0
   let durationSeconds = 0
+  let workoutBonusXp = 0
 
   for (const entry of workoutEntries) {
     if (!entry || typeof entry !== 'object') {
@@ -255,6 +257,8 @@ export function collectCharacterXpToday({
     if (entry.type !== 'video') {
       continue
     }
+
+    workoutBonusXp += entryCharacterXpBonus(entry)
 
     if (entry.trainingType === 'reps' || entry.trainingType === 'tutorial') {
       reps += count
@@ -311,6 +315,7 @@ export function collectCharacterXpToday({
     Math.round(dailyXp),
     Math.round(reps * rateRep),
     Math.round(durationSeconds / 60),
+    Math.round(workoutBonusXp),
     Math.round((activitySeconds / 60) * rateMin),
     Math.round(foodReps * rateRep),
     Math.round(recipes * rateMin),

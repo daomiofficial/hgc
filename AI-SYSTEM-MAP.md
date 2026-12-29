@@ -400,9 +400,11 @@ Gemeinsamer Buchungsweg: `services/tracking/trackSkillProgress.js` (Reps/Minuten
 
 - Video: `type:'video'`, `videoKey`, `trainingType`, `duration`, `count`, `checks[]`
 - Skill: `type:'skill'`, `skillRef`, `duration` (s/Rep), `count` (Reps), `mastery`, `xp`, Gewichtsfelder
-- Check-Marker: `id/at/sessionId/reps/sets` + `mastery`/`xp`/`skillRef` (Snapshot für exaktes Uncheck)
+- Check-Marker: `id/at/sessionId/reps/sets` + `mastery`/`xp`/`skillRef` + `characterXpBonus` (Feuer-Bonus auf die abgeleitete Charakter-XP, Snapshot für exaktes Uncheck; Wissen bekommt keinen Bonus). Mehrere Marker pro Eintrag erlaubt: Zusatz-Track an erledigtem Video (`append`) bzw. Resync bearbeiteter Commits (behält `at`).
 
 **Skill-Node** (`hgc-skilltrees`):
+
+- **Skilltree-History (RAM, Phase B 29.12.2026):** `SkillTree.vue` trennt Canvas-History (20 Schritte/25 MB) und Detail-Panel/Node-History (200 Schritte/25 MB); `utils/skilltree/historyPatch.js` speichert Diffs/Patches nur geaenderter Nodes/Felder/Kanten (Bilder geteilte String-Referenzen, kein JSON-Roundtrip); Routing nach Fokus (Panel/Canvas), Orb/Status immer Canvas; Reset bei Tree-Wechsel/Sync/Import/externem Reload, Node-Stack bei Panel zu/Node-Wechsel; Keybinds über `keybindService`, Toolbar Undo/Redo mit Labels.
 
 - `data.mastery` (0–10.000), `data.xp` (0–3.000), `data.state` (`locked/available/active/mastered`)
 
@@ -457,6 +459,7 @@ Charakter-XP-Formel (`useCharacterStats.js`):
 
 ```
 XP = QuestDauer×PunkteProMinute + DailyXP + Reps + DauerMinuten×1
+     + workoutBonus (characterXpBonus aus Feuer-Snapshots)
      + FoodEinträge×PunkteProRep + Rezepte×PunkteProMinute
      + aktiveTage×20 + gemeisterteSkills×150 + NutritionTage×10
 Level = floor(XP / 750) + 1

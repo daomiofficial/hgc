@@ -10,6 +10,47 @@
         <template #info>
           <WorkoutBuilderPageInfo/>
         </template>
+
+        <template #actions>
+          <BtnWrapper
+            icon="mdi-chart-bar"
+            :size="32"
+            class="q-mr-xs"
+            :aria-label="uiText('Workout-Statistiken', 'Workout statistics')"
+            @click="openWorkoutStatistics"
+          >
+            <q-tooltip>{{ uiText('Workout-Statistiken', 'Workout statistics') }}</q-tooltip>
+          </BtnWrapper>
+
+          <BtnWrapper
+            icon="mdi-cog-outline"
+            :size="32"
+            :aria-label="uiText('Einstellungen', 'Settings')"
+            @click="builderSettingsOpen = !builderSettingsOpen"
+          >
+            <q-tooltip>{{ uiText('Einstellungen', 'Settings') }}</q-tooltip>
+
+            <QMenuWrapper
+              v-model="builderSettingsOpen"
+              no-parent-event
+              anchor="bottom right"
+              self="top right"
+            >
+              <div class="builder-settings-menu q-pa-sm">
+                <q-toggle
+                  :model-value="storeConfig.settings.autoTrackFollowAlong"
+                  color="primary"
+                  dense
+                  :label="uiText(
+                    'Automatisches Time-Tracking für Follow-along-Videos',
+                    'Automatic time tracking for follow-along videos'
+                  )"
+                  @update:model-value="setAutoTrackFollowAlong"
+                />
+              </div>
+            </QMenuWrapper>
+          </BtnWrapper>
+        </template>
       </wrapper-header>
 
       <!-- TEMPLATES -->
@@ -947,259 +988,314 @@
 
     <!-- VIDEO PLAYER -->
     <wrapper-card>
-      <VideoPlayer
-        ref="videoPlayer"
-        :video="activeVideo"
-        :playback-rate="playbackRate"
-        :autoplay="false"
-        :trackable="activeVideoSource === 'workout' && Boolean(activePlaylistItemId)"
-        :tracked="activeVideoChecked"
-        :track-as-menu="Boolean(activeTrackMenuVideo)"
-        @ended="playNextVideo"
-        @previous="playPreviousVideo"
-        @next="playNextVideo"
-        @progress="handlePlayerProgress"
-        @toggle-track="toggleActiveVideoChecked"
-        @change-playback-rate="handlePlayerPlaybackRate"
+      <!-- Gemeinsamer Auto-Mini-Slot (gleiche Logik wie Video Library) -->
+      <div
+        class="video-auto-mini-slot"
+        data-video-auto-mini-slot
       >
-        <template #overlay>
-          <span
-            v-if="
-              activeVideoSource === 'workout' &&
-              isFollowVideo(activeVideo) &&
-              activeVideoRepetitions > 1
-            "
-          >
-            {{ currentRepetition }} / {{ activeVideoRepetitions }}
-          </span>
-        </template>
-
-        <!-- Tracking-Menü im Player (Sets/Reps): Sätze/Reps erfassen,
-             am Ende wie gewohnt per Checkbox committen. -->
-        <template #track-menu>
-          <q-menu
-            v-if="activeTrackMenuVideo"
-            anchor="top middle"
-            self="bottom middle"
-            dark
-            transition-show="scale"
-            transition-hide="scale"
-            class="player-track-menu"
-            @show="videoPlayer?.holdControls(true)"
-            @hide="videoPlayer?.holdControls(false)"
-          >
-            <div class="player-track-menu__body">
-              <div class="player-track-menu__title ellipsis">
-                {{ activeTrackMenuVideo.name }}
-              </div>
-
-              <!-- Skill-Verknüpfung (Mastery) -->
-              <div
-                v-if="skillLinkOf(activeTrackMenuVideo).isSkill"
-                class="player-track-menu__link"
-                :class="{ 'player-track-menu__link--broken': !skillLinkOf(activeTrackMenuVideo).linked }"
-              >
-                <q-icon
-                  :name="skillLinkOf(activeTrackMenuVideo).linked
-                    ? 'mdi-link-variant'
-                    : 'mdi-link-variant-off'"
-                  size="12px"
-                />
-
-                <span>
-                  {{
-                    skillLinkOf(activeTrackMenuVideo).linked
-                      ? $t('workoutBuilder.skillLink.linked', {
-                        title: skillLinkOf(activeTrackMenuVideo).node?.data?.title
-                          || activeTrackMenuVideo.skillTitle
-                      })
-                      : $t('workoutBuilder.skillLink.broken')
-                  }}
-                </span>
-              </div>
-
-              <!-- Sets: Satz-Chips tracken, Sätze/Reps direkt editierbar -->
-              <template v-if="activeTrackMenuIsSets">
-                <div class="player-track-menu__meta player-track-menu__plan">
-                  {{ $t('workoutBuilder.sets') }}:
-
-                  <q-input
-                    :model-value="setCount(activeTrackMenuVideo)"
-                    type="text"
-                    inputmode="numeric"
-                    dense
-                    borderless
-                    readonly
-                    class="player-track-menu__number"
-                    :aria-label="$t('workoutBuilder.sets')"
-                  >
-                    <CounterPopup
-                      :value="setCount(activeTrackMenuVideo)"
-                      :steps="[2, 5]"
-                      :min="1"
-                      @update:value="setMenuSets"
+        <VideoPlayer
+          ref="videoPlayer"
+          :video="activeVideo"
+          :playback-rate="playbackRate"
+          :autoplay="false"
+          auto-mini
+          :trackable="activeVideoSource === 'workout' && Boolean(activePlaylistItemId)"
+          :tracked="activeVideoChecked"
+          :track-as-menu="trackAsMenu"
+          :track-info="liveTrackInfo"
+          @ended="handleVideoEnded"
+          @previous="playPreviousVideo"
+          @next="playNextVideo"
+          @progress="handlePlayerProgress"
+          @toggle-track="toggleActiveVideoChecked"
+          @change-playback-rate="handlePlayerPlaybackRate"
+        >
+          <template #overlay>
+            <span
+              v-if="
+                activeVideoSource === 'workout' &&
+                isFollowVideo(activeVideo) &&
+                activeVideoRepetitions > 1
+              "
+            >
+              {{ currentRepetition }} / {{ activeVideoRepetitions }}
+            </span>
+          </template>
+  
+          <!-- Tracking-Menü im Player (Sets/Reps): Sätze/Reps erfassen,
+               am Ende wie gewohnt per Checkbox committen. -->
+          <template #track-menu>
+            <q-menu
+              v-if="liveTrackMenuHasOptions"
+              anchor="top middle"
+              self="bottom middle"
+              dark
+              transition-show="scale"
+              transition-hide="scale"
+              class="player-track-menu"
+              @show="videoPlayer?.holdControls(true)"
+              @hide="videoPlayer?.holdControls(false)"
+            >
+              <q-list dense style="min-width: 220px">
+                <q-item
+                  v-if="isKnowledgeVideo(activeLiveTrackMenuVideo)"
+                  clickable
+                  v-close-popup
+                  @click="startLiveTrack(activeLiveTrackMenuVideo)"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-play-circle-outline"/>
+                  </q-item-section>
+                  <q-item-section>
+                    {{ uiText('Wissen tracken', 'Track knowledge') }}
+                  </q-item-section>
+                </q-item>
+  
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click="bookActiveLiveVideo(activeLiveTrackMenuVideo, $event)"
+                >
+                  <q-item-section avatar>
+                    <q-icon
+                      :name="isVideoChecked(activeLiveTrackMenuVideo)
+                        ? 'mdi-checkbox-marked-outline'
+                        : 'mdi-checkbox-blank-outline'"
                     />
-                  </q-input>
-
-                  ×
-
-                  <q-input
-                    :model-value="repsPerSet(activeTrackMenuVideo)"
-                    type="text"
-                    inputmode="numeric"
-                    dense
-                    borderless
-                    readonly
-                    class="player-track-menu__number"
-                    :aria-label="$t('workoutBuilder.repsPerSet')"
-                  >
-                    <CounterPopup
-                      :value="repsPerSet(activeTrackMenuVideo)"
-                      :steps="[2, 5]"
-                      :min="1"
-                      @update:value="setMenuReps"
-                    />
-                  </q-input>
-
-                  · {{ repDurationOf(activeTrackMenuVideo) }}
-                  {{ $t('workoutBuilder.repDurationShort') }}
+                  </q-item-section>
+                  <q-item-section>
+                    {{ isVideoChecked(activeLiveTrackMenuVideo)
+                      ? uiText('Erledigt entfernen', 'Remove done')
+                      : uiText('Erledigt buchen', 'Book as done') }}
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-menu>
+  
+            <q-menu
+              v-if="activeTrackMenuVideo"
+              anchor="top middle"
+              self="bottom middle"
+              dark
+              transition-show="scale"
+              transition-hide="scale"
+              class="player-track-menu"
+              @show="videoPlayer?.holdControls(true)"
+              @hide="videoPlayer?.holdControls(false)"
+            >
+              <div class="player-track-menu__body">
+                <div class="player-track-menu__title ellipsis">
+                  {{ activeTrackMenuVideo.name }}
                 </div>
-
-                <div class="player-track-menu__sets">
-                  <div class="player-track-menu__sets-inner">
-                    <q-btn
-                      round
-                      dense
-                      unelevated
-                      icon="remove"
-                      class="video-set-chip video-set-chip--count"
-                      :disable="setCount(activeTrackMenuVideo) <= 1"
-                      :aria-label="$t('workoutBuilder.playlist.removeSet')"
-                      @click.stop="removeVideoSet(activeTrackMenuVideo)"
-                    />
-
-                    <q-btn
-                      v-for="index in setCount(activeTrackMenuVideo)"
-                      :key="index"
-                      round
-                      dense
-                      unelevated
-                      class="video-set-chip"
-                      :class="{ 'video-set-chip--done': isSetDone(activeTrackMenuVideo, index - 1) }"
-                      :aria-label="$t('workoutBuilder.setToggle', { index })"
-                      @pointerdown="rememberClickPoint"
-                      @click="toggleVideoSet(activeTrackMenuVideo, index - 1)"
-                    >
-                      {{ index }}
-                    </q-btn>
-
-                    <q-btn
-                      round
-                      dense
-                      unelevated
-                      icon="add"
-                      class="video-set-chip video-set-chip--count"
-                      :aria-label="$t('workoutBuilder.playlist.addSet')"
-                      @click.stop="addVideoSet(activeTrackMenuVideo)"
-                    />
-                  </div>
-                </div>
-              </template>
-
-              <!-- Reps: nur Reps tracken (+/− in 1er- und 5er-Schritten) -->
-              <template v-else>
-                <div class="player-track-menu__meta">
-                  {{ repDurationOf(activeTrackMenuVideo) }}
-                  {{ $t('workoutBuilder.repDurationShort') }}
-                </div>
-
-                <div class="player-track-menu__reps">
-                  <div class="reps-stepper">
-                    <q-btn
-                      round
-                      dense
-                      flat
-                      label="−5"
-                      class="toolbar-btn reps-stepper__step"
-                      :aria-label="$t('workoutBuilder.trackMenu.removeFiveReps')"
-                      :disable="localRepsOf(activeTrackMenuVideo) <= 0"
-                      @click="adjustVideoReps(activeTrackMenuVideo, -5)"
-                    />
-
-                    <q-btn
-                      round
-                      dense
-                      flat
-                      icon="remove"
-                      class="toolbar-btn"
-                      :aria-label="$t('workoutBuilder.trackMenu.removeOneRep')"
-                      :disable="localRepsOf(activeTrackMenuVideo) <= 0"
-                      @click="adjustVideoReps(activeTrackMenuVideo, -1)"
-                    />
-
-                    <span class="reps-stepper__value">
-                      {{ localRepsOf(activeTrackMenuVideo) }}
-                    </span>
-
-                    <q-btn
-                      round
-                      dense
-                      flat
-                      icon="add"
-                      class="toolbar-btn"
-                      :aria-label="$t('workoutBuilder.trackMenu.addOneRep')"
-                      @click="adjustVideoReps(activeTrackMenuVideo, 1)"
-                    />
-
-                    <q-btn
-                      round
-                      dense
-                      flat
-                      label="+5"
-                      class="toolbar-btn reps-stepper__step"
-                      :aria-label="$t('workoutBuilder.trackMenu.addFiveReps')"
-                      @click="adjustVideoReps(activeTrackMenuVideo, 5)"
-                    />
-                  </div>
-
-                  <span class="text-caption text-grey-5">
-                    {{ $t('workoutBuilder.reps') }}
+  
+                <!-- Skill-Verknüpfung (Mastery) -->
+                <div
+                  v-if="skillLinkOf(activeTrackMenuVideo).isSkill"
+                  class="player-track-menu__link"
+                  :class="{ 'player-track-menu__link--broken': !skillLinkOf(activeTrackMenuVideo).linked }"
+                >
+                  <q-icon
+                    :name="skillLinkOf(activeTrackMenuVideo).linked
+                      ? 'mdi-link-variant'
+                      : 'mdi-link-variant-off'"
+                    size="12px"
+                  />
+  
+                  <span>
+                    {{
+                      skillLinkOf(activeTrackMenuVideo).linked
+                        ? $t('workoutBuilder.skillLink.linked', {
+                          title: skillLinkOf(activeTrackMenuVideo).node?.data?.title
+                            || activeTrackMenuVideo.skillTitle
+                        })
+                        : $t('workoutBuilder.skillLink.broken')
+                    }}
                   </span>
                 </div>
-              </template>
-
-              <div class="player-track-menu__tip">
-                {{ $t('SkillTree.trainingType.' + trainingTypeOf(activeTrackMenuVideo) + '.tip') }}
+  
+                <!-- Sets: Satz-Chips tracken, Sätze/Reps direkt editierbar -->
+                <template v-if="activeTrackMenuIsSets">
+                  <div class="player-track-menu__meta player-track-menu__plan">
+                    {{ $t('workoutBuilder.sets') }}:
+  
+                    <q-input
+                      :model-value="setCount(activeTrackMenuVideo)"
+                      type="text"
+                      inputmode="numeric"
+                      dense
+                      borderless
+                      readonly
+                      class="player-track-menu__number"
+                      :aria-label="$t('workoutBuilder.sets')"
+                    >
+                      <CounterPopup
+                        :value="setCount(activeTrackMenuVideo)"
+                        :steps="[2, 5]"
+                        :min="1"
+                        @update:value="setMenuSets"
+                      />
+                    </q-input>
+  
+                    ×
+  
+                    <q-input
+                      :model-value="repsPerSet(activeTrackMenuVideo)"
+                      type="text"
+                      inputmode="numeric"
+                      dense
+                      borderless
+                      readonly
+                      class="player-track-menu__number"
+                      :aria-label="$t('workoutBuilder.repsPerSet')"
+                    >
+                      <CounterPopup
+                        :value="repsPerSet(activeTrackMenuVideo)"
+                        :steps="[2, 5]"
+                        :min="1"
+                        @update:value="setMenuReps"
+                      />
+                    </q-input>
+  
+                    · {{ repDurationOf(activeTrackMenuVideo) }}
+                    {{ $t('workoutBuilder.repDurationShort') }}
+                  </div>
+  
+                  <div class="player-track-menu__sets">
+                    <div class="player-track-menu__sets-inner">
+                      <q-btn
+                        round
+                        dense
+                        unelevated
+                        icon="remove"
+                        class="video-set-chip video-set-chip--count"
+                        :disable="setCount(activeTrackMenuVideo) <= 1"
+                        :aria-label="$t('workoutBuilder.playlist.removeSet')"
+                        @click.stop="removeVideoSet(activeTrackMenuVideo)"
+                      />
+  
+                      <q-btn
+                        v-for="index in setCount(activeTrackMenuVideo)"
+                        :key="index"
+                        round
+                        dense
+                        unelevated
+                        class="video-set-chip"
+                        :class="{ 'video-set-chip--done': isSetDone(activeTrackMenuVideo, index - 1) }"
+                        :aria-label="$t('workoutBuilder.setToggle', { index })"
+                        @pointerdown="rememberClickPoint"
+                        @click="toggleVideoSet(activeTrackMenuVideo, index - 1)"
+                      >
+                        {{ index }}
+                      </q-btn>
+  
+                      <q-btn
+                        round
+                        dense
+                        unelevated
+                        icon="add"
+                        class="video-set-chip video-set-chip--count"
+                        :aria-label="$t('workoutBuilder.playlist.addSet')"
+                        @click.stop="addVideoSet(activeTrackMenuVideo)"
+                      />
+                    </div>
+                  </div>
+                </template>
+  
+                <!-- Reps: nur Reps tracken (+/− in 1er- und 5er-Schritten) -->
+                <template v-else>
+                  <div class="player-track-menu__meta">
+                    {{ repDurationOf(activeTrackMenuVideo) }}
+                    {{ $t('workoutBuilder.repDurationShort') }}
+                  </div>
+  
+                  <div class="player-track-menu__reps">
+                    <div class="reps-stepper">
+                      <q-btn
+                        round
+                        dense
+                        flat
+                        label="−5"
+                        class="toolbar-btn reps-stepper__step"
+                        :aria-label="$t('workoutBuilder.trackMenu.removeFiveReps')"
+                        :disable="localRepsOf(activeTrackMenuVideo) <= 0"
+                        @click="adjustVideoReps(activeTrackMenuVideo, -5)"
+                      />
+  
+                      <q-btn
+                        round
+                        dense
+                        flat
+                        icon="remove"
+                        class="toolbar-btn"
+                        :aria-label="$t('workoutBuilder.trackMenu.removeOneRep')"
+                        :disable="localRepsOf(activeTrackMenuVideo) <= 0"
+                        @click="adjustVideoReps(activeTrackMenuVideo, -1)"
+                      />
+  
+                      <span class="reps-stepper__value">
+                        {{ localRepsOf(activeTrackMenuVideo) }}
+                      </span>
+  
+                      <q-btn
+                        round
+                        dense
+                        flat
+                        icon="add"
+                        class="toolbar-btn"
+                        :aria-label="$t('workoutBuilder.trackMenu.addOneRep')"
+                        @click="adjustVideoReps(activeTrackMenuVideo, 1)"
+                      />
+  
+                      <q-btn
+                        round
+                        dense
+                        flat
+                        label="+5"
+                        class="toolbar-btn reps-stepper__step"
+                        :aria-label="$t('workoutBuilder.trackMenu.addFiveReps')"
+                        @click="adjustVideoReps(activeTrackMenuVideo, 5)"
+                      />
+                    </div>
+  
+                    <span class="text-caption text-grey-5">
+                      {{ $t('workoutBuilder.reps') }}
+                    </span>
+                  </div>
+                </template>
+  
+                <div class="player-track-menu__tip">
+                  {{ $t('SkillTree.trainingType.' + trainingTypeOf(activeTrackMenuVideo) + '.tip') }}
+                </div>
+  
+                <q-separator dark class="q-my-sm"/>
+  
+                <q-btn
+                  class="toolbar-btn full-width"
+                  no-caps
+                  color="primary"
+                  :flat="activeVideoChecked"
+                  :icon="activeVideoChecked
+                    ? 'mdi-checkbox-marked-outline'
+                    : 'mdi-checkbox-blank-outline'"
+                  :label="activeVideoChecked
+                    ? $t('workoutBuilder.playlist.unmarkDone')
+                    : $t('workoutBuilder.playlist.markDone')"
+                  v-close-popup
+                  @click="toggleVideoChecked(activeTrackMenuVideo, $event)"
+                >
+                  <q-tooltip>
+                    {{
+                      activeVideoChecked
+                        ? $t('workoutBuilder.playlist.unmarkDone')
+                        : $t('workoutBuilder.playlist.markDone')
+                    }}
+                  </q-tooltip>
+                </q-btn>
               </div>
-
-              <q-separator dark class="q-my-sm"/>
-
-              <q-btn
-                class="toolbar-btn full-width"
-                no-caps
-                color="primary"
-                :flat="activeVideoChecked"
-                :icon="activeVideoChecked
-                  ? 'mdi-checkbox-marked-outline'
-                  : 'mdi-checkbox-blank-outline'"
-                :label="activeVideoChecked
-                  ? $t('workoutBuilder.playlist.unmarkDone')
-                  : $t('workoutBuilder.playlist.markDone')"
-                v-close-popup
-                @click="toggleVideoChecked(activeTrackMenuVideo, $event)"
-              >
-                <q-tooltip>
-                  {{
-                    activeVideoChecked
-                      ? $t('workoutBuilder.playlist.unmarkDone')
-                      : $t('workoutBuilder.playlist.markDone')
-                  }}
-                </q-tooltip>
-              </q-btn>
-            </div>
-          </q-menu>
-        </template>
-      </VideoPlayer>
+            </q-menu>
+          </template>
+        </VideoPlayer>
+      </div>
     </wrapper-card>
 
     <!-- ------- -->
@@ -1376,11 +1472,14 @@
 
 <script setup>
 // region IMPORTS
-import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import {useRouter} from 'vue-router'
 import {Notify, useQuasar} from "quasar";
 import {i18n} from '@/boot/i18n'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -1390,10 +1489,31 @@ import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
 import {
+  isSameVideo,
+  useVideoMiniPlayer
+} from '@/composables/useVideoMiniPlayer'
+import {
   applyKnowledgeRewards,
   applyRepRewards,
-  applyWorkoutRewards
+  applyWorkoutRewards,
+  estimateRepRewards
 } from '@/services/skilltree/skillTrackingRewards'
+import {
+  activateLiveFireStage,
+  activateLiveRepFireStage,
+  applyHealWorkoutStack,
+  applyWorkoutRewardMultiplier,
+  getWorkoutMultiplier,
+  reconcileWorkoutEdit,
+  registerWorkoutCommit,
+  registerWorkoutUncheck,
+  resolveWorkoutCommitMovementSeconds
+} from '@/services/buffs/workoutBuffBridge'
+import {
+  closeWorkoutSummaryFor,
+  showWorkoutSummary
+} from '@/services/workout/workoutSummaryState'
+import {getGlobalLanguage} from '@/utils/browserUtils'
 import {
   normalizeRepDuration,
   normalizeTrackingPeriod,
@@ -1441,13 +1561,31 @@ const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const storeSkilltree = useSkillTreeStore()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
+// Rückkehr aus dem globalen Mini-Player (gleiche Mini-Logik wie Library):
+// Video + Position/Play-Zustand beim Mount wiederherstellen.
+const {consumePendingReturn} = useVideoMiniPlayer()
+const restoredMiniReturn = consumePendingReturn()
+
 // XP-/Mastery-Feedback (gleiche Animation wie im Skilltree).
 const {announce: announceSkillRewards} = useSkillTrackingFeedback()
 
 const $q = useQuasar()
+const router = useRouter()
+
+function openWorkoutStatistics() {
+  router.push({path: '/statistics', query: {tab: 'workout'}})
+}
 
 // Übersetzungen in Script-Funktionen (Toasts, Dialoge, Captions).
 const t = i18n.global.t
+
+function isGermanUi() {
+  return getGlobalLanguage() === 'de'
+}
+
+function uiText(german, english) {
+  return isGermanUi() ? german : english
+}
 
 // Builder-Notifications immer von oben (Quasar-Default ist unten).
 function notify(options) {
@@ -1869,7 +2007,7 @@ function skillLinkOf(video) {
  * Wissens-XP gibt es nur einmal pro Tag und Video.
  * Liefert die tatsächlich gebuchten Werte (0 bei verlorener Verbindung).
  */
-function applySkillRewards(video, reps) {
+function applySkillRewards(video, reps, secondsOverride = null) {
   const ref = skillRefOf(video)
 
   if (!ref) {
@@ -1879,13 +2017,21 @@ function applySkillRewards(video, reps) {
   if (isKnowledgeVideo(video)) {
     return {
       mastery: 0,
-      xp: applyKnowledgeRewards(ref, video.duration)
+      xp: applyKnowledgeRewards(ref, secondsOverride ?? video.duration)
     }
   }
 
+  const workoutMultiplier = getWorkoutMultiplier()
+
   if (isFollowVideo(video)) {
     return {
-      mastery: applyWorkoutRewards(ref, video.duration, resolvedImpact(video)),
+      mastery: applyWorkoutRewards(
+        ref,
+        secondsOverride ?? video.duration,
+        resolvedImpact(video),
+        null,
+        workoutMultiplier
+      ),
       xp: 0
     }
   }
@@ -1894,7 +2040,12 @@ function applySkillRewards(video, reps) {
     return {mastery: 0, xp: 0}
   }
 
-  return applyRepRewards(ref, Math.max(0, Math.trunc(reps) || 0))
+  return applyRepRewards(
+    ref,
+    Math.max(0, Math.trunc(reps) || 0),
+    null,
+    workoutMultiplier
+  )
 }
 
 /** Nimmt die von `untrackCheckedVideo()` gemeldeten Rewards zurück. */
@@ -1969,6 +2120,8 @@ function toggleVideoSet(video, index) {
     // Letzter Satz erledigt ⇒ Eintrag automatisch abhaken (Commit).
     if (allSetsChecked(video)) {
       toggleVideoChecked(video)
+    } else {
+      syncLiveRepProgress(video)
     }
 
     return
@@ -1981,11 +2134,17 @@ function toggleVideoSet(video, index) {
     })
 
     revertSkillRewards(result)
-
+    registerWorkoutUncheck()
+    closeWorkoutSummaryFor(getVideoKey(video))
+    syncLiveRepProgress(video)
     return
   }
 
+  // Gebuchten Eintrag aktualisieren; bei neuem Satz erscheint die
+  // Delta-Vorschau (XP/Mastery-Animation), beim Abwählen wird nur die
+  // Basis still nachgezogen.
   resyncCheckedVideo(video)
+  syncLiveRepProgress(video)
 }
 
 /** Zeile erledigt? Für alle Formate zählt ausschließlich die Checkbox. */
@@ -2024,10 +2183,14 @@ function applyRemovedSet(video, removeIndex, checkedIndexes, count) {
     })
 
     revertSkillRewards(result)
+    registerWorkoutUncheck()
+    closeWorkoutSummaryFor(getVideoKey(video))
+    syncLiveRepProgress(video)
     return
   }
 
   resyncCheckedVideo(video)
+  syncLiveRepProgress(video)
 }
 
 /** Ein Set am Ende hinzufügen (neue Sätze sind immer unerledigt). */
@@ -2099,7 +2262,32 @@ const activeVideoSource = ref(null)
  * oft nur die ID; die Dauer wird so beim ersten Abspielen nachgetragen
  * und steht später für Follow-XP und die Statistik bereit.
  */
-function handlePlayerProgress({duration} = {}) {
+function handlePlayerProgress({duration, playedSeconds: played, playing} = {}) {
+  const watched = Number(played)
+
+  if (Number.isFinite(watched)) {
+    lastPlayedSeconds.value = Math.max(0, watched)
+
+    if (
+      playing === true &&
+      storeConfig.settings.autoTrackFollowAlong === true &&
+      !liveTrack.value &&
+      activeVideoSource.value === 'workout' &&
+      activePlaylistItemId.value &&
+      autoTrackSuppressedVideoId !== activePlaylistItemId.value
+    ) {
+      const activeItem = videoPlaylist.value.find(
+        video => video.id === activePlaylistItemId.value
+      )
+
+      if (activeItem && isFollowVideo(activeItem)) {
+        startLiveTrack(activeItem)
+      }
+    }
+
+    updateLiveTrackProgress(Math.max(0, watched))
+  }
+
   const seconds = Number(duration)
 
   if (!Number.isFinite(seconds) || seconds <= 0) {
@@ -2206,6 +2394,383 @@ const activeTrackMenuVideo = computed(() => {
   return video
 })
 
+// Phase B: Live-Track für Follow-/Wissen-Videos (echte Wiedergabezeit).
+const liveTrack = ref(null)
+const lastPlayedSeconds = ref(0)
+const builderSettingsOpen = ref(false)
+const liveRepTotals = reactive({})
+let autoTrackSuppressedVideoId = null
+
+function currentLocalReps(video) {
+  if (!video?.id) {
+    return 0
+  }
+
+  if (isRepsVideo(video)) {
+    const progress = storeWorkoutBuilder.getProgress(video.id)
+    const maxSets = setCount(video)
+    const validSets = [...new Set(
+      (progress.sets || []).filter(index => index >= 0 && index < maxSets)
+    )]
+
+    return validSets.length * repsPerSet(video)
+  }
+
+  if (isTutorialVideo(video)) {
+    return Math.max(0, Number(storeWorkoutBuilder.getProgress(video.id).reps) || 0)
+  }
+
+  return 0
+}
+
+function syncLiveRepProgress(video, point = null) {
+  if (!video?.id) {
+    return
+  }
+
+  const previous = Number(liveRepTotals[video.id]) || 0
+  const current = currentLocalReps(video)
+
+  if (current === previous) {
+    return
+  }
+
+  liveRepTotals[video.id] = current
+
+  const added = current - previous
+
+  if (added <= 0) {
+    return
+  }
+
+  // Live-Punkte-Vorschau mit aktuellem Feuer-Multiplikator (vor neuer Stufe).
+  const workoutMultiplier = getWorkoutMultiplier()
+  const masteryPreview = estimateRepRewards(
+    skillRefOf(video),
+    added,
+    null,
+    workoutMultiplier
+  )
+
+  if (masteryPreview.mastery > 0) {
+    announceSkillRewards({
+      result: {rewards: masteryPreview},
+      point: point ?? lastClickPoint.value
+    })
+  } else {
+    announceSkillRewards({
+      result: {
+        rewards: {
+          mastery: 0,
+          xp: applyWorkoutRewardMultiplier(added, workoutMultiplier)
+        }
+      },
+      point: point ?? lastClickPoint.value
+    })
+  }
+
+  const totalReps = Object.values(liveRepTotals).reduce(
+    (sum, value) => sum + (Number(value) || 0),
+    0
+  )
+
+  activateLiveRepFireStage(totalReps)
+}
+
+watch(
+  () => storeWorkoutBuilder.sessionId,
+  () => {
+    Object.keys(liveRepTotals).forEach(key => {
+      delete liveRepTotals[key]
+    })
+  }
+)
+
+const activeLiveTrackMenuVideo = computed(() => {
+  const video = videoPlaylist.value.find(
+    entry => entry.id === activePlaylistItemId.value
+  )
+
+  if (!video || (!isFollowVideo(video) && !isKnowledgeVideo(video))) {
+    return null
+  }
+
+  return video
+})
+
+const isLiveTrackingActive = computed(() => Boolean(
+  liveTrack.value &&
+  liveTrack.value.videoId === activePlaylistItemId.value
+))
+
+// Follow-/Wissen-Tracking ist automatisiert: Bei aktivem Track beendet und
+// bucht der Checkbox-Klick direkt (echte Wiedergabezeit); ein Menü bleibt
+// nur für den manuellen Wissen-Start (plus Erledigt-Toggle) bei unerledigtem
+// Wissen-Video.
+const liveTrackMenuHasOptions = computed(() => {
+  const video = activeLiveTrackMenuVideo.value
+
+  if (!video || isLiveTrackingActive.value) {
+    return false
+  }
+
+  return isKnowledgeVideo(video) && !isVideoChecked(video)
+})
+
+const trackAsMenu = computed(() =>
+  Boolean(activeTrackMenuVideo.value || liveTrackMenuHasOptions.value)
+)
+
+const liveTrackInfo = computed(() => {
+  if (!isLiveTrackingActive.value) {
+    return ''
+  }
+
+  const seconds = Math.max(0, Math.floor(liveTrack.value.playedSeconds))
+  const minutes = Math.floor(seconds / 60)
+  const rest = String(seconds % 60).padStart(2, '0')
+  const mode = liveTrack.value.trainingType === 'knowledge'
+    ? uiText('Wissen', 'Knowledge')
+    : 'Follow'
+
+  return `● ${minutes}:${rest} · ${mode}`
+})
+
+function startLiveTrack(video) {
+  if (!video) {
+    return
+  }
+
+  autoTrackSuppressedVideoId = null
+  storeWorkoutBuilder.ensureSession()
+  liveTrack.value = {
+    videoId: video.id,
+    trainingType: isKnowledgeVideo(video) ? 'knowledge' : 'follow',
+    baseline: lastPlayedSeconds.value,
+    playedSeconds: 0,
+    fireStage: 0,
+    healChecked: false,
+    healRollback: null
+  }
+}
+
+function discardLiveTrack() {
+  if (liveTrack.value) {
+    autoTrackSuppressedVideoId = liveTrack.value.videoId
+  }
+
+  liveTrack.value = null
+}
+
+/**
+ * Setting „Auto-Time-Tracking“: Einziger Schalter für Follow-Tracking.
+ * Ausschalten verwirft ein aktives Live-Tracking sofort (ohne Buchung).
+ */
+function setAutoTrackFollowAlong(enabled) {
+  const next = Boolean(enabled)
+
+  storeConfig.settings.autoTrackFollowAlong = next
+  storeConfig.saveStore()
+
+  if (next) {
+    autoTrackSuppressedVideoId = null
+    return
+  }
+
+  discardLiveTrack()
+  autoTrackSuppressedVideoId = null
+}
+
+// Abbruch (Video wechseln, Seite verlassen): gelaufene Zeit automatisch
+// buchen; Summary bietet 10 s Rückgängig an.
+function abortLiveTrackWithAutoBook() {
+  if (!liveTrack.value) {
+    return
+  }
+
+  const seconds = Math.max(0, Math.round(liveTrack.value.playedSeconds))
+
+  if (seconds > 0) {
+    stopLiveTrack(true)
+    return
+  }
+
+  discardLiveTrack()
+}
+
+function undoCommittedVideos(videos, healRollback = null) {
+  const period = activeTrackingPeriod.value
+  const sessionId = storeWorkoutBuilder.sessionId
+
+  for (const video of videos) {
+    const result = storeWorkoutStatistics.untrackCheckedVideo(video, {
+      period,
+      sessionId
+    })
+
+    revertSkillRewards(result)
+    resetVideoSetProgress(video)
+  }
+
+  registerWorkoutUncheck()
+  healRollback?.()
+}
+
+function updateLiveTrackProgress(playedSeconds) {
+  const track = liveTrack.value
+
+  if (!track || track.videoId !== activePlaylistItemId.value) {
+    return
+  }
+
+  const seconds = Math.max(0, playedSeconds - track.baseline)
+
+  track.playedSeconds = seconds
+
+  if (track.trainingType !== 'follow') {
+    return
+  }
+
+  const stage = seconds >= 30 * 60 ? 3 : (seconds >= 10 * 60 ? 2 : (seconds >= 60 ? 1 : 0))
+
+  if (stage > track.fireStage) {
+    track.fireStage = stage
+    activateLiveFireStage(stage)
+  }
+
+  if (seconds >= 10 * 60 && !track.healChecked) {
+    track.healChecked = true
+
+    const heal = applyHealWorkoutStack(seconds)
+
+    if (heal?.stacked) {
+      track.healRollback = heal.rollback
+    }
+  }
+}
+
+function stopLiveTrack(commit = true, pointSource = null) {
+  const track = liveTrack.value
+
+  if (!track) {
+    return
+  }
+
+  const video = videoPlaylist.value.find(item => item.id === track.videoId) ?? activeVideo.value
+  const seconds = Math.max(0, Math.round(track.playedSeconds))
+  const healRollback = track.healRollback
+
+  autoTrackSuppressedVideoId = track.videoId
+  liveTrack.value = null
+
+  if (!commit || !video || seconds <= 0) {
+    return
+  }
+
+  // Bereits erledigter Eintrag: weitere Wiedergabezeit wird als
+  // Zusatz-Marker an denselben Statistik-Eintrag gehängt (Done bleibt).
+  if (isVideoChecked(video)) {
+    bookExtraLiveTrack(video, seconds, pointSource, healRollback)
+    return
+  }
+
+  toggleVideoChecked(video, pointSource, {
+    secondsOverride: seconds,
+    showSummary: true,
+    externalHealRollback: healRollback,
+    fromLiveTrack: true
+  })
+}
+
+/**
+ * Zusatz-Track (Follow-Minuten) auf einem bereits erledigten Eintrag:
+ * hängt einen Delta-Marker an, bucht XP/Mastery/Buffs wie ein Commit,
+ * zeigt die Summary und macht nur diesen Zusatz rückgängig.
+ */
+function bookExtraLiveTrack(video, seconds, pointSource = null, externalHealRollback = null) {
+  if (!video || seconds <= 0) {
+    return
+  }
+
+  const point = clickPointFrom(pointSource) ?? lastClickPoint.value
+
+  lastClickPoint.value = null
+  storeWorkoutBuilder.ensureSession()
+
+  const period = activeTrackingPeriod.value
+  const {reps, sets} = videoCommitValues(video)
+  const commitRewards = resolveCommitRewards(video, reps, seconds)
+  const {rewards, characterXpBonus, characterXpTotal} = commitRewards
+
+  const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
+    period,
+    reps,
+    sets,
+    mastery: rewards.mastery,
+    xp: rewards.xp,
+    characterXpBonus,
+    skillRef: skillRefOf(video),
+    sessionId: storeWorkoutBuilder.sessionId,
+    append: true
+  })
+
+  if (!marker) {
+    return
+  }
+
+  liveRepTotals[video.id] = currentLocalReps(video)
+
+  const buffResult = registerWorkoutCommit({movementSeconds: seconds})
+  const fireStage = buffResult?.fireStage ?? 0
+  const healRollback = externalHealRollback ?? buffResult?.heal?.rollback ?? null
+  const healStacked = Boolean(buffResult?.heal?.stacked)
+
+  announceSkillRewards({result: {rewards}, point})
+
+  const characterXp = rewards.xp === 0 ? characterXpTotal : 0
+
+  if (characterXp > 0) {
+    announceSkillRewards({
+      result: {rewards: {mastery: 0, xp: characterXp}},
+      point
+    })
+  }
+
+  showCommitSummary(video, {
+    rewards,
+    characterXp,
+    seconds,
+    fireStage,
+    healStacked,
+    showHeal: Boolean(healRollback),
+    onUndo: () => {
+      const removed = storeWorkoutStatistics.untrackVideoMarker(
+        video,
+        marker.id
+      )
+
+      revertSkillRewards(removed)
+      registerWorkoutUncheck()
+      healRollback?.()
+    }
+  })
+
+  notify({
+    type: 'positive',
+    message: t('workoutBuilder.toast.tracked', {name: video.name}),
+    caption: commitCaption(video, marker),
+    timeout: 1800
+  })
+}
+
+function bookActiveLiveVideo(video, event) {
+  if (liveTrack.value?.videoId === video?.id) {
+    liveTrack.value = null
+  }
+
+  toggleVideoChecked(video, event)
+}
+
 const activeTrackMenuIsSets = computed(() =>
   Boolean(activeTrackMenuVideo.value) && isRepsVideo(activeTrackMenuVideo.value)
 )
@@ -2246,6 +2811,7 @@ function adjustVideoReps(video, delta) {
 
   storeWorkoutBuilder.ensureSession()
   storeWorkoutBuilder.adjustProgressReps(video.id, delta)
+  syncLiveRepProgress(video)
   resyncCheckedVideo(video)
 }
 
@@ -2430,6 +2996,54 @@ const videoLibrary = computed(() => {
 // region LIFECYCLE HOOKS
 
 /**
+ * Video, das aus dem globalen Mini-Player zurückkommt, im Builder auflösen:
+ * bevorzugt als Playlist-Eintrag, sonst als Library-Video.
+ */
+function resolveMiniReturnSelection() {
+  const video = restoredMiniReturn?.video
+
+  if (!video) {
+    return null
+  }
+
+  const playlistMatch = storeWorkoutBuilder.playlist.find(item =>
+    isSameVideo(item, video)
+  )
+
+  if (playlistMatch) {
+    return {
+      video: {...playlistMatch},
+      playlistItemId: playlistMatch.id,
+      source: 'workout',
+      playbackRate: playlistMatch.playbackRate ?? 1
+    }
+  }
+
+  const libraryMatch = storeVideoLibrary.videos.find(item =>
+    isSameVideo(item, video)
+  ) ?? video
+
+  return {
+    video: libraryMatch,
+    playlistItemId: null,
+    source: 'library',
+    playbackRate: libraryMatch?.playbackRate ?? 1
+  }
+}
+
+async function resumeMiniReturnPlayback() {
+  if (!restoredMiniReturn) {
+    return
+  }
+
+  await nextTick()
+  videoPlayer.value?.resumeFromMiniPlayer?.({
+    currentTime: restoredMiniReturn.currentTime,
+    playing: restoredMiniReturn.playing
+  })
+}
+
+/**
  * Initial setup loading phase
  */
 onMounted(async () => {
@@ -2448,6 +3062,7 @@ onMounted(async () => {
   // Session für heute sicherstellen (überlebt App-Reloads).
   storeWorkoutBuilder.ensureSession()
   document.addEventListener('visibilitychange', handleSessionVisibility)
+  window.addEventListener('pagehide', handlePageHide)
 
   // Mitternacht: Session/Perioden-Status auch bei offener App neu bewerten.
   sessionTimer = window.setInterval(() => {
@@ -2465,30 +3080,45 @@ onMounted(async () => {
     }
   }
 
+  const restoredSelection = resolveMiniReturnSelection()
+
   // Bestehenden Builder wiederherstellen – auch ohne Template (z. B.
   // eine per Skilltree eingefügte Playlist). Sonst würde der Auto-Load
   // des ersten Templates die ungespeicherte Playlist überschreiben.
   if (storeWorkoutBuilder.playlist.length > 0) {
-    const firstVideo = storeWorkoutBuilder.playlist[0]
+    if (restoredSelection) {
+      activePlaylistItemId.value = restoredSelection.playlistItemId
+      activeVideo.value = restoredSelection.video
+      activeVideoSource.value = restoredSelection.source
+      playbackRate.value = restoredSelection.playbackRate
+    } else {
+      const firstVideo = storeWorkoutBuilder.playlist[0]
 
-    activePlaylistItemId.value = firstVideo.id
-    activeVideo.value = firstVideo
-    activeVideoSource.value = 'workout'
+      activePlaylistItemId.value = firstVideo.id
+      activeVideo.value = firstVideo
+      activeVideoSource.value = 'workout'
 
-    playbackRate.value = firstVideo.playbackRate ?? 1
+      playbackRate.value = firstVideo.playbackRate ?? 1
+    }
+
     currentRepetition.value = 1
 
     await refreshLocalAvailability()
 
-    const matchedVideo =
-      storeWorkoutBuilder.playlist.find(
-        video => video.id === activePlaylistItemId.value
-      ) ?? null
+    if (restoredSelection) {
+      activeVideo.value = {...restoredSelection.video}
+    } else {
+      const matchedVideo =
+        storeWorkoutBuilder.playlist.find(
+          video => video.id === activePlaylistItemId.value
+        ) ?? null
 
-    activeVideo.value = matchedVideo
-      ? {...matchedVideo}
-      : null
+      activeVideo.value = matchedVideo
+        ? {...matchedVideo}
+        : null
+    }
 
+    await resumeMiniReturnPlayback()
     return
   }
 
@@ -2496,10 +3126,21 @@ onMounted(async () => {
   if (storeWorkouts.workouts.length > 0) {
     editWorkout(storeWorkouts.workouts[0])
   }
+
+  if (restoredSelection) {
+    activePlaylistItemId.value = restoredSelection.playlistItemId
+    activeVideo.value = restoredSelection.video
+    activeVideoSource.value = restoredSelection.source
+    playbackRate.value = restoredSelection.playbackRate
+  }
+
+  await resumeMiniReturnPlayback()
 })
 
 onBeforeUnmount(() => {
+  abortLiveTrackWithAutoBook()
   document.removeEventListener('visibilitychange', handleSessionVisibility)
+  window.removeEventListener('pagehide', handlePageHide)
   clearInterval(sessionTimer)
   sessionTimer = null
 
@@ -2533,6 +3174,16 @@ function handleSessionVisibility() {
   if (document.visibilityState === 'visible') {
     storeWorkoutBuilder.ensureSession()
   }
+}
+
+/**
+ * Seite/App schließen oder neu laden: laufenden Live-Track best effort
+ * automatisch buchen, statt die gespielte Zeit zu verlieren. (Die Summary
+ * kann beim Schließen nicht mehr gesehen werden, die Buchung landet in der
+ * Statistik.)
+ */
+function handlePageHide() {
+  abortLiveTrackWithAutoBook()
 }
 
 // endregion
@@ -2993,8 +3644,27 @@ function isVideoChecked(video) {
  *   unterschiedlich, siehe `videoCommitValues()`).
  * - Uncheck nimmt genau diesen Commit wieder zurück.
  */
-function toggleVideoChecked(video, pointSource = null) {
+function toggleVideoChecked(video, pointSource = null, options = {}) {
   if (!video) {
+    return
+  }
+
+  const {
+    secondsOverride = null,
+    showSummary = true,
+    externalHealRollback = null,
+    fromLiveTrack = false
+  } = options || {}
+
+  // Aktiver Live-Track: Checkbox-Klick stoppt und bucht die tatsächlich
+  // gelaufene Wiedergabezeit (auch bei bereits erledigtem Eintrag als
+  // Zusatz-Track, ohne den Done-Status zu entfernen).
+  if (
+    !fromLiveTrack &&
+    liveTrack.value &&
+    liveTrack.value.videoId === video.id
+  ) {
+    stopLiveTrack(true, pointSource)
     return
   }
 
@@ -3009,24 +3679,8 @@ function toggleVideoChecked(video, pointSource = null) {
   const period = activeTrackingPeriod.value
 
   if (isVideoChecked(video)) {
-    // Sets: Sind alle Sätze erledigt, bleibt der lokale Fortschritt
-    // bestehen – nur die Statistik für diesen Tag fällt weg. Deshalb
-    // vorher nachfragen.
-    if (allSetsChecked(video)) {
-      $q.dialog({
-        title: t('workoutBuilder.playlist.removeFromStatsTitle'),
-        message: t('workoutBuilder.playlist.removeFromStatsMessage'),
-        cancel: true,
-        ok: {
-          label: t('workoutBuilder.playlist.doNotTrack'),
-          color: 'negative',
-          flat: true
-        }
-      }).onOk(() => untrackVideoChecked(video))
-
-      return
-    }
-
+    // Sauberes Toggle: „Erledigt“ = alle Sätze erledigt; erneutes
+    // Abwählen setzt auch den lokalen Satz-Fortschritt zurück.
     untrackVideoChecked(video)
     return
   }
@@ -3039,8 +3693,10 @@ function toggleVideoChecked(video, pointSource = null) {
     storeWorkoutBuilder.setSetProgress(video.id, sets)
   }
 
-  // Skill-Verknüpfung: Reps buchen XP + Mastery, Follow-Videos XP.
-  const rewards = applySkillRewards(video, reps)
+  // Skill-Verknüpfung: Workout bucht Mastery (oder Wissen-XP) plus die
+  // universelle Charakter-XP; der Feuer-Multiplikator gilt nur für Workout.
+  const commitRewards = resolveCommitRewards(video, reps, secondsOverride)
+  const {rewards, characterXpBonus, characterXpTotal} = commitRewards
 
   const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
     period,
@@ -3048,26 +3704,50 @@ function toggleVideoChecked(video, pointSource = null) {
     sets,
     mastery: rewards.mastery,
     xp: rewards.xp,
+    characterXpBonus,
     skillRef: skillRefOf(video),
     sessionId: storeWorkoutBuilder.sessionId
   })
 
   if (marker) {
+    // Live-Reps-Basis auf den gebuchten Stand ziehen, damit spätere
+    // Zusatz-Sätze/Reps sauber als Delta erscheinen.
+    liveRepTotals[video.id] = currentLocalReps(video)
+
+    const movementSeconds = secondsOverride ?? resolveWorkoutCommitMovementSeconds(video, marker)
+    const buffResult = registerWorkoutCommit({movementSeconds})
+    const fireStage = buffResult?.fireStage ?? 0
+    const healRollback = externalHealRollback ?? buffResult?.heal?.rollback ?? null
+    const healStacked = Boolean(buffResult?.heal?.stacked)
+
     // Gleiches Feedback wie im Skilltree: +X Mastery / +X XP unten mittig.
     // Ohne verknüpften Skill (oder ohne buchbare Rewards) bleibt es still.
     announceSkillRewards({result: {rewards}, point})
 
+    const characterXp = rewards.xp === 0 ? characterXpTotal : 0
+
     // Zusätzlich das Charakter-XP dieses Commits zeigen (Dauer bzw. Reps).
     // Kein zweites „XP“, wenn der Skill selbst schon XP gebucht hat.
-    if (rewards.xp === 0) {
-      const characterXp = characterXpForCommit(video, marker)
+    if (characterXp > 0) {
+      announceSkillRewards({
+        result: {rewards: {mastery: 0, xp: characterXp}},
+        point
+      })
+    }
 
-      if (characterXp > 0) {
-        announceSkillRewards({
-          result: {rewards: {mastery: 0, xp: characterXp}},
-          point
-        })
-      }
+    if (showSummary) {
+      showCommitSummary(video, {
+        rewards,
+        characterXp,
+        seconds: secondsOverride ?? movementSeconds,
+        fireStage,
+        healStacked,
+        showHeal: Boolean(externalHealRollback),
+        onUndo: () => {
+          untrackVideoChecked(video)
+          healRollback?.()
+        }
+      })
     }
 
     notify({
@@ -3083,20 +3763,111 @@ function toggleVideoChecked(video, pointSource = null) {
  * Charakter-XP, die dieser Commit in der Statistik auslöst
  * (Profil-Rate: 1 XP pro Rep bzw. pro Dauer-Minute).
  */
-function characterXpForCommit(video, marker) {
+function characterXpForCommit(video, marker, secondsOverride = null) {
   const count = Math.max(0, Number(marker?.reps) || 0)
 
   if (isRepsVideo(video) || isTutorialVideo(video)) {
     return count
   }
 
-  const duration = Math.max(0, Number(video?.duration) || 0)
+  const duration = Math.max(0, Number(secondsOverride ?? video?.duration) || 0)
 
   if (duration === 0) {
     return 0
   }
 
   return Math.round((duration * count) / 60)
+}
+
+/**
+ * Commit-Rewards inklusive Feuer-Multiplikator:
+ * - Workout (Follow/Sets/Tutorial): Multiplikator auf Charakter-XP und
+ *   Skill-Mastery (wenn verknüpft).
+ * - Wissen: keinerlei Multiplikator (weder Skill-XP noch Charakter-XP).
+ * Die Charakter-XP-Differenz landet als Snapshot am Marker, damit Statistik
+ * und Undo den tatsächlich gebuchten Bonus kennen.
+ */
+function showCommitSummary(video, {
+  rewards,
+  characterXp,
+  seconds,
+  fireStage = 0,
+  healStacked = false,
+  showHeal = false,
+  onUndo = null
+} = {}) {
+  const summaryLines = []
+
+  if (rewards?.mastery > 0) {
+    summaryLines.push({
+      label: 'Mastery',
+      value: `+${rewards.mastery}`,
+      kind: 'mastery'
+    })
+  }
+
+  if (rewards?.xp > 0) {
+    summaryLines.push({
+      label: 'XP',
+      value: `+${rewards.xp}`,
+      kind: 'xp'
+    })
+  }
+
+  if (characterXp > 0) {
+    summaryLines.push({
+      label: uiText('Charakter-XP', 'Character XP'),
+      value: `+${characterXp}`,
+      kind: 'character-xp'
+    })
+  }
+
+  const summaryBuffs = []
+
+  if (fireStage > 0) {
+    summaryBuffs.push(uiText(`Feuer Stufe ${fireStage}`, `Fire stage ${fireStage}`))
+  }
+
+  if (healStacked || showHeal) {
+    summaryBuffs.push(uiText('Heilung +1 Stufe', 'Heal +1 stage'))
+  }
+
+  showWorkoutSummary({
+    contextKey: getVideoKey(video),
+    title: video.name,
+    subtitle: `${formatVideoDuration(seconds)} · ${uiText('Workout gebucht', 'Workout booked')}`,
+    lines: summaryLines,
+    buffs: summaryBuffs,
+    achievements: [],
+    seconds: 10
+  }, onUndo)
+}
+
+function resolveCommitRewards(video, reps, secondsOverride = null) {
+  const rewards = applySkillRewards(video, reps, secondsOverride)
+  const workoutMultiplier = isKnowledgeVideo(video) ? 1 : getWorkoutMultiplier()
+  const characterXpBase = characterXpForCommit(video, {reps}, secondsOverride)
+  const characterXpBonus = characterXpBase > 0 && workoutMultiplier > 1
+    ? applyWorkoutRewardMultiplier(characterXpBase, workoutMultiplier) - characterXpBase
+    : 0
+
+  return {
+    rewards,
+    workoutMultiplier,
+    characterXpBase,
+    characterXpBonus,
+    characterXpTotal: characterXpBase + characterXpBonus
+  }
+}
+
+/** „Unerledigt“ setzt bei Sets auch alle Satz-Häkchen zurück. */
+function resetVideoSetProgress(video) {
+  if (!video?.id || !isRepsVideo(video)) {
+    return
+  }
+
+  storeWorkoutBuilder.setSetProgress(video.id, [])
+  liveRepTotals[video.id] = 0
 }
 
 /** Nimmt genau den Commit dieser Zeile aus der Tagesstatistik zurück. */
@@ -3107,6 +3878,10 @@ function untrackVideoChecked(video) {
   })
 
   revertSkillRewards(result)
+  registerWorkoutUncheck()
+  closeWorkoutSummaryFor(getVideoKey(video))
+
+  resetVideoSetProgress(video)
 
   if (result.removed > 0) {
     notify({
@@ -3232,6 +4007,7 @@ function uncheckAllVideos() {
     })
 
     revertSkillRewards(result)
+    resetVideoSetProgress(video)
 
     if (result.removed > 0) {
       unchecked++
@@ -3247,6 +4023,9 @@ function uncheckAllVideos() {
 
     return
   }
+
+  registerWorkoutUncheck()
+  closeWorkoutSummaryFor('')
 
   notify({
     type: 'info',
@@ -3272,6 +4051,11 @@ function checkAllVideos() {
 
   let checked = 0
   let repsTracked = 0
+  let maxMovementSeconds = 0
+  let totalMastery = 0
+  let totalXp = 0
+  let totalCharacterXp = 0
+  const committedVideos = []
 
   videoPlaylist.value.forEach(video => {
     if (isPlaylistEntryDone(video)) {
@@ -3284,7 +4068,8 @@ function checkAllVideos() {
       storeWorkoutBuilder.setSetProgress(video.id, sets)
     }
 
-    const rewards = applySkillRewards(video, reps)
+    const commitRewards = resolveCommitRewards(video, reps)
+    const {rewards, characterXpBonus, characterXpTotal} = commitRewards
 
     const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
       period: activeTrackingPeriod.value,
@@ -3292,6 +4077,7 @@ function checkAllVideos() {
       sets,
       mastery: rewards.mastery,
       xp: rewards.xp,
+      characterXpBonus,
       skillRef: skillRefOf(video),
       sessionId: storeWorkoutBuilder.sessionId
     })
@@ -3299,6 +4085,17 @@ function checkAllVideos() {
     if (marker) {
       checked++
       repsTracked += marker.reps
+      committedVideos.push({...video})
+      totalMastery += Number(rewards.mastery) || 0
+      totalXp += Number(rewards.xp) || 0
+      maxMovementSeconds = Math.max(
+        maxMovementSeconds,
+        resolveWorkoutCommitMovementSeconds(video, marker)
+      )
+
+      if (rewards.xp === 0 && characterXpTotal > 0) {
+        totalCharacterXp += characterXpTotal
+      }
 
       // Genau eine Animation pro Checkbox, am Punkt der Checkbox:
       // Skill-Reward (Mastery/XP) oder – ohne Skill – das Charakter-XP.
@@ -3306,9 +4103,7 @@ function checkAllVideos() {
       let shown = rewards
 
       if (rewards.mastery === 0 && rewards.xp === 0) {
-        const characterXp = characterXpForCommit(video, marker)
-
-        shown = {mastery: 0, xp: characterXp}
+        shown = {mastery: 0, xp: characterXpTotal}
       }
 
       if (shown.mastery > 0 || shown.xp > 0) {
@@ -3325,6 +4120,58 @@ function checkAllVideos() {
 
     return
   }
+
+  // Batch-Commit: Feuer/Heal erst nach allen Rewards auswerten, damit
+  // Videos desselben „Alle abhaken“-Klicks keinen frisch getriggerten
+  // Multiplikator untereinander erhalten.
+  const buffResult = registerWorkoutCommit({movementSeconds: maxMovementSeconds})
+  const fireStage = buffResult?.fireStage ?? 0
+  const summaryLines = []
+
+  if (totalMastery > 0) {
+    summaryLines.push({
+      label: 'Mastery',
+      value: `+${totalMastery}`,
+      kind: 'mastery'
+    })
+  }
+
+  if (totalXp > 0) {
+    summaryLines.push({
+      label: 'XP',
+      value: `+${totalXp}`,
+      kind: 'xp'
+    })
+  }
+
+  if (totalCharacterXp > 0) {
+    summaryLines.push({
+      label: uiText('Charakter-XP', 'Character XP'),
+      value: `+${totalCharacterXp}`,
+      kind: 'character-xp'
+    })
+  }
+
+  const summaryBuffs = []
+
+  if (fireStage > 0) {
+    summaryBuffs.push(uiText(`Feuer Stufe ${fireStage}`, `Fire stage ${fireStage}`))
+  }
+
+  if (buffResult?.heal?.stacked) {
+    summaryBuffs.push(uiText('Heilung +1 Stufe', 'Heal +1 stage'))
+  }
+
+  showWorkoutSummary({
+    title: uiText('Alle Einträge gebucht', 'All entries booked'),
+    subtitle: `${checked} ${uiText('Einträge', 'entries')} · ${uiText('Sammel-Summary', 'batch summary')}`,
+    lines: summaryLines,
+    buffs: summaryBuffs,
+    achievements: [],
+    seconds: 10
+  }, () => {
+    undoCommittedVideos(committedVideos, buffResult?.heal?.rollback ?? null)
+  })
 
   notify({
     type: 'positive',
@@ -3352,6 +4199,7 @@ function setTutorialReps(video, value) {
     Math.max(0, Math.trunc(Number(value) || 0))
   )
 
+  syncLiveRepProgress(video)
   resyncCheckedVideo(video)
 }
 
@@ -3367,6 +4215,10 @@ function resyncCheckedVideo(video) {
 
   const period = activeTrackingPeriod.value
   const sessionId = storeWorkoutBuilder.sessionId
+  const previousAt = storeWorkoutStatistics.getLatestCheckAt(video, {
+    period,
+    sessionId
+  })
 
   const result = storeWorkoutStatistics.untrackCheckedVideo(video, {
     period,
@@ -3376,17 +4228,27 @@ function resyncCheckedVideo(video) {
   revertSkillRewards(result)
 
   const {reps, sets} = videoCommitValues(video, {fallbackToPlan: false})
-  const rewards = applySkillRewards(video, reps)
+  const commitRewards = resolveCommitRewards(video, reps)
+  const {rewards, characterXpBonus} = commitRewards
 
-  storeWorkoutStatistics.trackCheckedVideo(video, {
+  const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
     period,
     reps,
     sets,
     mastery: rewards.mastery,
     xp: rewards.xp,
+    characterXpBonus,
     skillRef: skillRefOf(video),
-    sessionId
+    sessionId,
+    at: previousAt || null
   })
+
+  if (marker) {
+    // Bearbeiten eines Commits (Sets/Reps/Rep-Länge) darf keinen neuen
+    // Buff auslösen oder die Dauer refreshen – nur eine bestehende
+    // Feuer-Stufe ggf. abschwächen.
+    reconcileWorkoutEdit()
+  }
 }
 
 // endregion
@@ -3451,7 +4313,12 @@ function deleteEntry(element) {
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
 function onWorkoutVideoClick(video) {
+  if (liveTrack.value && liveTrack.value.videoId !== video?.id) {
+    abortLiveTrackWithAutoBook()
+  }
 
+  autoTrackSuppressedVideoId = null
+  lastPlayedSeconds.value = 0
   activePlaylistItemId.value = video.id
   activeVideo.value = video
   activeVideoSource.value = 'workout'
@@ -3475,7 +4342,18 @@ function onLibraryVideoClick(video) {
   videoPlayer.value?.preloadOnly()
 }
 
+function handleVideoEnded() {
+  if (liveTrack.value && liveTrack.value.videoId === activePlaylistItemId.value) {
+    stopLiveTrack(true)
+  }
+
+  playNextVideo()
+}
+
 function playPreviousVideo() {
+  abortLiveTrackWithAutoBook()
+  autoTrackSuppressedVideoId = null
+  lastPlayedSeconds.value = 0
   const currentIndex = videoPlaylist.value.findIndex(
     video => video.id === activePlaylistItemId.value
   )
@@ -3505,6 +4383,10 @@ function playPreviousVideo() {
 }
 
 function playNextVideo() {
+  abortLiveTrackWithAutoBook()
+  autoTrackSuppressedVideoId = null
+  lastPlayedSeconds.value = 0
+
   const currentIndex = videoPlaylist.value.findIndex(
     video => video.id === activePlaylistItemId.value
   )
@@ -3563,6 +4445,10 @@ function repetitionWidth(value) {
 </script>
 
 <style lang="scss">
+.builder-settings-menu {
+  width: min(280px, calc(100vw - 32px));
+}
+
 .repetition-control {
   display: flex;
   align-items: center;

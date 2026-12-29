@@ -1798,7 +1798,7 @@
         "weekly": "Weekly"
       },
       "historyLimit": "Undo/redo steps",
-      "historyLimitHint": "History for Ctrl+Z / Ctrl+Y (1–100) – applies to Skilltree and Storyline, synced.",
+      "historyLimitHint": "History for Ctrl+Z / Ctrl+Y (1-100) – applies to the Storyline chat, synced. Skilltree uses fixed 20 (canvas) and 200 (detail) steps.",
       "auto": "Auto-sync",
       "autoHint": "Syncs automatically on changes (briefly debounced), when leaving and on start. Sign-in required – otherwise everything stays local.",
       "run": "Sync now",

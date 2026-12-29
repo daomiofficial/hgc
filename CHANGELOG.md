@@ -4,20 +4,24 @@ Die letzten 15 Commits – jeweils mit Commit-Nachricht und optionaler Kurz-Erkl
 
 ## Letzte 15 Commits
 
+<!-- hgc-commit:c15b58b6570f59a2fb9e800909ee17479734e0ec -->
+### V0.8.0.143 · 28.12.2026
+extension of MiniInfoIcon.vue new designs: warning & error // animations overhaul, /buffs page overhaul, added buffs HUD
+
 <!-- hgc-commit:30337c25074ea60c0d0531199afd115ab08c3864 -->
-### 30337c2 · 27.12.2026
+### V0.8.0.142 · 27.12.2026
 changelog overhaul
 
 <!-- hgc-commit:79f723601ac425daf9b4e531b0aca8e70f518c3b -->
-### 79f7236 · 27.12.2026
+### V0.8.0.141 · 27.12.2026
 sleep module overhaul, music page ui overhaul, skilltrees vueflow fixes
 
 <!-- hgc-commit:3714238849e77404298578a3a4f94ce0a6f8734e -->
-### 3714238 · 24.12.2026
+### V0.8.0.140 · 24.12.2026
 more animation tests, added concepts.md (for better agent-memorization), skilltrees layouting menu rework v0.2, video player overlay rework v0.2
 
 <!-- hgc-commit:df4c686cdcd5b10c4b3016eabeed22703d0901b5 -->
-### df4c686 · 23.12.2026
+### V0.8.0.139 · 23.12.2026
 sleep module presence tracking statistic UI extension, sun & moon data // audio player queue add to playlist, jump to list options
 
 <!-- hgc-explain:start -->
@@ -27,7 +31,7 @@ sleep module presence tracking statistic UI extension, sun & moon data // audio 
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:0b10491c9ce0664dd48a14ccfb2b2ae3e1b583af -->
-### 0b10491 · 23.12.2026
+### V0.8.0.138 · 23.12.2026
 Skilltrees 3 dots button bugfix, 2x hover on double click for all node types // components for date / time picker
 
 <!-- hgc-explain:start -->
@@ -36,7 +40,7 @@ Skilltrees 3 dots button bugfix, 2x hover on double click for all node types // 
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:4f70b91f9de1aa8879942f06331982f234a4985d -->
-### 4f70b91 · 22.12.2026
+### V0.8.0.137 · 22.12.2026
 Skilltrees List Titelbaum in Export
 
 <!-- hgc-explain:start -->
@@ -45,7 +49,7 @@ Skilltrees List Titelbaum in Export
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:85550e496c45f08b16ad7dcffb34862c8ec2be17 -->
-### 85550e4 · 22.12.2026
+### V0.8.0.136 · 22.12.2026
 Library Rating Write Fixes & Fallbacks // Skilltrees List Layering & Seed Deletion Fix // Dailies Page v0.2
 
 <!-- hgc-explain:start -->
@@ -55,7 +59,7 @@ Library Rating Write Fixes & Fallbacks // Skilltrees List Layering & Seed Deleti
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:be707f554fceaad1222816bc9542877269732770 -->
-### be707f5 · 21.12.2026
+### V0.8.0.135 · 21.12.2026
 Libraries - editable ratings (MP3, WAV, FLAC, OGG; OPUS, MP4, MOV, WebM) // Add/Edit entry dialog added view/edit mode, UI refresh // audio player animations
 
 <!-- hgc-explain:start -->
@@ -65,7 +69,7 @@ Libraries - editable ratings (MP3, WAV, FLAC, OGG; OPUS, MP4, MOV, WebM) // Add/
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:bd6995fca79653ae287f220ca013c2285fa5d65c -->
-### bd6995f · 21.12.2026
+### V0.8.0.134 · 21.12.2026
 Audio, Video & Sources Library Overhaul
 
 <!-- hgc-explain:start -->
@@ -75,7 +79,7 @@ Audio, Video & Sources Library Overhaul
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:c883ea7181f4074d78227ab15149d99cd72febd0 -->
-### c883ea7 · 16.12.2026
+### V0.8.0.133 · 16.12.2026
 Audio, Video und Sources Library Wrapper Component Merge, Challenges UI Rework, etc., Changelog Rework, i18n fiextension
 
 <!-- hgc-explain:start -->
@@ -85,7 +89,7 @@ Audio, Video und Sources Library Wrapper Component Merge, Challenges UI Rework, 
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:ed931037b548250e122aff5f13ffe6c450f7ec15 -->
-### ed93103 · 15.12.2026
+### V0.8.0.132 · 15.12.2026
 Auto Backup, Auto-Sync to Local, Settings Menu Overhaul, Sources Page Overhaul
 
 <!-- hgc-explain:start -->
@@ -95,7 +99,7 @@ Auto Backup, Auto-Sync to Local, Settings Menu Overhaul, Sources Page Overhaul
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:457c3b5178b421b801e71a68f5359e036932855c -->
-### 457c3b5 · 15.12.2026
+### V0.8.0.131 · 15.12.2026
 File Link, video & audio & sources library overhaul, audio player overhaul
 
 <!-- hgc-explain:start -->
@@ -105,7 +109,7 @@ File Link, video & audio & sources library overhaul, audio player overhaul
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:fd582eaaeb8e820037a9c349c14ba024c677eba7 -->
-### fd582ea · 14.12.2026
+### V0.8.0.130 · 14.12.2026
 skilltrees overhaul v0.5
 
 <!-- hgc-explain:start -->
@@ -114,14 +118,10 @@ skilltrees overhaul v0.5
 <!-- hgc-explain:end -->
 
 <!-- hgc-commit:7b9face05c0330d1f4894210e98a5a1f74726d2c -->
-### 7b9face · 12.12.2026
+### V0.8.0.129 · 12.12.2026
 skilltrees overhaul v0.4
 
 <!-- hgc-explain:start -->
 - Skilltree-Overhaul v0.4: Node-Größen, Ein-/Ausklappen, Layout-Strategien und Verbindungsstile.
 - Canvas-, Menü- und Performance-Feinschliff für große Trees.
 <!-- hgc-explain:end -->
-
-<!-- hgc-commit:691e71e62caab0b7b66d1f90e7f821942ee7904a -->
-### 691e71e · 12.12.2026
-skilltrees overhaul v0.3

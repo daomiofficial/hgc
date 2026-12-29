@@ -66,6 +66,10 @@
     >
       <div class="buff-window-tip__title">{{ title }}</div>
       <div class="buff-window-tip__meta">{{ category }} · {{ remainingLabel }}</div>
+      <div
+        v-if="effectLabel"
+        class="buff-window-tip__effect"
+      >{{ effectLabel }}</div>
       <div class="buff-window-tip__desc">{{ description }}</div>
       <div class="buff-window-tip__hint">{{ removeHint }}</div>
     </QTooltipWrapper>
@@ -156,6 +160,9 @@ const isEnding = computed(() => remainingMs.value > 0 && remainingMs.value <= 50
 const title = computed(() => text(props.buff.title))
 const category = computed(() => text(props.buff.category))
 const description = computed(() => text(props.buff.description))
+const effectLabel = computed(() => (
+  props.buff.effect ? text(props.buff.effect) : ''
+))
 
 const remainingClock = computed(() => {
   const totalSeconds = Math.max(0, Math.ceil(remainingMs.value / 1000))
@@ -465,6 +472,15 @@ function deactivateBuff() {
   margin-top: 2px;
   font-size: 10px;
   opacity: 0.7;
+}
+
+.buff-window-tip__effect {
+  margin-top: 4px;
+
+  color: var(--q-primary);
+
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .buff-window-tip__desc {

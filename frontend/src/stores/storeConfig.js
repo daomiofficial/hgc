@@ -74,6 +74,11 @@ export const useStoreConfig = defineStore(
       // Level-Up usw.); Default aus, muss bewusst eingeschaltet werden.
       buffAnimationsEnabled: false,
 
+      // Workout Builder: Follow-along-Videos automatisch live tracken
+      // (Minuten zählen/Buffs); Default an, bewusst deaktivieren.
+      autoTrackFollowAlong: true,
+      autoTrackFollowAlongMigrated: 0,
+
       // Globales Buff-Fenster (HUD unten rechts) anzeigen. Die Buff-
       // Animationen laufen unabhängig davon; gerätespezifische UI-Präferenz.
       showBuffWindow: true,
@@ -897,6 +902,18 @@ export const useStoreConfig = defineStore(
 
       // Buff-Animationen: Default aus, nur bewusstes true aktiviert.
       settings.buffAnimationsEnabled = settings.buffAnimationsEnabled === true
+
+      // Einmalige Migration: Der frühere Default war aus. Jetzt startet
+      // Auto-Follow-Tracking standardmäßig an, bis der Nutzer es selbst
+      // ausschaltet (Marker danach 1, explizites false bleibt erhalten).
+      if (Number(saved.autoTrackFollowAlongMigrated) < 1) {
+        settings.autoTrackFollowAlong = true
+        settings.autoTrackFollowAlongMigrated = 1
+      }
+
+      // Auto-Time-Tracking für Follow-along-Videos: Default an; nur ein
+      // explizit gespeichertes `false` deaktiviert es dauerhaft.
+      settings.autoTrackFollowAlong = settings.autoTrackFollowAlong !== false
 
       // Sleep-Präsenz: Default aus; Samples müssen eine Liste sein
       // (Detail-Normalisierung übernimmt der Presence-Service).

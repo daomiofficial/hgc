@@ -72,10 +72,16 @@ function stripDeviceSecrets(data) {
  * Keys ohne gespeicherten Stand werden ausgelassen – fehlend im Backup
  * heißt "noch nie gespeichert", nicht "gelöscht".
  */
+const DEVICE_ONLY_STORAGE_KEYS = new Set([STORAGE_KEYS.buffRuntime])
+
+function backupStorageKeys() {
+  return Object.values(STORAGE_KEYS).filter(key => !DEVICE_ONLY_STORAGE_KEYS.has(key))
+}
+
 async function collectAllStores() {
   const stores = {}
 
-  for (const key of Object.values(STORAGE_KEYS)) {
+  for (const key of backupStorageKeys()) {
     const data = await storageService.load(key)
 
     if (data !== null) {
@@ -111,7 +117,7 @@ async function collectStoreCounters(storeKeys) {
 
 /** Preflight: bricht ab, statt korrupte/neuere/alte Daten falsch zu sichern. */
 async function assertBackupableStores() {
-  for (const key of Object.values(STORAGE_KEYS)) {
+  for (const key of backupStorageKeys()) {
     if (!(await storageService.hasStoredValue(key))) {
       continue
     }
@@ -516,8 +522,9 @@ async function importFullBackup(file) {
       })
     }
 
-    // 1:1-Spiegel: Registry-Keys ohne Eintrag in der Datei entfernen.
-    for (const key of Object.values(STORAGE_KEYS)) {
+    // 1:1-Spiegel: Registry-Keys ohne Eintrag in der Datei entfernen
+    // (gerätelokale Keys wie die Buff-Runtime bleiben unangetastet).
+    for (const key of backupStorageKeys()) {
       if (!(key in migratedStores)) {
         await storageService.remove(key)
         removedKeys.push(key)

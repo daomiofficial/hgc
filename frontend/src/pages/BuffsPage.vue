@@ -42,6 +42,7 @@
                     de: 'Buffs aktivieren (Animationen)',
                     en: 'Activate buffs (animations)'
                   })"
+                  @update:model-value="storeConfig.saveStore()"
                 />
 
                 <q-toggle
@@ -52,6 +53,7 @@
                   :label="text({de: 'Buff-HUD anzeigen', en: 'Show buff HUD'})"
                   @update:model-value="value => {
                     storeConfig.settings.showBuffWindow = value === true
+                    storeConfig.saveStore()
                   }"
                 />
 
@@ -73,6 +75,7 @@
                       de: 'Animation über Header',
                       en: 'Animation over header'
                     })"
+                    @update:model-value="storeConfig.saveStore()"
                   />
 
                   <q-toggle
@@ -80,6 +83,7 @@
                     color="primary"
                     dense
                     :label="text({de: 'Vignette', en: 'Vignette'})"
+                    @update:model-value="storeConfig.saveStore()"
                   />
                 </div>
               </div>

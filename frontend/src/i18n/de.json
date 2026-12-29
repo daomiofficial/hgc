@@ -1798,7 +1798,7 @@
         "weekly": "Wöchentlich"
       },
       "historyLimit": "Rückgängig-/Wiederholen-Schritte",
-      "historyLimitHint": "Verlauf für Strg+Z / Strg+Y (1–100) – gilt für Skilltree und Storyline, wird synchronisiert.",
+      "historyLimitHint": "Verlauf für Strg+Z / Strg+Y (1-100) – gilt für den Storyline-Chat, wird synchronisiert. Skilltree nutzt feste 20 (Canvas) und 200 (Detail) Schritte.",
       "auto": "Auto-Sync",
       "autoHint": "Synchronisiert automatisch bei Änderungen (kurz entprellt), beim Weggehen und beim Start. Nur mit Anmeldung – sonst bleibt alles lokal.",
       "run": "Jetzt synchronisieren",

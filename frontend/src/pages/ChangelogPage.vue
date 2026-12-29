@@ -7,6 +7,27 @@
         v-if="entries.length"
         class="changelog-body"
       >
+        <div class="changelog-versioning">
+          <div class="changelog-versioning__title">{{ versioningInfo.title }}</div>
+          <div class="changelog-versioning__muted">
+            <template
+              v-for="(part, index) in versioningInfo.schemeParts"
+              :key="index"
+            >
+              <span
+                v-if="part.term"
+                class="changelog-versioning__term"
+              >{{ part.text }}</span>
+              <span v-else>{{ part.text }}</span>
+            </template>
+          </div>
+          <div class="changelog-versioning__example">
+            <span class="changelog-versioning__muted">{{ versioningInfo.exampleLead }}</span>
+            <span class="changelog-versioning__example-version">{{ versioningInfo.exampleVersion }}</span>
+            <span class="changelog-versioning__muted">{{ versioningInfo.exampleTail }}</span>
+          </div>
+        </div>
+
         <ChangelogCommitList :entries="entries"/>
 
         <q-expansion-item
@@ -45,6 +66,8 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
 import ChangelogCommitList from '@/components/general/ChangelogCommitList.vue'
+import {getBuildInfoLine} from '@/services/buildInfo'
+import {getGlobalLanguage} from '@/utils/browserUtils'
 
 /*
  * `changelog.md` und `changelog-archive.md` werden vor dev/build aus dem
@@ -74,7 +97,8 @@ const archiveOpen = ref(false)
 const COMMIT_MARKER = /^<!--\s*hgc-commit:([0-9a-f]{7,40})\s*-->$/
 const EXPLAIN_START = '<!-- hgc-explain:start -->'
 const EXPLAIN_END = '<!-- hgc-explain:end -->'
-const HEADING_PATTERN = /^###\s+([0-9a-f]{7,40})\s+·\s+(.+)$/
+const HEADING_PATTERN = /^###\s+(V\d+\.\d+\.\d+\.\d+)\s+·\s+(.+)$/
+const LEGACY_HEADING_PATTERN = /^###\s+([0-9a-f]{7,40})\s+·\s+(.+)$/
 
 function parseCommitChangelog(markdown) {
   const entries = []
@@ -94,6 +118,7 @@ function parseCommitChangelog(markdown) {
       entries.push({
         hash: current.hash,
         short: current.short || current.hash.slice(0, 7),
+        version: current.version,
         date: current.date,
         message,
         explanation
@@ -113,6 +138,7 @@ function parseCommitChangelog(markdown) {
       current = {
         hash: marker[1],
         short: '',
+        version: '',
         date: '',
         messageLines: [],
         explanationLines: []
@@ -137,10 +163,15 @@ function parseCommitChangelog(markdown) {
 
     if (mode === 'heading') {
       const heading = HEADING_PATTERN.exec(trimmed)
+      const legacyHeading = heading ? null : LEGACY_HEADING_PATTERN.exec(trimmed)
 
       if (heading) {
-        current.short = heading[1]
+        current.version = heading[1]
+        current.short = current.hash.slice(0, 7)
         current.date = heading[2]
+      } else if (legacyHeading) {
+        current.short = legacyHeading[1]
+        current.date = legacyHeading[2]
       }
 
       mode = 'message'
@@ -190,11 +221,101 @@ const entries = computed(() =>
 const archiveEntries = computed(() =>
   decorateEntries(parseCommitChangelog(archiveMd))
 )
+
+const versioningInfo = computed(() => {
+  const buildLine = String(getBuildInfoLine() || '').replace(/^V/, '')
+  const buildMatch = /^\d+\.\d+\.\d+\.\d+$/.test(buildLine)
+  const latest = buildMatch
+    ? buildLine
+    : (entries.value[0]?.version?.replace(/^V/, '') || '0.8.0.143')
+  const parts = latest.split('.')
+  const build = parts.at(-1) || '0'
+  const appVersion = parts.slice(0, 3).join('.') || '0.8.0'
+  const isGerman = getGlobalLanguage() === 'de'
+
+  const placeholderParts = [
+    {text: 'XX', term: true},
+    {text: '.'},
+    {text: 'XX', term: true},
+    {text: '.'},
+    {text: 'XX', term: true},
+    {text: '.'},
+    {text: 'XX', term: true}
+  ]
+  const schemeParts = isGerman
+    ? [
+        ...placeholderParts,
+        {text: ': erste drei = App-Version ('},
+        {text: 'Major', term: true},
+        {text: '/'},
+        {text: 'Minor', term: true},
+        {text: '/'},
+        {text: 'Patch', term: true},
+        {text: '), letzte = '},
+        {text: 'Commit-Nummer', term: true}
+      ]
+    : [
+        ...placeholderParts,
+        {text: ': first three = app version ('},
+        {text: 'major', term: true},
+        {text: '/'},
+        {text: 'minor', term: true},
+        {text: '/'},
+        {text: 'patch', term: true},
+        {text: '), last = '},
+        {text: 'commit number', term: true}
+      ]
+
+  return {
+    title: isGerman ? 'Versionierung' : 'Versioning',
+    schemeParts,
+    exampleLead: isGerman ? 'z. B.' : 'e.g.',
+    exampleVersion: latest,
+    exampleTail: isGerman
+      ? `= Version ${appVersion} nach ${build} Commits.`
+      : `= version ${appVersion} after ${build} commits.`
+  }
+})
 </script>
 
 <style scoped lang="scss">
 .changelog-body {
   text-align: left;
+
+  .changelog-versioning {
+    margin-bottom: 10px;
+
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+
+  .changelog-versioning__title {
+    margin-bottom: 2px;
+
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.65;
+  }
+
+  .changelog-versioning__muted {
+    opacity: 0.65;
+  }
+
+  .changelog-versioning__term {
+    text-decoration: underline;
+    text-decoration-color: var(--q-secondary);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 2px;
+  }
+
+  .changelog-versioning__example-version {
+    margin: 0 2px;
+
+    color: var(--q-secondary);
+
+    font-weight: 700;
+  }
 
   :deep(h1) {
     font-size: 1.5rem;

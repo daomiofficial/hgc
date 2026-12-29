@@ -32,6 +32,7 @@ import {
   calculateCharacterPointTotals,
   resolveSkillPointStat
 } from '@/utils/skilltree/skillPoints'
+import {entryCharacterXpBonus} from '@/utils/workout/characterXpBonus'
 
 export const XP_PER_LEVEL = 750
 
@@ -48,6 +49,7 @@ const XP_SOURCES = Object.freeze([
   {key: 'dailyXp', label: 'Dailies', factor: 1},
   {key: 'reps', label: 'Reps', factor: 1},
   {key: 'durationMinutes', label: 'Dauer (Minuten)', factor: 1},
+  {key: 'workoutBonus', label: 'Workout-Bonus (Feuer)', factor: 1},
   {key: 'activityMinutes', label: 'Aktivitäten (Minuten)', factor: 4},
   {key: 'foodReps', label: 'Lebensmittel (Portionen)', factor: 1},
   {key: 'recipes', label: 'Rezepte (Minuten)', factor: 4},
@@ -92,6 +94,7 @@ function collectWorkoutStats(statistics) {
   let sessions = 0
   let seconds = 0
   let durationSeconds = 0
+  let bonusXp = 0
 
   Object.entries(statistics ?? {}).forEach(([date, entries]) => {
     if (!Array.isArray(entries) || entries.length === 0) {
@@ -119,6 +122,8 @@ function collectWorkoutStats(statistics) {
       }
 
       if (entry?.type === 'video') {
+        bonusXp += entryCharacterXpBonus(entry)
+
         // Sets/Reps: `duration` = Sekunden pro Rep, `count` = Reps.
         if (entry.trainingType === 'reps' || entry.trainingType === 'tutorial') {
           reps += count
@@ -135,7 +140,7 @@ function collectWorkoutStats(statistics) {
     })
   })
 
-  return {days, reps, sessions, seconds, durationSeconds}
+  return {days, reps, sessions, seconds, durationSeconds, bonusXp}
 }
 
 /**
@@ -456,6 +461,7 @@ export function useCharacterStats() {
       dailyXp: quests.dailyXp,
       reps: workout.reps,
       durationMinutes: Math.round(workout.durationSeconds / 60),
+      workoutBonus: workout.bonusXp,
       activityMinutes: Math.round(activities.durationSeconds / 60),
       activeDays: activeDays.size,
       masteredSkills,

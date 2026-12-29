@@ -37,7 +37,8 @@ export const LOCAL_SYNC_CHANGE_DEBOUNCE_MS = 5000
 
 const DEVICE_LOCAL_KEYS = new Set([
   STORAGE_KEYS.config,
-  STORAGE_KEYS.syncSettings
+  STORAGE_KEYS.syncSettings,
+  STORAGE_KEYS.buffRuntime
 ])
 
 const SYNC_KEYS = Object.values(STORAGE_KEYS).filter(

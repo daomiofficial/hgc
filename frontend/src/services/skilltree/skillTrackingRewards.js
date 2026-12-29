@@ -42,6 +42,17 @@ function resolveRate(override, fallback) {
   return normalizeTrackingPoints(override, fallback)
 }
 
+function applyMasteryMultiplier(amount, multiplier) {
+  const base = Math.max(0, Math.floor(Number(amount) || 0))
+  const factor = Number(multiplier)
+
+  if (!Number.isFinite(factor) || factor <= 1 || base <= 0) {
+    return base
+  }
+
+  return Math.round(base * factor)
+}
+
 /**
  * Bucht Reps als Mastery auf einen Skill.
  *
@@ -49,7 +60,34 @@ function resolveRate(override, fallback) {
  * @param {number} reps
  * @returns {{mastery: number, xp: number}}
  */
-export function applyRepRewards(skillRef, reps, pointsPerRepOverride = null) {
+export function estimateRepRewards(
+  skillRef,
+  reps,
+  pointsPerRepOverride = null,
+  multiplier = 1
+) {
+  const node = skillStore().getSkillNode(skillRef)
+
+  if (!node) {
+    return {mastery: 0, xp: 0}
+  }
+
+  const {pointsPerRep} = getTrackingRates()
+  const rate = resolveRate(pointsPerRepOverride, pointsPerRep)
+  const amount = repMasteryAmount(node.data?.state, reps, rate)
+
+  return {
+    mastery: applyMasteryMultiplier(amount, multiplier),
+    xp: 0
+  }
+}
+
+export function applyRepRewards(
+  skillRef,
+  reps,
+  pointsPerRepOverride = null,
+  multiplier = 1
+) {
   const store = skillStore()
   const node = store.getSkillNode(skillRef)
 
@@ -59,11 +97,12 @@ export function applyRepRewards(skillRef, reps, pointsPerRepOverride = null) {
 
   const {pointsPerRep} = getTrackingRates()
   const rate = resolveRate(pointsPerRepOverride, pointsPerRep)
+  const amount = repMasteryAmount(node.data?.state, reps, rate)
 
   return {
     mastery: store.addSkillMastery(
       skillRef,
-      repMasteryAmount(node.data?.state, reps, rate)
+      applyMasteryMultiplier(amount, multiplier)
     ),
     xp: 0
   }
@@ -81,7 +120,8 @@ export function applyWorkoutRewards(
   skillRef,
   durationSeconds,
   impact = 'medium',
-  rateOverride = null
+  rateOverride = null,
+  multiplier = 1
 ) {
   const store = skillStore()
   const node = store.getSkillNode(skillRef)
@@ -97,10 +137,11 @@ export function applyWorkoutRewards(
       ? rates.masteryPerMinuteHigh
       : rates.masteryPerMinute
   const rate = resolveRate(rateOverride, baseRate)
+  const amount = workoutMasteryAmount(node.data?.state, durationSeconds, rate)
 
   return store.addSkillMastery(
     skillRef,
-    workoutMasteryAmount(node.data?.state, durationSeconds, rate)
+    applyMasteryMultiplier(amount, multiplier)
   )
 }
 

@@ -424,15 +424,52 @@
                 :class="{'tools-test__icon-test-item--used': isActivelyUsedIcon(icon)}"
                 tabindex="0"
                 :aria-label="icon"
+                @mouseenter="openIconTip(icon)"
+                @mouseleave="scheduleCloseIconTip"
+                @focus="openIconTip(icon)"
+                @blur="scheduleCloseIconTip"
+                @click="toggleIconTip(icon)"
               >
                 <q-icon
+                  v-if="isMdiIcon(icon)"
                   :name="icon"
                   size="20px"
                 />
+                <span
+                  v-else
+                  class="tools-test__icon-test-emoji"
+                >{{ icon }}</span>
 
-                <q-tooltip :delay="300">
-                  {{ icon }}<template v-if="isActivelyUsedIcon(icon)"> · {{ label('aktiv', 'active') }}</template>
-                </q-tooltip>
+                <QTooltipWrapper
+                  :model-value="activeIconTip === icon"
+                  :delay="300"
+                  :hide-delay="150"
+                  persistent
+                  :max-width="'340px'"
+                  @update:model-value="value => handleIconTipModel(icon, value)"
+                >
+                  <div
+                    class="tools-test__icon-tip"
+                    @mouseenter="cancelIconTipClose"
+                    @mouseleave="scheduleCloseIconTip"
+                  >
+                    <div class="tools-test__icon-tip-head">
+                      <span class="tools-test__icon-tip-symbol">{{ icon }}</span>
+                      <template v-if="isActivelyUsedIcon(icon)">
+                        <span class="tools-test__icon-tip-active">· {{ label('aktiv', 'active') }}</span>
+                      </template>
+                    </div>
+                    <div class="tools-test__icon-tip-name">{{ iconName(icon) }}</div>
+                    <template v-if="iconUsage(icon).length">
+                      <div class="tools-test__icon-tip-usage-title">{{ label('Verwendet in', 'Used in') }}</div>
+                      <div
+                        v-for="usage in iconUsage(icon)"
+                        :key="usage"
+                        class="tools-test__icon-tip-usage"
+                      >{{ usage }}</div>
+                    </template>
+                  </div>
+                </QTooltipWrapper>
               </span>
             </div>
           </div>
@@ -533,6 +570,7 @@ import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import ColorSwatchPicker from '@/components/general/ColorSwatchPicker.vue'
+import QTooltipWrapper from '@/components/general/QTooltipWrapper.vue'
 import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import VignetteLayer from '@/components/overlay/VignetteLayer.vue'
 import StreakOverlay from '@/components/overlay/StreakOverlay.vue'
@@ -702,15 +740,157 @@ function isBuffAnimationCode(code) {
   return buffAnimationCodes.has(code)
 }
 
-// Icons, die aktuell in Buffs bzw. Reward-Styles aktiv verwendet werden –
-// in der Icon-Test-Sektion in Primary hervorgehoben.
+// Bekannte aktive Icon-Verwendungen (Component – kurze Verwendung).
+// Dient der „aktiv“-Markierung und der Verwendungsliste im Icon-Tooltip.
+const ICON_USAGE = {
+  'mdi-filter-variant': ['SkillTree.vue – Hervorhebung / Filter-Menü'],
+  'mdi-widgets-outline': ['BuffsPage.vue – Header-Icon', 'LifestyleToolsMenu.vue – Buffs-Link'],
+  'mdi-fire': ['buffCatalog.js – Feuer-Buff'],
+  'mdi-heart-pulse': ['buffCatalog.js – Heilung-Buff'],
+  'mdi-flash': ['buffCatalog.js – Schaden-Buff'],
+  'mdi-circle-multiple-outline': ['buffCatalog.js – Glück-Buff'],
+  'mdi-checkbox-marked-outline': ['VideoPlayer.vue – Track aktiv', 'WorkoutBuilderPage.vue – Eintrag erledigt'],
+  'mdi-checkbox-blank-outline': ['VideoPlayer.vue – Track aus', 'WorkoutBuilderPage.vue – Eintrag offen'],
+  'mdi-checkbox-multiple-marked-outline': ['WorkoutBuilderPage.vue – Alle abhaken aktiv'],
+  'mdi-checkbox-multiple-blank-outline': ['WorkoutBuilderPage.vue – Alle abhaken'],
+  'mdi-play-circle-outline': ['WorkoutBuilderPage.vue – Trainingsart Follow/Menü'],
+  'mdi-repeat': ['WorkoutBuilderPage.vue – Trainingsart Sets'],
+  'mdi-counter': ['WorkoutBuilderPage.vue – Trainingsart Reps'],
+  'mdi-book-open-variant': ['WorkoutBuilderPage.vue – Trainingsart Wissen'],
+  'mdi-tune': ['WorkoutBuilderPage.vue – Playlist-Einstellungen'],
+  'mdi-sort-variant-lock': ['WorkoutBuilderPage.vue – Drag gesperrt'],
+  'mdi-sort-variant-lock-open': ['WorkoutBuilderPage.vue – Drag aktiv'],
+  'mdi-drag-horizontal-variant': ['WorkoutBuilderPage.vue – Drag-Handle'],
+  'mdi-cursor-default-click-outline': ['ToolsTestPage.vue – Start am Mauspunkt'],
+  'mdi-chevron-down': ['WorkoutBuilderPage.vue – Templates/Trainingsart aufklappen'],
+  'mdi-chevron-right': ['WorkoutBuilderPage.vue – einklappen'],
+  'mdi-help-circle-outline': ['ButtonInfoDialog.vue – Info-Button'],
+  'mdi-help-circle': ['ButtonInfoTooltip.vue – Info-Tooltip'],
+  'mdi-shape-outline': ['ToolsTestPage.vue – Icon-Test Section'],
+  'mdi-check-circle-outline': ['ToolsTestPage.vue – Systemtests Section'],
+  'mdi-text-box-outline': ['ChangelogCommitList.vue – Erklärung aufklappen'],
+  'mdi-history': ['ChangelogPage.vue – Archiv'],
+  'mdi-weather-night': ['ToolsTestPage.vue – Ausgeruht/Mondschein'],
+  'mdi-cog-outline': ['BuffsPage.vue – Header-Einstellungen'],
+  'mdi-open-in-new': ['BuffsPage.vue – Animationstests öffnen'],
+  'mdi-delete-outline': ['WorkoutBuilderPage.vue – Track verwerfen'],
+  'mdi-stop-circle-outline': ['SkillTree.vue – Lern-Tour beenden', 'WorkoutBuilderPage.vue – Track stoppen'],
+  'mdi-weather-sunny': ['rewardStyles.js – Sonne / Sunrise'],
+  'mdi-lightbulb-on-outline': ['WorkoutBuilderPage.vue – Tipp im Trainingsart-Tooltip'],
+  'mdi-chevron-double-down': ['SkillExpandMenu.vue – Eine Ebene ausklappen'],
+  'mdi-arrow-expand-vertical': ['SkillExpandMenu.vue – Ganzen Zweig ausklappen'],
+  'mdi-file-tree-outline': ['SkillExpandMenu.vue – Ganzen Tree ausklappen']
+}
+
+const EMOJI_ICON_NAMES = {
+  '🔍': 'Lupe / Suche',
+  '🎯': 'Ziel / Fokus',
+  '⭐': 'Stern / Favorit',
+  '🧩': 'Puzzle / Modul',
+  '📐': 'Lineal / Layout',
+  '🖼️': 'Bild / Ansicht',
+  '✏️': 'Stift / Bearbeiten',
+  '👁️': 'Auge / Ansicht',
+  '🔒': 'Schloss / gesperrt',
+  '🔓': 'Offenes Schloss',
+  '✅': 'Haken / erledigt',
+  '☑️': 'Checkbox / aktiv',
+  '🧠': 'Gehirn / Wissen',
+  '💪': 'Muskel / Training',
+  '🏃': 'Läufer / Bewegung',
+  '📊': 'Diagramm / Statistik',
+  '🏆': 'Pokal / Erfolg',
+  '🌙': 'Mond / Schlaf'
+}
+
+// Icons, die aktuell in Buffs, Reward-Styles oder bekannten Toolbars aktiv
+// verwendet werden – in der Icon-Test-Sektion in Primary hervorgehoben.
 const activelyUsedIcons = new Set([
   ...BUFF_CATALOG.map(buff => buff.icon),
-  ...Object.values(rewardStyles).map(style => style.icon)
+  ...Object.values(rewardStyles).map(style => style.icon),
+  ...Object.keys(ICON_USAGE)
 ].filter(Boolean))
 
 function isActivelyUsedIcon(icon) {
   return activelyUsedIcons.has(icon)
+}
+
+const activeIconTip = ref('')
+let iconTipCloseTimer = null
+
+function openIconTip(icon) {
+  if (iconTipCloseTimer !== null) {
+    clearTimeout(iconTipCloseTimer)
+    iconTipCloseTimer = null
+  }
+
+  activeIconTip.value = icon
+}
+
+function cancelIconTipClose() {
+  if (iconTipCloseTimer !== null) {
+    clearTimeout(iconTipCloseTimer)
+    iconTipCloseTimer = null
+  }
+}
+
+function scheduleCloseIconTip() {
+  cancelIconTipClose()
+  iconTipCloseTimer = setTimeout(() => {
+    activeIconTip.value = ''
+    iconTipCloseTimer = null
+  }, 260)
+}
+
+function toggleIconTip(icon) {
+  if (activeIconTip.value === icon) {
+    scheduleCloseIconTip()
+    return
+  }
+
+  openIconTip(icon)
+}
+
+function handleIconTipModel(icon, value) {
+  if (value) {
+    openIconTip(icon)
+    return
+  }
+
+  if (activeIconTip.value === icon) {
+    scheduleCloseIconTip()
+  }
+}
+
+function isMdiIcon(icon) {
+  return /^mdi-/.test(String(icon))
+}
+
+function iconName(icon) {
+  if (EMOJI_ICON_NAMES[icon]) {
+    return EMOJI_ICON_NAMES[icon]
+  }
+
+  return String(icon)
+    .replace(/^mdi-/, '')
+    .replace(/-/g, ' ')
+}
+
+function iconUsage(icon) {
+  const explicit = ICON_USAGE[icon]
+
+  if (explicit?.length) {
+    return explicit
+  }
+
+  if (isActivelyUsedIcon(icon)) {
+    return [label(
+      'aktiv in Buffs/Reward-Animationen',
+      'active in buffs/reward animations'
+    )]
+  }
+
+  return []
 }
 
 /**
@@ -1769,7 +1949,8 @@ const buffConcepts = computed(() => [
       label('Bewegung: Workout, Radfahren, zügiger Spaziergang', 'Movement: workout, cycling, brisk walk')
     ],
     buff: [
-      label('Workout verlängert/refresht den Buff', 'Workout extends/refreshes the buff')
+      label('Workout verlängert/refresht den Buff', 'Workout extends/refreshes the buff'),
+      label('Multipliziert Workout-XP & -Mastery; Wissen bleibt unberührt', 'Multiplies workout XP & Mastery; knowledge is unaffected')
     ]
   },
   {
@@ -1992,13 +2173,123 @@ const ICON_TEST_ICONS = {
   ]
 }
 
-const iconTestGroups = computed(() => (
-  animationDesignGroups.value.map(group => ({
+const EXTRA_ICON_TEST_GROUPS = computed(() => [
+  {
+    key: 'toolbar-filter',
+    title: label('Toolbar · Filter / Sortierung / Hervorhebung', 'Toolbar · filter / sort / highlight'),
+    icons: [
+      'mdi-filter-variant', 'mdi-filter-outline', 'mdi-filter-menu', 'mdi-filter-remove-outline',
+      'mdi-sort-ascending', 'mdi-sort-descending', 'mdi-sort-alphabetical-ascending',
+      'mdi-sort-alphabetical-descending', 'mdi-sort-numeric-ascending', 'mdi-tune',
+      'mdi-tune-variant', 'mdi-magnify', 'mdi-close-circle-outline', 'mdi-eye-outline',
+      'mdi-eye-off-outline', 'mdi-palette-outline', '🔍', '🎯', '⭐'
+    ]
+  },
+  {
+    key: 'toolbar-layout',
+    title: label('Toolbar · Layout & Ansicht', 'Toolbar · layout & view'),
+    icons: [
+      'mdi-view-grid-outline', 'mdi-view-list-outline', 'mdi-view-dashboard-outline',
+      'mdi-dock-left', 'mdi-dock-right', 'mdi-panel-left', 'mdi-panel-right',
+      'mdi-arrow-expand-horizontal', 'mdi-arrow-collapse-horizontal', 'mdi-fullscreen',
+      'mdi-fullscreen-exit', 'mdi-drag-horizontal-variant', 'mdi-chevron-down',
+      'mdi-chevron-right', 'mdi-open-in-new', 'mdi-dock-bottom', '🧩', '📐', '🖼️'
+    ]
+  },
+  {
+    key: 'toolbar-state',
+    title: label('Toolbar · Edit / View / Lock / Select', 'Toolbar · edit / view / lock / select'),
+    icons: [
+      'mdi-pencil-outline', 'mdi-eye-outline', 'mdi-eye-off-outline', 'mdi-lock-outline',
+      'mdi-lock-open-variant-outline', 'mdi-sort-variant-lock', 'mdi-sort-variant-lock-open',
+      'mdi-checkbox-marked-outline', 'mdi-checkbox-blank-outline',
+      'mdi-checkbox-multiple-marked-outline', 'mdi-checkbox-multiple-blank-outline',
+      'mdi-checkbox-intermediate', 'mdi-select-all', 'mdi-select-multiple',
+      'mdi-cursor-default-click-outline', 'mdi-play-circle-outline', 'mdi-stop-circle-outline',
+      'mdi-delete-outline', 'mdi-plus', 'mdi-minus', 'mdi-content-save-outline',
+      'mdi-cog-outline', 'mdi-dots-vertical', 'mdi-repeat', 'mdi-counter',
+      '✏️', '👁️', '🔒', '🔓', '✅', '☑️'
+    ]
+  },
+  {
+    key: 'toolbar-domains',
+    title: label('Bereiche · Buffs / Skilltree / Training / Statistik', 'Areas · buffs / skilltree / training / stats'),
+    icons: [
+      'mdi-widgets-outline', 'mdi-fire', 'mdi-heart-pulse', 'mdi-flash',
+      'mdi-circle-multiple-outline', 'mdi-brain', 'mdi-dumbbell', 'mdi-weight-lifter',
+      'mdi-run', 'mdi-bike', 'mdi-chart-line', 'mdi-chart-bar', 'mdi-chart-pie',
+      'mdi-trophy-outline', 'mdi-star-four-points-outline', 'mdi-account-star-outline',
+      'mdi-moon-waning-crescent', 'mdi-calendar-week-outline', 'mdi-clipboard-list-outline',
+      'mdi-shape-outline', 'mdi-check-circle-outline', 'mdi-help-circle-outline',
+      'mdi-help-circle', 'mdi-text-box-outline', 'mdi-history', 'mdi-weather-night',
+      '🧠', '💪', '🏃', '📊', '🏆', '🔥', '💚', '⚡', '🌙', '📅'
+    ]
+  },
+
+  {
+    key: 'skilltree-expand-one-level',
+    title: label('Skilltree · Eine Ebene ausklappen', 'Skilltree · Expand one level'),
+    icons: [
+      'mdi-chevron-down', 'mdi-chevron-double-down', 'mdi-chevron-triple-down',
+      'mdi-chevron-down-circle-outline', 'mdi-chevron-down-box-outline', 'mdi-menu-down',
+      'mdi-menu-down-outline', 'mdi-arrow-down-bold', 'mdi-arrow-down-bold-outline',
+      'mdi-arrow-down-bold-circle-outline', 'mdi-arrow-down-thin', 'mdi-arrow-down-box',
+      'mdi-arrow-down-drop-circle-outline', 'mdi-arrow-expand-down', 'mdi-format-indent-increase',
+      'mdi-subdirectory-arrow-right', 'mdi-stairs-down', 'mdi-plus-box-outline',
+      'mdi-plus-circle-outline', 'mdi-tray-arrow-down'
+    ]
+  },
+  {
+    key: 'skilltree-expand-branch-keep-folded',
+    title: label(
+      'Skilltree · Ganzer Zweig (außer manuell zugeklappte)',
+      'Skilltree · Whole branch (except manually folded)'
+    ),
+    icons: [
+      'mdi-source-branch', 'mdi-source-branch-plus', 'mdi-source-branch-check',
+      'mdi-source-branch-refresh', 'mdi-file-tree', 'mdi-file-tree-outline',
+      'mdi-family-tree', 'mdi-tree', 'mdi-tree-outline', 'mdi-sitemap', 'mdi-sitemap-outline',
+      'mdi-graph-outline', 'mdi-chart-tree', 'mdi-relation-one-to-many',
+      'mdi-relation-many-to-many', 'mdi-folder-open', 'mdi-folder-open-outline',
+      'mdi-filter-variant', 'mdi-filter-check-outline', 'mdi-filter-remove-outline',
+      'mdi-chevron-double-down', 'mdi-unfold-more-vertical', 'mdi-layers-outline',
+      'mdi-layers-triple-outline'
+    ]
+  },
+  {
+    key: 'skilltree-expand-branch',
+    title: label('Skilltree · Ganzen Zweig ausklappen', 'Skilltree · Expand whole branch'),
+    icons: [
+      'mdi-arrow-expand-vertical', 'mdi-arrow-expand-all', 'mdi-expand-all',
+      'mdi-expand-all-outline', 'mdi-unfold-more-vertical', 'mdi-unfold-more-horizontal',
+      'mdi-source-branch-plus', 'mdi-source-branch', 'mdi-file-tree', 'mdi-file-tree-outline',
+      'mdi-family-tree', 'mdi-sitemap', 'mdi-sitemap-outline', 'mdi-tree', 'mdi-tree-outline',
+      'mdi-chart-tree', 'mdi-graph-outline', 'mdi-folder-open-outline',
+      'mdi-layers-triple-outline', 'mdi-set-all', 'mdi-arrow-split-vertical'
+    ]
+  },
+  {
+    key: 'skilltree-expand-tree',
+    title: label('Skilltree · Ganzen Tree ausklappen', 'Skilltree · Expand whole tree'),
+    icons: [
+      'mdi-file-tree', 'mdi-file-tree-outline', 'mdi-family-tree', 'mdi-sitemap',
+      'mdi-sitemap-outline', 'mdi-tree', 'mdi-tree-outline', 'mdi-forest', 'mdi-forest-outline',
+      'mdi-pine-tree', 'mdi-pine-tree-variant', 'mdi-expand-all', 'mdi-expand-all-outline',
+      'mdi-arrow-expand-all', 'mdi-unfold-more-vertical', 'mdi-unfold-more-horizontal',
+      'mdi-source-branch', 'mdi-graph-outline', 'mdi-chart-tree', 'mdi-relation-many-to-many',
+      'mdi-layers-triple-outline', 'mdi-folder-multiple-outline'
+    ]
+  }
+])
+
+const iconTestGroups = computed(() => [
+  ...animationDesignGroups.value.map(group => ({
     key: group.key,
     title: group.title,
     icons: ICON_TEST_ICONS[group.key] ?? []
-  }))
-))
+  })),
+  ...EXTRA_ICON_TEST_GROUPS.value
+])
 
 /**
  * Secondary-Markierung für besondere Design-Buttons: `DM3-4`, `FI1+2`
@@ -3578,6 +3869,59 @@ const texts = computed(() => ({
   border-color: color-mix(in srgb, var(--q-primary) 55%, transparent);
   background: color-mix(in srgb, var(--q-primary) 10%, transparent);
   color: var(--q-primary);
+}
+
+.tools-test__icon-test-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.tools-test__icon-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  user-select: text;
+  cursor: text;
+}
+
+.tools-test__icon-tip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tools-test__icon-tip-active {
+  color: var(--q-primary);
+
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tools-test__icon-tip-name {
+  opacity: 0.65;
+
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.tools-test__icon-tip-usage-title {
+  margin-top: 4px;
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.tools-test__icon-tip-usage {
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .tools-test__anim {

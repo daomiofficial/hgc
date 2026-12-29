@@ -24,7 +24,10 @@ Legende: 💡 Idee · 📝 Konzept · 🤝 abgestimmt · 🚧 in Umsetzung · �
 
 | ID | Prio | Konzept | Status | Stand | Todo |
 |---|---|---|---|---|---|
+| C-19 | P3 – später | Storyline „Real Life HUD“: zweite Ansicht mit Aktions-/Navigationsleisten + Keybinds | 📝 ausgearbeitet | 29.12.2026 | `TODO.md` Storyline Real Life HUD |
+| C-18 | **P1 – jetzt** | Nutrition-Gamification: 1) Kalorien-XP, 2) Heilungs-Buff/Animation | 📝 ausgearbeitet | 29.12.2026 | `TODO.md` Nutrition-Gamification |
 | C-14 | **P1 – jetzt** | QTooltipWrapper: moderner, theme-aware Tooltip nach Vorbild QMenuWrapper | ✅ umgesetzt (HUD-Test) | 28.12.2026 | `TODO.md` UI (Migration) |
+| C-17 | P2 – bald | Wiederverwendbare Klick-Hold-/Hover-Toolbar + Skilltree-Ausklappen | 📝 ausgearbeitet | 29.12.2026 | `TODO.md` Klick-Hold-Toolbar |
 | C-13 | **P1 – jetzt** | Buff-Fenster (HUD) auf `/buffs` + globaler Layer (Vorstufe Phase B) | ✅ umgesetzt | 28.12.2026 | `TODO.md` Game Loop |
 | C-11 | **P1 – jetzt** | Video-Mini-Player: frei verschiebbar + 8-fach skalierbar (4 Ecken + 4 Seiten) | 📝 ausgearbeitet | 26.12.2026 | `TODO.md` VideoPlayer |
 | C-12 | **P1 – jetzt** | Game Loop 1.0: Tagesloop & Tool-Verbindungen (Dailies/Storyline/Builder/Buffs) | 🚧 Phase 1 umgesetzt | 27.12.2026 | `TODO.md` Game Loop |
@@ -753,7 +756,7 @@ Reps-Weg bewusst ungleich/schneller (Reps sind anstrengender): Stufe 1 nach
 100 Reps. Der Buff startet sofort beim Erreichen und hält 15 / 30 / 60 Min
 (Stufe 1–3), Workout verlängert/refresh.
 
-**Workout-Verknüpfung – Entwurf (28.12.2026, noch nicht umgesetzt):**
+**Workout-Verknüpfung – Phase A umgesetzt (28.12.2026):**
 - **Quelle:** `storeWorkoutStatistics` bleibt Single Source of Truth; neue
   reine Trigger-Logik (`services/buffs/` o. ä.) leitet aus den heutigen
   Einträgen/Markern (`at`, `reps`, `duration`, `trainingType`, `sessionId`)
@@ -787,17 +790,95 @@ Reps-Weg bewusst ungleich/schneller (Reps sind anstrengender): Stufe 1 nach
 - **Guards:** `buffAnimationsEnabled === false` ⇒ Trigger-Logik no-op und
   Runtime leer; `trackingPeriod`/Zeitzone lokal; keine Doppelzählung bei
   `resyncCheckedVideo`; Performance nur bei Commit/Laden neu rechnen.
-- **Entschieden (28.12.2026):** Library-Tracks (`VideoLibraryContent`/
-  `WorkoutBuilderPage` → `trackVideo`), Skilltree-Video-Track
-  (`submitTrackVideo` → `trackSkillVideo`, nur `follow`/`knowledge`) und
-  Challenge-Buchungen (`trackChallengeEntry`) zählen mit (`knowledge`
-  ausgenommen). Wichtig: `storeWorkoutStatistics.trackVideo` speichert nur
-  `count`/Rewards, noch keinen `at`-Marker – für Live-/60-Min-Fenster und
-  Historie Marker/Zeitstempel ergänzen. Sets (`reps`) und Tutorial (`tutorial`)
-  sind beide echte Reps; Unterschied nur Sets×Reps-Chips/Gewicht vs. Nur-Reps-
-  Zähler – für Feuer zählen beide gleich als Reps.
+  Phase-A-Umsetzung: `services/buffs/workoutBuffBridge.js` (Feuer-Sync,
+  Heal-Stack mit Session-Tagesguard), `applyRepRewards`/`applyWorkoutRewards`
+  mit optionalem Multiplikator; seit 29.12.2026 gilt der Workout-Multiplikator
+  auf Charakter-XP (Bonus als `characterXpBonus` am Marker) und Skill-Mastery
+  bei Skill-Link, nicht auf Wissen/Skill-XP; Uncheck rechnet Feuer neu/entfernt es. Live-Zeit, manuelle Tracks und Overlay-Track
+  bleiben Phase B/C; Sitzen-Timer Todo.
+- **Entschieden (28.12.2026):** Phase A umfasst nur **Commit-Trigger** aus
+  Builder/Player-Checks (Follow/Sets/Reps; Live kommt mit dem Tracker in
+  Phase B). Heal-Stack in Phase A nur durch Builder-Workouts ≥ 10 Min
+  (Follow = Videolänge, Sets/Reps = Reps × s/Rep); Erweiterung in Phase B.
+  Manuelle Tracks (Library-/Skilltree-`trackVideo`,
+  Challenges) kommen erst in Phase B (inkl. Heal-Stack), ebenso das
+  Track-Video im Player-Overlay. Feuer-Multiplikator galt in Phase A nur auf
+  Mastery (Follow/Sets/Reps, nicht Wissen); seit 29.12.2026 zusätzlich auf
+  Charakter-XP aller Workouts (Wissen bleibt unberührt). Echte Wiedergabezeit wird aktuell nirgends
+  summiert (`VideoPlayer` sendet nur `progress` mit `currentTime`/`duration`);
+  dafür ist ein neuer Akkumulator nötig (nur bei `playing`, Pause/Seek raus).
+  `storeWorkoutStatistics.trackVideo` braucht später `at`-Marker. Sets (`reps`)
+  und Tutorial (`tutorial`) sind beide echte Reps; Unterschied nur
+  Sets×Reps-Chips/Gewicht vs. Nur-Reps-Zähler – für Feuer gleich.
 - **Offene Fragen:** Sitzen-Timer ist noch nicht angebunden (eigenes Todo;
-  Idee Sleep-Präsenzstatistik als grobe Näherung, ungenau).
+  Idee Sleep-Präsenzstatistik als grobe Näherung, ungenau). Später:
+  Track-Video am Anfang über die Player-Overlay-Toolbar aktivierbar machen
+  (statt nur am Ende), Minuten live zählen, Wahl Wissen/Workout (XP/Mastery),
+  damit Feuer/Heilung live greifen können (eigenes Todo; erstmal bestehendes
+  Track-Video behalten). Persistenz-Idee (Reload): `storeBuffRuntime` bekommt
+  einen neuen gerätelokalen Key (z. B. `hgc-buff-runtime`, Version 1) für
+  aktive Einträge (`buffId`, `startedAt`, `expiresAt`, `source`, Historie)
+  plus Tagesguard; beim Laden abgelaufene/ungültige Einträge verwerfen, Timer
+  neu starten, kein Sync/Backup (eigenes Todo).
+
+**Phase B – Echte Wiedergabezeit + Overlay-Track (umgesetzt 28.12./29.12.2026):**
+- **Tracker:** `VideoPlayer.vue` bekommt einen Wiedergabezeit-Akkumulator
+  (`playedSeconds`): zählt nur echte Wiedergabe-Deltas bei `playing`
+  (Play/Pause/Ende, Seek-Sprünge > ~2 s und Pausen zählen nicht), Reset bei
+  Video-/Sessionwechsel; `progress`-Payload liefert zusätzlich
+  `watchedSeconds`/`playing`. Kein neuer Storage – Sessionzustand lokal.
+- **Overlay-Toolbar (final):** Checkbox bleibt an ihrem Ort in der
+  Video-Player-Toolbar (mittig, Icons `mdi-checkbox-blank-outline` /
+  `mdi-checkbox-marked-outline`); nur bei aktivem Track erscheint direkt
+  daneben eine kleine Pill „● 12:34 · +45 Mastery“. Der Builder-Eintrag
+  bleibt in Phase B unverändert. Klick auf die Checkbox öffnet das Menü
+  (Follow along/Wissen starten, Erledigt buchen, Verwerfen); am Start wird
+  Workout/Mastery vs. Wissen/XP gewählt. Follow-/Workout-Minuten speisen
+  Feuer live (1/10/30 Min, Stufe springt sofort, ersetzt alte Stufe, Pause
+  >10 Min / 60-Min-Fenster laufen weiter); Wissen zählt nicht für Feuer.
+  Heal-Stack ab 10 Min aktiver Wiedergabe bei aktiver Heilung. Fokus-Buff
+  für Wissen/XP kommt erst Phase C.
+- **Live-Punkte vs. Commit + Summary (28.12.2026):** Während des Tracks
+  (Minuten oder Reps) laufen XP/Mastery, Buffs und Trigger **live** mit.
+  Erst „Erledigt buchen“ schreibt den Stand in die Statistik (inkl.
+  Multiplikator-Snapshot) und zeigt danach eine **Summary-Animation** mit
+  allen gesammelten Punkten, Achievements, Buffs usw. – Konzept/Animation
+  dafür gibt es noch nicht (eigenes Todo; siehe `TODO.md`).
+- **Runtime-Persistenz (29.12.2026 umgesetzt):** `hgc-buff-runtime`
+  (Version 1, gerätelokal, kein Sync/Backup) speichert aktive Einträge +
+  `healStackDate`; Laden prüft TTL/Buff-IDs, startet Timer neu; Buffs-aus
+  leert. Abbruch-Auto-Buchung + 10-s-Undo ist aktiv; Check-all erzeugt eine
+  Sammel-Summary mit gemeinsamem Undo.
+- **Buchung + Summary (Phase B, final):** Video-Ende oder Stopp bucht
+  automatisch (ohne Vorab-Dialog); danach erscheint die Summary als dunkle
+  Overlay-Karte mit 1,5-s-Count-up: XP/Mastery gesamt, Level-Ups,
+  getriggerte Buffs, Achievements; 10-s-Countdown, Buttons „Rückgängig“ /
+  „Schließen“, Reduced-Motion statisch. „Rückgängig“ nutzt einen
+  Commit-Snapshot (Marker + vorherige Heilungs-Stufe/Dauer), ruft
+  `untrackCheckedVideo` + `revertSkillRewards`, stellt Heal exakt wieder her
+  und rechnet Feuer per `registerWorkoutUncheck` neu; „Schließen“ beendet
+  nur die Animation, die Buchung bleibt. Abbruch (Video wechseln/schließen):
+  in Phase B verwerfen, live getriggerte Buffs bleiben; **später** (Todo)
+  automatisch buchen + Summary + 10-s-Rückgängig, damit nichts vergessen
+  wird. Reload verwirft den laufenden Live-Stand (Session-only); Session
+  halten später prüfen.
+- **Buchung:** Beim Beenden/Commit werden die tatsächlich gelaufenen
+  Wiedergabe-Minuten (statt Videolänge) gebucht; Multiplikator-Snapshot wie
+  Phase A. Die Wahl (Workout/Mastery oder Wissen/XP) passiert **am Anfang**
+  vor dem Track-Start; Minuten zählen passend zur Wahl. Workout/Mastery
+  aktiviert live Feuer; Wissen/XP soll später automatisch „Fokus“ aktivieren
+  (Gegenstück zu Feuer für kognitive Arbeit, eigenes Todo). Checkbox-Icons
+  bleiben (`mdi-checkbox-blank-outline` / `mdi-checkbox-marked-outline`);
+  Auswahlmenü (Workout/Mastery vs. Wissen/XP) erscheint bei Bedarf, Default
+  ist die manuelle Auswahl am Anfang. Automatische Vorauswahl anhand der
+  Video-Kategorie erst später (Todo, nicht Phase B). Pause/Seek zählen nicht,
+  nur echte `playedSeconds`.
+
+**Achievement-System (später, Entwurf 28.12.2026):** Eigene Erfolge/Meilensteine
+getrennt von Buffs (z. B. erste abgeschlossene Einheit, 7 Tage Streak,
+100 Reps, 10 Workouts). Werden im Workout-Summary als eigene Sektion
+angezeigt und beim „Erledigt buchen“/Commit ausgewertet; Achievement-Daten
+noch nicht vorhanden, Konzept/Todo vor Umsetzung ausarbeiten.
 
 **Buff-HUD-Tooltip (Trigger-Historie):** Beim Hover über eine HUD-Kachel
 zeigt der Tooltip, wodurch der Buff ausgelöst wurde – je Auslöser mit
@@ -858,6 +939,429 @@ Keine bestehenden Storage-Keys ändern; Template-IDs referenzieren
 **Offene Fragen:** wiederkehrend vs. nur aktuelle Woche (Default-Vorschlag:
 wiederkehrend), ob geplante Tage automatisch geladen/erinnert werden,
 Anbindung an Dailies/Quest-/Stats-Ziele und später an Glück/Streaks.
+
+---
+
+## C-17 – Wiederverwendbare Klick-Hold-/Hover-Toolbar (29.12.2026)
+
+**Status:** Konzept ausgearbeitet (29.12.2026), nicht umgesetzt. Verweis: `TODO.md` Klick-Hold-Toolbar.
+
+**Ziel:** Einen wiederverwendbaren Icon-Toolbar-Baustein nach dem Vorbild des
+Rating-Sterns bauen und im Skilltree zuerst für „Ausklappen“ einsetzen.
+Einklappen bleibt ein einzelner Klick; kein Menü/Toolbar nötig.
+
+### Analyse Bestand (Audio-/Video-Bibliothek)
+
+- **Eigene Komponente:** `components/music/MusicRatingStar.vue`; eingebunden in
+  `MusicLibraryContent.vue` und `video-library/VideoLibraryContent.vue` direkt in
+  der jeweiligen Zeile (nicht in `LibraryRowWrapper.vue` und kein generischer
+  Toolbar-Baustein).
+- **Geste:** `pointerdown` startet Pointer-Capture und 220-ms-Hold-Timer; hält man
+  oder zieht ≥6 px nach links, öffnet `QMenuWrapper` links vom Stern (persistent,
+  `no-parent-event`). `pointermove` trifft den Stern unter dem Zeiger per
+  `getBoundingClientRect`-Hit-Test inkl. Vorschau; `pointerup` löst den
+  getroffenen Wert aus und unterdrückt den Folge-Click (120 ms).
+- **Klick:** Ohne Geste toggelt der Hauptstern 0/5; Menüsterne sind bisher nur
+  Fallback-Klick. Tooltip gibt es nur am Hauptstern; Menüsterne haben nur
+  `aria-label`; Hover öffnet nichts.
+
+### UI/Erlebnis (neue Toolbar)
+
+- **Trigger + Fläche:** Bestehender Skilltree-Chevron bleibt Trigger; Toolbar
+  erscheint als kompakte, einzeilige Icon-Leiste (28–32 px Buttons, nur Icons,
+  keine Labels/Descriptions) seitlich am Trigger, visuell auf `QMenuWrapper`
+  (persistent, `no-parent-event`) und Tooltip auf `QTooltipWrapper` (C-14).
+- **PC (Maus):** Hover über dem Trigger öffnet nach kurzer Hover-Absicht
+  (~150 ms); Klick auf ein Icon führt aus; zusätzlich funktioniert Halten +
+  Ziehen auf ein Icon + Loslassen. Hover auf Icon zeigt nach ~300 ms Tooltip.
+- **Android/Touch:** Empfehlung **Tap-Hold + Drag-Release**: ~220–250 ms halten
+  öffnet die Toolbar, Finger auf Icon ziehen (Highlight + Tooltip nach 300 ms),
+  Loslassen führt aus. Wird ohne Icon losgelassen, bleibt die Toolbar angepinnt
+  und ein zweiter Tap führt aus (Fallback für kleine Ziele). Einfacher Tap ohne
+  Hold bleibt die Standardaktion; außerhalb/Esc schließt ohne Ausführung.
+- **Tooltip:** Nur bei Hover bzw. Tap-Hold auf Icon/Button, Delay ~300 ms,
+  Reset beim Icon-Wechsel; kein Tooltip-Spam beim schnellen Durchziehen.
+- **Skilltree:** Eingeklappt → Toolbar mit Ausklapp-Optionen (vorhandene Events
+  `expand-keep-folded`, `expand-one-level`, `expand-all`, `expand-tree`,
+  `expand-folded`); ausgeklappt → Klick klappt direkt ein, keine Toolbar.
+  Vorschlag: Kernoptionen als Icons; `foldedDescendants` zunächst über ein
+  Overflow-Icon mit bisherigem Listenmenü, damit die Zeile kurz bleibt.
+  **Finale Labels/Reihenfolge:** „Eine Ebene ausklappen“, „Ganzen Zweig ausklappen
+  (außer manuell zugeklappte)“, „Ganzen Zweig ausklappen“, „Ganzen Tree ausklappen“;
+
+### Technik
+
+- **Neue Komponente (Vorschlag `components/button/HoldDragToolbar.vue`):**
+  Trigger-Slot + `items: [{id, icon, label, disabled?, active?}]`, `placement`
+  (`left`/`right`/`top`/`bottom`, Auto-Flip am Viewport-Rand), Delay-Props
+  (`holdDelay`, `hoverDelay`, `tooltipDelay`), Emits `select(item)`/`open`/`close`;
+  kapselt Hover-, Hold-, Drag-, Hit-Test-, Pointer-Capture-, Click-Suppress- und
+  Cleanup-Logik (angelehnt an `MusicRatingStar.vue`).
+- **Einbindung:** `NodeBranchControls.vue` bindet Toolbar für den eingeklappten
+  Zustand ein; `SkillExpandMenu.vue` bleibt zunächst für Fold-Einzelitems/Overflow
+  oder wird später ersetzt. Die bestehenden Expand-Handler in `SkillTree.vue`
+  bleiben unverändert (inkl. Undo-Historie).
+- **Guards/Risiken:** `touch-action: none` am Trigger, Primary-Button-Guard,
+  Pointer-Capture, Listener/Timer bei Unmount/blur/Esc aufräumen; kein
+  Text-Select/Kontextmenü; Toolbar darf Canvas-Pan/Drag/Doppel-/Triple-Click
+  nicht stören; Hover-zu-Toolbar-Übergang braucht kurze Grace-Zeit; reduzierte
+  Bewegung respektieren; Tooltips nur ARIA-Ergänzung, `aria-label` bleibt.
+  Keine Storage-/Datenmodell-Änderung.
+
+### Offene Fragen (C-17)
+
+1. Android: Hybrid (Tap-Hold + Drag-Release, Release ohne Icon pinnt Toolbar für
+   zweiten Tap) umsetzen? Vorschlag: ja.
+2. Einfacher Klick auf eingeklappten Chevron: direkt Standard ausklappen
+   (Vorschlag) oder weiter Menü/Toolbar öffnen?
+3. Fold-Einzelitems: Overflow-Icon mit bisherigem Listenmenü (Vorschlag) oder
+   alle als eigene Icons in der Toolbar?
+4. `MusicRatingStar.vue` später ebenfalls auf den generischen Baustein
+   umstellen oder zunächst unverändert lassen? Vorschlag: separat später.
+
+---
+
+## C-18 – Nutrition-Gamification: Kalorien-XP & Heilungs-Buff (29.12.2026)
+
+**Status:** 📝 Konzept ausgearbeitet, 29.12.2026 – nicht umgesetzt.
+**Reihenfolge:** 1) XP aus Kalorien, 2) Heilungs-Buff + Eintrags-Feedback-Animation aus Kalorien.
+**Ziel:** Der Nutrition-Tracker bekommt dieselbe Gamification wie der Workout
+Builder: Eintragen von Essen gibt Charakter-XP nach Kalorien und speist den
+Heilungs-Buff (Versorgen). Manuelle Video-/Skilltree-Tracker bleiben geparkt.
+
+### Ist-Stand (geprüft)
+
+- `hgc-nutrition` speichert Tage mit `food`-/`recipe`-Einträgen (`grams`,
+  Rezept-Snapshot), `target.calories` (Tagesziel) und eigene Foods; Tageswerte
+  kommen über `storeNutrition.getTotals()` (BLS-/Recipe-Kalorien asynchron).
+- Charakter-XP wird in `useCharacterStats` abgeleitet; Ernährung zählt dort
+  aktuell über `foodReps` (Portionsstaffel) und `recipes` (Minuten) – **nicht**
+  über Kalorien. `todayMetrics.collectCharacterXpToday` und
+  `useCharacterHistory` spiegeln dieselbe Formel.
+- Buff-Runtime (`storeBuffRuntime`, `hgc-buff-runtime`, device-lokal) +
+  Katalog enthalten Heilungsstufen: `heal-well` (45 Min), `heal-rays` (90 Min),
+  `heal-dawn` (3 h), Kategorie „Heilung“; `BuffRuntimeLayer` rendert die
+  `HealOverlay`-Animationen/HUD automatisch. `buffAnimationsEnabled` ist der
+  globale Schalter; ohne ihn bleibt die Runtime leer.
+- Workout-Seite nutzt Heilung bereits: Workout ≥ 10 Min erhöht eine aktive
+  Heilung +1 Stufe (max. 1×/Tag, `healStackDate`); noch keine
+  Nutrition-Trigger-Logik vorhanden.
+
+### Teil 1 – XP aus Kalorien (zuerst)
+
+**Idee & Formel**
+
+- Neue Währung bleibt **Charakter-XP** (universelle Basispunkte), keine
+  Skill-/Mastery-Verknüpfung in dieser Phase.
+- Vorschlag: **1 XP pro 10 kcal**, auf den Eintrag gerundet:
+  `xp = Math.round(kcal / 10)` (Beispiele: 100 kcal = 10 XP, 500 kcal = 50 XP,
+  2000 kcal = 200 XP). Einträge mit 0/fehlenden Kalorien geben 0 XP.
+- XP hängt nur an den Kalorien des Eintrags, nicht am Tagesziel; Rezepte und
+  Lebensmittel gleich behandeln.
+
+**UI/Erlebnis**
+
+- Nach positivem Eintragen zeigt die bestehende XP-Animation am Auslöser
+  (`useSkillTrackingFeedback` → `FloatingRewardLayer`) `+X XP`; die bisherige
+  Toast-Meldung bleibt.
+- Eintragszeile kann dezent `+X XP` als Chip zeigen (optional), Tageskopf
+  optional „heute +X XP“.
+- Bearbeiten mit positiver Differenz zeigt die Differenz (`+X XP`); Kürzen/
+  Löschen nimmt XP still zurück (keine negative Animation).
+
+**Daten & Technik**
+
+- **Snapshot am Eintrag:** `kcal` (Integer) und `xp` (Integer) optional am
+  `food`-/`recipe`-Eintrag in `hgc-nutrition` speichern. Kein neuer Storage-Key,
+  Schema bleibt rückwärtskompatibel (Sync/Backup tragen Felder automatisch).
+- Zentraler reiner Helfer (z. B. `services/nutrition/nutritionRewards.js`):
+  `caloriesToXp(kcal)`, `resolveEntryCalories(entry, foods)`,
+  `refreshEntryRewards(entry, foods)`; von allen Mutationswegen aufrufen:
+  `addEntry`, `addRecipeEntry`, `updateEntry` (Gramm), Rezept-Zutaten ändern,
+  `removeEntry`, `resetDay`. Bei Recipe-Einträgen Kalorien aus Snapshot-Zutaten
+  skalieren.
+- Statistik: `useCharacterStats` ersetzt für neue Einträge `foodReps`/`recipes`
+  durch eine Quelle „Ernährung (Kalorien-XP)“ (Summe `entry.xp`); gleiche Summe
+  in `collectCharacterXpToday` und `useCharacterHistory`. Alte Einträge ohne
+  `xp` behalten per Fallback die bisherige Portions-/Rezept-Formel (pro Eintrag
+  genau eine Regel, keine Doppelzählung). `SystemMapPage`-Formel entsprechend
+  nachziehen.
+- Keine doppelte Buchung: Ein Eintrag zählt einmal (Snapshot); Bearbeiten
+  ersetzt den Snapshot atomar.
+
+**Guards/Risiken**
+
+- Kalorien/Snapshot fehlen (alter Eintrag, unbekanntes Food, Rezept gelöscht):
+  Fallback-Formel bzw. 0 XP, niemals doppelte Buchung.
+- Kalorien über Tagesziel: XP bleibt zunächst an kcal gekoppelt (offene Frage
+  Cap); kein Mastery, keine Buffs in Teil 1.
+- Snapshot macht Alt-Tage stabil gegenüber Katalogänderungen; beim Sync werden
+  die Felder mitübertragen. Heutige Anzeige nutzt weiterhin Live-Kalorien.
+
+### Teil 2 – Heilungs-Buff & Animation aus Kalorien (danach)
+
+**Idee & Stufen**
+
+- Heilung koppelt an die **heutigen** Kalorien relativ zu
+  `target.calories` (nur wenn Tagesziel > 0):
+  - Stufe 1 ab **5 %** → `heal-well`, 45 Min
+  - Stufe 2 ab **15 %** → `heal-rays`, 90 Min
+  - Stufe 3 ab **30 %** → `heal-dawn`, 180 Min
+- Jede Mahlzeit mit positivem Kalorienzuwachs aktiviert/refresht die
+  passende Stufe; höhere Stufe ersetzt die niedrigere. Vergangene/ausgewählte
+  andere Tage triggern keinen Live-Buff (XP dort ja).
+
+**UI/Erlebnis**
+
+- Neue/erhöhte Heilung: bestehende `HealOverlay`-Animation läuft über
+  `BuffRuntimeLayer` (Stufen-Variante), HUD-Kachel erscheint/wechselt mit Boom.
+  Nutrition-Tracker zeigt zusätzlich eine kompakte Statuszeile/Progress:
+  „Heilung Stufe 2 · noch X kcal bis Stufe 3 · Restzeit Y Min“.
+- Gleiche Stufe erneut: Dauer wird refresht, aber nur dezenter HUD-Puls statt
+  voller Screen-Animation (kein Spam bei vielen kleinen Einträgen).
+- `prefers-reduced-motion`: statische HUD-/Textanzeige, keine Overlay-Animation.
+- Optional HUD-Tooltip-Historie („1 × 200 kcal“, „Workout +1 Stufe“) wie im
+  Buff-Konzept C-15.
+
+**Daten & Technik**
+
+- Neuer Bridge-Service `services/buffs/nutritionBuffBridge.js` (analog
+  `workoutBuffBridge.js`): wird nach jeder lokalen Nutrition-Mutation mit
+  `{dateKey, kcalBefore, kcalAfter}` aufgerufen (zentral in der Nutrition-Page/
+  Mutation, inkl. Rezept-Zutaten); keine neue Persistenz, Runtime bleibt
+  `hgc-buff-runtime`.
+- Trigger nur bei `dateKey === today` und `kcalAfter > kcalBefore`; Stage aus
+  `kcalAfter / target.calories`; `runtime.activate(stageId, {durationMs,
+  source:'nutrition', triggerKey:'nutrition:'+dateKey})`.
+- Reduzieren/Löschen/Reset am heutigen Tag: Basis-Stufe neu berechnen; Stufe
+  absenken bzw. bei < 5 % deaktivieren (nicht rückwirkend, aber aktueller Tag
+  folgt den Einträgen). Bei gleicher/gesunkener Stufe keine Dauer verlängern.
+- **Workout-Stack:** Basis = Kalorien-Stufe; effektive Stufe =
+  `min(3, basis + 1)` solange heute gestapelt und Basis > 0; nach Wegfall der
+  Basis (z. B. Eintrag gelöscht) muss der Stack sauber neu bewertet werden.
+- Reload/Sync/Import/Seitenwechsel dürfen den Buff nicht neu auslösen – nur
+  die TTL in `hgc-buff-runtime` läuft weiter; keine Trigger aus abgeleiteten
+  Totals beim Laden.
+
+**Guards/Risiken**
+
+- `buffAnimationsEnabled === false`: keine Runtime-Einträge/Animationen; Bridge
+  ist no-op, bestehende Runtime leert wie bisher.
+- `target.calories <= 0` oder fehlende Kalorien: kein Heilungs-Trigger, Hinweis
+  im UI (Tagesziel setzen); XP läuft trotzdem nach kcal.
+- Kein Doppel-Trigger durch Sync/Reload, Statistik-Navigation oder
+  Tageswechsel; nur lokale Mutationen am heutigen Tag.
+- Snack-Spam: gleiche-Stufe-Refresh verlängert, animiert aber nur dezent;
+  optional Mindest-Kalorien/„Mahlzeit“-Regel offen.
+- Heilung bleibt „sanft“ (keine Bestrafung); Schaden/Erschöpfung über Kalorien
+  ist nicht Teil dieses Konzepts.
+
+### Teil 3 – Eintrags-Feedback-Animation (zusätzlich zu XP & Buff)
+
+**Idee (29.12.2026 ergänzt, Regel abgestimmt):** Jeder gespeicherte
+Nutrition-Eintrag gibt neben dem XP-Float (`+X XP`) ein kurzes
+Heilungs-Feedback als Animation – unabhängig davon, ob dadurch ein
+Heilungs-Buff startet/steigt. Vorerst nur zwei Varianten:
+
+- **HE1 (`neon`)** – kleines Heilungs-Feedback, **immer pro Food-Eintrag**
+  (normales Lebensmittel) mit Kalorien > 0, unabhängig von Buff-Stufe/
+  Tagesziel.
+- **HE1+2 (`neon-aqua`)** – größeres Heilungs-Feedback **pro Rezept-Eintrag**
+  (angelegtes Ganzes/Meal), ebenfalls unabhängig von kcal/Buff.
+- **Entschieden (29.12.2026):** Keine kcal-Schwelle für einzelne Foods
+  (einzelne Zutaten erreichen selten 20 % Tagesziel; Rezepte decken das Meal
+  ab). Keine Timer-Regel (3 Einträge/Stunde o. ä.). Pro Eintrag genau **eine**
+  Variante: Rezept → HE1+2, sonst HE1.
+
+**Regeln**
+
+- Pro neuem Eintrag oder positiver Gramm-Erhöhung genau ein kurzes Feedback
+  (keine Animation bei Kürzen/Löschen/Reset, kein Reload-/Sync-Replay).
+- Unabhängig vom Buff-Overlay (`BuffRuntimeLayer`): Buff-Animation bleibt
+  Neu-/Hochstufung vorbehalten; das Eintrags-Feedback ist eine kurze,
+  leichtere Schicht (Queue/Spam-Schutz, z. B. schnelles Nachfeuern nicht
+  stapeln).
+- Schalter: respektiert `buffAnimationsEnabled`; bei
+  `prefers-reduced-motion` nur statischer XP-/Kurzhinweis.
+- Schwellen/HE-Varianten als Konstanten im Nutrition-Feedback-Service, später
+  konfigurierbar.
+
+### Entschieden (29.12.2026)
+
+- **XP:** `1 XP / 10 kcal`, **ohne Cap** (auch über Tagesziel); Snapshot am
+  Eintrag; Legacy-Fallback wie vorgeschlagen (Portions-/Rezeptformel für alte
+  Einträge ohne `xp`), sofern nichts anderes entschieden wird.
+- **Heilung:** Kürzen/Löschen/Reset senkt bzw. deaktiviert den Heilungs-Buff
+  sofort (wie Workout-Uncheck; zurückgenommene Kalorien zählen nicht mehr);
+  jeder positive Eintrag refresht/aktualisiert die passende Stufe; gleiche
+  Stufe = dezenter HUD-Puls (kein Vollbild-Spam).
+- **Eintrags-Feedback:** HE1 pro Food-Eintrag, HE1+2 pro Rezept; keine
+  kcal-/Timer-Hochstufung.
+- **Über Mitternacht:** Heilung läuft über TTL normal aus (kein Tages-Reset-
+  Zwang).
+
+### Offene Fragen (C-18)
+
+1. Alte Einträge ohne Snapshot: Fallback-Portionsformel (Vorschlag, Default)
+   oder einmalige Kalorien-Nachberechnung?
+2. Verknüpfung zu Skilltree (z. B. „Rezepte“-Skill) jetzt oder später?
+3. Verhalten bei schnellen Mehrfach-Einträgen: Animations-Queue oder letzter
+   Eintrag gewinnt?
+4. HUD-Trigger-Historie („1 × 200 kcal“) in Phase 2 oder später?
+
+### Umsetzungsphasen (Vorschlag)
+
+- **N1 – Kalorien-XP:** Helper + Snapshots in Store-Mutationen, Statistik/
+  Heute/History/SystemMap, XP-Animation, Legacy-Fallback, Doku/Guards.
+- **N2 – Heilungs-Buff:** Bridge + Runtime-Trigger/Recompute/Stack-Guard,
+  Heal-Animation/Refresh-Regel, Nutrition-Statuszeile, Doku/Guards.
+- **N3 – Polish:** HUD-Historie, Tages-/Meal-Feinschliff, optionale Raten/
+  Caps; manuelle Video-/Skilltree-Tracker bleiben separat geparkt.
+
+**Todo-Verweis:** `TODO.md` → „Nächster Fokus – Nutrition-Gamification“.
+
+---
+
+## C-19 – Storyline „Real Life HUD“: Spieler-HUD mit Keybind-Leisten (29.12.2026)
+
+**Status:** 📝 Konzept (Feature-Idee für später), 29.12.2026 – nicht umgesetzt.
+**Ziel:** Die Storyline bekommt eine zweite, umschaltbare Ansicht
+(„Real Life HUD“): statt reiner Schnellstart-Buttons eine WoW-artige
+Aktions-/Navigationsleiste unten und rechts, komplett mit Keybinds. Der
+User kann Alltag direkt über das HUD tracken (essen, gehen, Rad fahren,
+Workout …), bekommt XP/Buffs/Animationen und kann Werkzeuge per Taste
+öffnen – Storyline wird zur zentralen Kommandozentrale.
+
+### UI/Erlebnis
+
+- **Umschalter:** `BtnTabs`/Toggle in der Storyline (Header oder Settings)
+  „Klassisch ↔ Real Life HUD“; klassische Ansicht bleibt unverändert.
+  Empfehlung: zuerst nur innerhalb der Storyline-Seite, später optional
+  global über den MainLayout-Rahmen.
+- **HUD-Layout (Storyline):**
+  - Mitte: bestehender Storyline-Verlauf/Feed (unverändert) mit
+    dezenten Aktions-Einträgen („Walk · +1 Min“, „+20 XP“, Buff-Hinweis).
+  - **Unten: Aktionsleiste (max. 10 Slots)** – „Do“-Slots für direktes
+    Tracken/Kurzkommandos, WoW-artig mit Icon, Keybind-Badge, gedrückter
+    Animation, Zähler/Counter (z. B. 10 × W = 10 Min), Cooldown/Buff-Glow.
+  - **Rechts: Navigationsleiste (max. 10 Slots)** – „Go“-Slots für
+    Seiten/Tools (Video Library, Audio Library, Journal, File Links,
+    Profil, Home, Workout Builder, Nutrition, Statistik …).
+  - Optional oben/über dem Feed: kompakte Statusleiste (Level/XP/Buffs),
+    bestehende Buff-HUD bleibt global sichtbar; XP/Buff-Animationen
+    (FloatingRewards, BuffRuntimeLayer) werden bewusst mitgenutzt.
+- **Slot-Defaults (Vorschlag, frei belegbar/umbindbar):**
+  - Unten: `E` Eat (Nutrition quick-add), `W` Walk, `C` Cycle, `R` Run,
+    `T` Train, `H` Hike, `D` Drive, `B` Workout, `S` Sleep, `L` Learn/Focus.
+  - Rechts: `V` Video Library, `A` Audio Library, `J` Journal,
+    `F` File Links, `P` Profil, `O` Home, `K` Workout Builder,
+    `N` Nutrition, `I` Statistik, `U` Challenges/Tools.
+  - Wichtig: `W` = Walk-Beispiel (10× drücken → 10 Min), `J` = Journal;
+    finale Belegung/Defaults werden im Keymap-Konzept geklärt.
+- **Presse-Feedback:** kurzer Icon-Bounce + Zähler-Bubble am Slot
+  (`+1 Min` / `10 Min`), XP-Float am Slot (`useSkillTrackingFeedback`),
+  Buff-Animation über bestehende Layer; Tastatur-Key-Hinweis im Tooltip.
+- **Mobile/Touch:** untere Leiste horizontal scrollbar/2-reihig, rechte
+  Leiste als einklappbarer Drawer/Seitenstreifen; Tap = Aktion, langer
+  Druck = Slot-Menü/Alternativen (z. B. 5 Min); Vibration optional.
+
+### Interaktion & Keybinds
+
+- **Keybind-Layer:** nutzt den bestehenden `keybindService`
+  (`registerKeybind`), dynamisch aus der HUD-Konfiguration generiert.
+  Aktiv nur, wenn HUD-Ansicht aktiv und kein Input/Dialog/Menü offen
+  (`allowInInput/Dialog/Menu: false`), `ignoreRepeat: true` für
+  Mehrfach-Press-Aktionen (Halten erzeugt keine Flut). Konfliktprüfung/
+  Warnung bei belegten Kombinationen; HUD-Keymap im Keybind-Hilfe-Dialog
+  sichtbar.
+- **Mehrfach-Press / Batch-Tracking:** `W` 10× = +10 Min Walk:
+  - jeder bewusste Press erhöht lokalen Zähler (+1 Min Standard; optional
+    `Shift` = 5 Min oder konfigurierbarer Schritt);
+  - nach kurzer Idle-Zeit (z. B. 2–5 s) oder Slot-/Seitenwechsel wird
+    **ein** Aktivitäts-Eintrag über die zentrale Track-Funktion gebucht
+    (`hgc-activities`, `kind:'walk'`, `durationSeconds`);
+  - sichtbarer Zähler + „Rückgängig“-Pill für den letzten Batch; kein
+    Eintrag pro Einzelpress (weniger Spam/Statistik-Rauschen);
+  - pro Slot definierbar: `repeatable` (Walk/Cycle/Run/Train/Hike/Drive)
+    vs. `instant` (Eat öffnet Quick-Add, Sleep öffnet Sleep-Tracker,
+    Workout startet/öffnet Builder, Navigation pusht Route).
+- **Zentrale Aktionen:** Ein gemeinsamer Action-Registry/Service
+  (`data/storylineHudActions.js` + `services/hud/hudActions.js` oder
+  ähnlich) kapselt alle Handler und ruft bestehende Stores/Services auf
+  (Nutrition, Activities, Workout, Sleep, Router, Skilltree). Storyline-
+  Intents, Quick-Buttons und HUD nutzen dieselben Funktionen – keine
+  doppelte Tracking-Logik. Buffs/XP/Heilung greifen automatisch über die
+  bestehenden Bridges (z. B. Nutrition-XP/Heilung aus C-18).
+
+### Technik & Daten
+
+- **UI-Bausteine:** `StorylineHud.vue` (Layout), `HudActionBar.vue`
+  (unten, 10 Slots), `HudNavRail.vue` (rechts, 10 Slots), `HudSlot.vue`
+  (Icon, Badge, Zähler, Tooltip, Edit-/Slot-Menü, Animation); HUD-Ansicht
+  in `StorylinePage` über `layoutMode`/Boolean umschalten; klassischer
+  Verlauf/Composer bleibt dieselbe Basis.
+- **Konfiguration:** Slot-Belegung + Keybinds max. 10/10, leere Slots
+  erlaubt, Edit-Modus (Picker aus Registry, Key-Capture, Reset auf
+  Default). Empfehlung: gerätespezifisch in `hgc-config` (UI-Präferenz,
+  kein Sync) oder im Storyline-Store; endgültige Ablage offen.
+- **Persistenz bestehender Daten:** keine neuen Storage-Keys nötig;
+  Track-Aktionen schreiben in die vorhandenen Stores; HUD-Zustand
+  (Zähler/Undo) bleibt Session-lokal.
+- **Bestehende Ansichten:** klassische Storyline-Schnellzugriffe bleiben
+  in der klassischen Ansicht erhalten; im HUD-Modus werden sie durch
+  die Leisten ersetzt/ausgeblendet; Settings-Menü bekommt HUD-Abschnitt.
+
+### Phasen (Vorschlag)
+
+- **H1 – Grundgerüst:** Umschalter „Klassisch/HUD“, starre untere/obere
+  Beispiel-Belegung, Navigation per Klick/Keybind, einfache
+  Repeat-Aktionen (`W` Walk → 10 Min Batch) über zentrale Function,
+  Zähler + Undo, klassische Ansicht unangetastet.
+- **H2 – Konfiguration & Ausbau:** Edit-Modus (Slot-Picker, Key-Capture,
+  Reset), Eat-Quick-Add, Sleep/Workout/Focus/Navigation, XP-/Buff-/
+  Heal-Animationen am Slot, Storyline-Feed-Einträge, Mobile-Layout.
+- **H3 – HUD-Shell:** optionale globale HUD-Leisten außerhalb der
+  Storyline, Status-/Buff-Leisten, mehr Tool-Slots, ggf. Ausblenden
+  klassischer Tools/Navigation („alles über HUD + Storyline-Historie“).
+
+### Guards/Risiken
+
+- Keybinds dürfen Texteingaben, Dialoge, Menüs, Player-Shortcuts und
+  bestehende Skilltree-Keybinds nicht kapern; nur im aktiven HUD-Modus,
+  Konfliktcheck, `ignoreRepeat`; keine Aktion bei geöffnetem Dialog.
+- Doppelbuchung vermeiden: Batching/Idle-Commit, Undo, keine parallele
+  Buchung über Quick-Button und HUD; zentrale Handler.
+- Track-Aktionen müssen bestehende Guards respektieren (z. B. keine
+  Heilung ohne Tagesziel, `buffAnimationsEnabled`, Sync/Reload-Trigger).
+- Fehlkonfiguration (gleiche Taste doppelt, Slot leer, gelöschte Seite)
+  sauber abfangen; Defaults zurücksetzbar; Touch/kleine Screens ohne
+  Überlappung mit Composer/Buff-HUD.
+- Kein Zwang: klassische Ansicht bleibt komplett funktionsfähig; HUD ist
+  Option, kein Ersatz für bestehende Tools/ToolsPage.
+
+### Offene Fragen (C-19)
+
+1. Umschalter nur in der Storyline oder global (Header/Quick-Settings)?
+   Persistenz gerätespezifisch (`hgc-config`) oder im Storyline-Store?
+2. Sollen die Leisten in H1 nur in der Storyline sichtbar sein oder
+   sofort global über `MainLayout`?
+3. Finale Default-Belegung (10 unten/10 rechts) und Tastenkonflikte;
+   sollen Tasten frei umbelegbar sein, inkl. Modifier (Shift+W = 5 Min)?
+4. Batch-Fenster/Verhalten: Idle 2–5 s, ein Eintrag pro Batch; Undo nur
+   letzter Batch oder Verlauf? Maximale Presses/Minute?
+5. Welche Slots sind „instant“ (Eat/Sleep/Workout/Navigation) und welche
+   „repeatable“ (Walk/Cycle/Run/Train/Hike/Drive)? Standard-Schritt +1 Min
+   bestätigen?
+6. Sollen Aktionen automatisch Storyline-Feed-Einträge erzeugen (z. B.
+   „Walk +10 Min“) oder nur XP/Buffs/Toast?
+7. Eat-Slot: direkt Compact-Dialog (Suche + Menge) oder Navigation zur
+   Nutrition-Page? `J` Journal nur Navigation oder auch letzte Einträge?
+8. HUD-Statusleiste (XP/Level/Buffs) in H1 nötig oder später?
+9. Mobile: untere Leiste scrollbar vs. 2 Reihen; rechte Leiste Drawer?
+10. Langfristig klassische Tools ausblenden (HUD als Haupt-Shell) oder
+    immer als Alternative zugänglich lassen?
+
+**Todo-Verweis:** `TODO.md` → „Feature-Idee – Storyline Real Life HUD (später)“.
 
 ---
 

@@ -50,7 +50,7 @@ import {
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
-// Verlauf für Strg+Z / Strg+Y (Skilltree + Storyline-Chat): 1–100 Schritte.
+// Verlauf für Strg+Z / Strg+Y (Storyline-Chat): 1–100 Schritte.
 export const EDITOR_HISTORY_LIMIT_DEFAULT = 10
 export const EDITOR_HISTORY_LIMIT_MAX = 100
 

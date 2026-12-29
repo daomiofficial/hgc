@@ -104,7 +104,7 @@ function readGitCommits() {
 function renderCommitBlock(commit, explanation) {
   const lines = [
     `<!-- hgc-commit:${commit.hash} -->`,
-    `### ${commit.short} · ${commit.date}`,
+    `### ${commit.version} · ${commit.date}`,
     commit.message
   ]
 
@@ -131,6 +131,39 @@ function writeIfChanged(path, content) {
   }
 }
 
+function readPackageVersionsByCommit() {
+  const versions = new Map()
+  let hashes = []
+
+  try {
+    hashes = execFileSync(
+      'git',
+      ['log', '--format=%H', '--', 'frontend/package.json'],
+      {cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024}
+    ).split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  } catch {
+    return versions
+  }
+
+  for (const hash of hashes) {
+    try {
+      const pkg = JSON.parse(execFileSync(
+        'git',
+        ['show', `${hash}:frontend/package.json`],
+        {cwd: root, encoding: 'utf8', maxBuffer: 1024 * 1024}
+      ))
+
+      if (pkg?.version) {
+        versions.set(hash, String(pkg.version))
+      }
+    } catch {
+      // Einzelner Commit ohne lesbare package.json ignorieren.
+    }
+  }
+
+  return versions
+}
+
 function main() {
   const explanations = new Map()
 
@@ -151,8 +184,36 @@ function main() {
     return
   }
 
-  const recent = commits.slice(0, RECENT_COMMIT_LIMIT)
-  const older = commits.slice(RECENT_COMMIT_LIMIT)
+  let currentVersion = '0.0.0'
+  let totalCommits = commits.length
+
+  try {
+    const pkg = JSON.parse(readFileSync(resolve(root, 'frontend/package.json'), 'utf8'))
+    currentVersion = String(pkg?.version || currentVersion)
+    totalCommits = Number(execFileSync(
+      'git',
+      ['rev-list', '--count', 'HEAD'],
+      {cwd: root, encoding: 'utf8'}
+    ).trim()) || commits.length
+  } catch {
+    // Fallback: Version 0.0.0 + Commit-Index als Build-Nummer.
+  }
+
+  const packageVersions = readPackageVersionsByCommit()
+  let runningVersion = currentVersion
+  const versionedCommits = commits.map((commit, index) => {
+    if (packageVersions.has(commit.hash)) {
+      runningVersion = packageVersions.get(commit.hash)
+    }
+
+    return {
+      ...commit,
+      version: `V${runningVersion}.${Math.max(1, totalCommits - index)}`
+    }
+  })
+
+  const recent = versionedCommits.slice(0, RECENT_COMMIT_LIMIT)
+  const older = versionedCommits.slice(RECENT_COMMIT_LIMIT)
 
   const changelog = [
     '# Changelog',

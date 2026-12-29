@@ -16,6 +16,8 @@ import {
   BUFF_PREVIEW_DURATION_MS,
   getBuffById
 } from '@/data/buffs/buffCatalog'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 import {useStoreConfig} from '@/stores/storeConfig'
 
 const TICK_MS = 200
@@ -28,7 +30,66 @@ export const useStoreBuffRuntime = defineStore('storeBuffRuntime', () => {
 
   const active = ref([])
   const now = ref(Date.now())
+  const healStackDate = ref('')
   let tickTimer = null
+  let loaded = false
+
+  function getHealStackDate() {
+    return healStackDate.value
+  }
+
+  function setHealStackDate(value) {
+    healStackDate.value = String(value || '')
+    saveRuntime()
+  }
+
+  function saveRuntime() {
+    if (!loaded) {
+      return
+    }
+
+    storageService.save(STORAGE_KEYS.buffRuntime, {
+      version: 1,
+      entries: active.value.map(entry => ({...entry})),
+      healStackDate: healStackDate.value
+    }).catch(() => {})
+  }
+
+  async function loadStore() {
+    try {
+      await config.ready
+    } catch {
+      // Config-Store nicht verfügbar → Defaults nutzen.
+    }
+
+    try {
+      const saved = await storageService.load(STORAGE_KEYS.buffRuntime)
+      const entries = Array.isArray(saved?.entries) ? saved.entries : []
+      const current = Date.now()
+
+      active.value = entries.filter(entry => {
+        const buff = getBuffById(entry?.buffId)
+        const expiresAt = Number(entry?.expiresAt)
+
+        return config.settings.buffAnimationsEnabled === true &&
+          Boolean(buff) &&
+          Number.isFinite(expiresAt) &&
+          expiresAt > current
+      })
+      healStackDate.value = typeof saved?.healStackDate === 'string'
+        ? saved.healStackDate
+        : ''
+      now.value = current
+
+      if (active.value.length) {
+        startTimer()
+      }
+    } catch {
+      // Beschädigte Runtime-Daten ignorieren; Memory-Runtime startet leer.
+    } finally {
+      loaded = true
+    }
+  }
 
   // endregion STATE
 
@@ -57,6 +118,7 @@ export const useStoreBuffRuntime = defineStore('storeBuffRuntime', () => {
 
     if (next.length !== active.value.length) {
       active.value = next
+      saveRuntime()
     }
 
     if (!active.value.length) {
@@ -135,6 +197,7 @@ export const useStoreBuffRuntime = defineStore('storeBuffRuntime', () => {
 
     now.value = startedAt
     startTimer()
+    saveRuntime()
 
     return entry
   }
@@ -147,6 +210,7 @@ export const useStoreBuffRuntime = defineStore('storeBuffRuntime', () => {
     }
 
     active.value = next
+    saveRuntime()
 
     if (!next.length) {
       stopTimer()
@@ -157,6 +221,7 @@ export const useStoreBuffRuntime = defineStore('storeBuffRuntime', () => {
     active.value = []
     stopTimer()
     now.value = Date.now()
+    saveRuntime()
   }
 
   /**
@@ -200,13 +265,18 @@ export const useStoreBuffRuntime = defineStore('storeBuffRuntime', () => {
 
   // endregion ACTIONS
 
+  const ready = loadStore()
+
   return {
+    ready,
     active,
     now,
     isBuffActive,
     activate,
     deactivate,
     clear,
+    getHealStackDate,
+    setHealStackDate,
     remainingMs,
     progress
   }

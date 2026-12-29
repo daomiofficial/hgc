@@ -1289,6 +1289,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'select',
+  'select-subtree',
   'skill-orb-click',
   'duplicate-node',
   'copy-node',
@@ -2114,6 +2115,20 @@ function handleOrbPointerLeave(event) {
 }
 
 function handlePointerDown(event) {
+  lastPointerType = event?.pointerType || 'mouse'
+
+  // Jeder neue Pointerdown im Node bricht einen noch wartenden Doppelklick-
+  // Zoom ab (der dritte Klick bzw. Drag soll nicht vom alten Timer überholt
+  // werden); die Zähler bleiben für die Triple-Erkennung im Click erhalten.
+  if (pendingZoomTimer) {
+    const windowMs = lastPointerType === 'mouse'
+      ? MULTI_CLICK_WINDOW_MS
+      : TOUCH_TAP_WINDOW_MS
+
+    cancelPendingZoomTimer()
+    scheduleSequenceExpiry(windowMs)
+  }
+
   // Touch/Pen: Hover sofort aus, damit nichts bis zum nächsten Event bleibt.
   if (event?.pointerType !== 'mouse') {
     pointerHover.value = false
@@ -2137,8 +2152,102 @@ function isNodeControl(target) {
   ))
 }
 
+const MULTI_CLICK_WINDOW_MS = 300
+const TOUCH_TAP_WINDOW_MS = 350
+const TOUCH_TRIPLE_CLICK_SUPPRESS_MS = 120
+
 let nodeTapStart = null
-let lastNodeTap = null
+let lastPointerType = 'mouse'
+let mouseClickCount = 0
+let lastMouseClickAt = 0
+let touchTapCount = 0
+let lastTapAt = 0
+let pendingZoomTimer = null
+let sequenceResetTimer = null
+let suppressTouchClickUntil = 0
+
+function armOutsidePointerCancel() {
+  document.addEventListener('pointerdown', handleOutsidePointerCancel, true)
+}
+
+function disarmOutsidePointerCancel() {
+  document.removeEventListener('pointerdown', handleOutsidePointerCancel, true)
+}
+
+function cancelPendingZoomTimer() {
+  if (!pendingZoomTimer) {
+    return
+  }
+
+  clearTimeout(pendingZoomTimer)
+  pendingZoomTimer = null
+}
+
+function cancelSequenceResetTimer() {
+  if (!sequenceResetTimer) {
+    return
+  }
+
+  clearTimeout(sequenceResetTimer)
+  sequenceResetTimer = null
+}
+
+function resetClickCounts() {
+  mouseClickCount = 0
+  lastMouseClickAt = 0
+  touchTapCount = 0
+  lastTapAt = 0
+  nodeTapStart = null
+}
+
+function clearClickSequence() {
+  cancelPendingZoomTimer()
+  cancelSequenceResetTimer()
+  disarmOutsidePointerCancel()
+  resetClickCounts()
+}
+
+function handleOutsidePointerCancel(event) {
+  // Klick außerhalb dieses Nodes beendet eine laufende Klick-/Tap-Sequenz
+  // (sonst würde z. B. ein später Klick auf A als Doppelklick zu A zählen).
+  if (rootRef.value?.contains?.(event.target)) {
+    return
+  }
+
+  clearClickSequence()
+}
+
+function scheduleSequenceExpiry(delay) {
+  cancelSequenceResetTimer()
+  armOutsidePointerCancel()
+
+  sequenceResetTimer = setTimeout(() => {
+    sequenceResetTimer = null
+
+    if (pendingZoomTimer) {
+      return
+    }
+
+    resetClickCounts()
+    disarmOutsidePointerCancel()
+  }, delay)
+}
+
+function schedulePendingZoom(delay) {
+  cancelSequenceResetTimer()
+  cancelPendingZoomTimer()
+  armOutsidePointerCancel()
+
+  pendingZoomTimer = setTimeout(() => {
+    pendingZoomTimer = null
+    disarmOutsidePointerCancel()
+    resetClickCounts()
+
+    if (props.showHandles && !props.data?.embeddedTreeId) {
+      toggleExpanded()
+    }
+  }, delay)
+}
 
 function handleNodeDoubleClick(event) {
   if (
@@ -2149,7 +2258,13 @@ function handleNodeDoubleClick(event) {
     return
   }
 
-  toggleExpanded()
+  // Reguläre Node-Doppelklicks laufen bereits über die Klick-Sequenz
+  // (300 ms Verzögerung wegen möglichem Triple-Click). Dieser Fallback
+  // deckt nur Klicks ab, deren Click-Event nicht am Node-Root ankommt,
+  // z. B. den Titel ohne Titel-Varianten.
+  if (!pendingZoomTimer && mouseClickCount === 0 && touchTapCount === 0) {
+    schedulePendingZoom(MULTI_CLICK_WINDOW_MS)
+  }
 }
 
 function handleNodePointerUp(event) {
@@ -2165,15 +2280,26 @@ function handleNodePointerUp(event) {
   }
 
   const now = Date.now()
+  const isSameSequence =
+    touchTapCount > 0 &&
+    now - lastTapAt <= TOUCH_TAP_WINDOW_MS
 
-  if (lastNodeTap && now - lastNodeTap.time < 350) {
-    lastNodeTap = null
-    toggleExpanded()
+  touchTapCount = isSameSequence ? touchTapCount + 1 : 1
+  lastTapAt = now
 
+  if (touchTapCount === 2) {
+    schedulePendingZoom(TOUCH_TAP_WINDOW_MS)
     return
   }
 
-  lastNodeTap = {time: now}
+  if (touchTapCount >= 3) {
+    clearClickSequence()
+    suppressTouchClickUntil = now + TOUCH_TRIPLE_CLICK_SUPPRESS_MS
+    emit('select-subtree', props.data.id)
+    return
+  }
+
+  scheduleSequenceExpiry(TOUCH_TAP_WINDOW_MS)
 }
 
 const collapseButtonRef = ref(null)
@@ -2232,6 +2358,9 @@ function handleCollapseClick() {
 onUnmounted(() => {
   clearTimeout(collapseClickTimer)
   collapseClickTimer = null
+  cancelSequenceResetTimer()
+  cancelPendingZoomTimer()
+  disarmOutsidePointerCancel()
 })
 
 const isolateLabel = computed(() => props.isolated
@@ -2320,6 +2449,37 @@ const handleClick = (event) => {
   // Ein Node-Klick schließt ein eventuell noch offenes Ausklapp-Menü –
   // sonst schwebt der Stand des vorherigen Nodes über der Auswahl.
   expandMenuRef.value?.closeMenu?.()
+
+  if (lastPointerType === 'mouse') {
+    const now = Date.now()
+    const isSameSequence =
+      mouseClickCount > 0 &&
+      now - lastMouseClickAt <= MULTI_CLICK_WINDOW_MS
+
+    mouseClickCount = isSameSequence ? mouseClickCount + 1 : 1
+    lastMouseClickAt = now
+
+    if (mouseClickCount === 2) {
+      emit('select', props.data.id, event)
+      schedulePendingZoom(MULTI_CLICK_WINDOW_MS)
+      return
+    }
+
+    if (mouseClickCount >= 3) {
+      clearClickSequence()
+      emit('select', props.data.id, event)
+      emit('select-subtree', props.data.id)
+      return
+    }
+
+    scheduleSequenceExpiry(MULTI_CLICK_WINDOW_MS)
+  } else if (Date.now() <= suppressTouchClickUntil) {
+    // Der dritte Tap hat die Mehrfachauswahl bereits ausgelöst; der
+    // nachlaufende native Click darf sie nicht wieder auf den Root reduzieren.
+    suppressTouchClickUntil = 0
+    return
+  }
+
   emit('select', props.data.id, event)
 }
 

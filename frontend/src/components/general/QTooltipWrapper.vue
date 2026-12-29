@@ -6,10 +6,14 @@
 <template>
   <q-tooltip
     class="q-tooltip-wrapper"
-    :class="`q-tooltip-wrapper--design-${tooltipDesign}`"
+    :class="[
+      `q-tooltip-wrapper--design-${tooltipDesign}`,
+      {'q-tooltip-wrapper--persistent': persistent}
+    ]"
     :model-value="modelValue"
     :delay="delay"
     :hide-delay="hideDelay"
+    :persistent="persistent"
     :anchor="anchor"
     :self="self"
     :offset="offset"
@@ -48,6 +52,13 @@ const props = defineProps({
   hideDelay: {
     type: Number,
     default: 0
+  },
+
+  // Hält den Tooltip offen und erlaubt Hover/Textauswahl im Tooltip
+  // (z. B. Icon-Test mit kopierbaren Infos).
+  persistent: {
+    type: Boolean,
+    default: false
   },
 
   anchor: {
@@ -116,6 +127,13 @@ const tooltipDesign = computed(() => {
   line-height: 1.4;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.q-tooltip.q-tooltip-wrapper--persistent {
+  pointer-events: auto;
+
+  user-select: text;
+  cursor: auto;
 }
 
 body.body--dark .q-tooltip.q-tooltip-wrapper {

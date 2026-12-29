@@ -4,7 +4,7 @@
  *
  * Prüft die Commit-Liste in CHANGELOG.md (und optional im Archiv):
  * - max. 15 Commit-Blöcke in CHANGELOG.md
- * - Marker `<!-- hgc-commit:<hash> -->`, Überschrift `### <short> · DD.MM.YYYY`
+ * - Marker `<!-- hgc-commit:<hash> -->`, Überschrift `### V<version>.<build> · DD.MM.YYYY`
  * - nicht-leere Commit-Nachricht
  * - optionale Erklärung zwischen `hgc-explain:start`/`end`, max. 5 Zeilen
  *
@@ -24,7 +24,7 @@ export const CHANGELOG_MAX_COMMITS = 15
 export const CHANGELOG_MAX_EXPLAIN_LINES = 5
 
 const COMMIT_MARKER = /^<!--\s*hgc-commit:([0-9a-f]{7,40})\s*-->$/
-const HEADING_PATTERN = /^### ([0-9a-f]{7,40}) · (\d{2}\.\d{2}\.\d{4})$/
+const HEADING_PATTERN = /^### V(\d+\.\d+\.\d+)\.(\d+) · (\d{2}\.\d{2}\.\d{4})$/
 const EXPLAIN_START = '<!-- hgc-explain:start -->'
 const EXPLAIN_END = '<!-- hgc-explain:end -->'
 
@@ -45,7 +45,7 @@ export function validateChangelogText(text, options = {}) {
 
     if (current.expectHeading) {
       errors.push(
-        `Zeile ${current.line}: Überschrift ### <short> · DD.MM.YYYY fehlt.`
+        `Zeile ${current.line}: Überschrift ### V<version>.<build> · DD.MM.YYYY fehlt.`
       )
     }
 
@@ -158,15 +158,9 @@ export function validateChangelogText(text, options = {}) {
 
       if (!heading) {
         errors.push(
-          `Zeile ${lineNumber}: Überschrift ### <short> · DD.MM.YYYY erwartet.`
+          `Zeile ${lineNumber}: Überschrift ### V<version>.<build> · DD.MM.YYYY erwartet.`
         )
         return
-      }
-
-      if (!current.hash.startsWith(heading[1])) {
-        errors.push(
-          `Zeile ${lineNumber}: Kurz-Hash ${heading[1]} passt nicht zum Marker.`
-        )
       }
 
       current.expectHeading = false

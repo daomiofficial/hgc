@@ -1976,7 +1976,7 @@ const skillTreeStore = useSkillTreeStore()
 const sourcesStore = useStoreSources()
 const fileLinksStore = useStoreFileLinks()
 
-// Strg+Z/Strg+Y-Verlauf (SkillTree + Storyline-Chat), 1–100, im Sync.
+// Strg+Z/Strg+Y-Verlauf (Storyline-Chat), 1-100, im Sync. Skilltree nutzt feste 20/200.
 const editorHistoryLimit = computed({
   get: () => normalizeEditorHistoryLimit(skillTreeSettingsStore.editorHistoryLimit),
   set: value => {

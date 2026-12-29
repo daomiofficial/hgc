@@ -78,6 +78,8 @@
         </div>
 
         <!-- Community Hub: nur mit Dev-Tools direkt unter Storyline/Questlines -->
+        <q-separator v-if="storeConfig.settings.showDevTools"/>
+
         <q-item
           v-if="storeConfig.settings.showDevTools"
           clickable

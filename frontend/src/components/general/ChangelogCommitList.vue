@@ -9,9 +9,14 @@
       class="changelog-commit"
     >
       <div class="changelog-commit__meta">
-        <code class="changelog-commit__hash">{{ entry.short }}</code>
+        <span
+          v-if="entry.version"
+          class="changelog-commit__version"
+        >{{ entry.version }}</span>
         <span class="changelog-commit__date">{{ entry.date }}</span>
       </div>
+
+      <code class="changelog-commit__hash">{{ entry.short }}</code>
 
       <div class="changelog-commit__message">{{ entry.message }}</div>
 
@@ -65,27 +70,38 @@ defineProps({
 
 .changelog-commit__meta {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
   gap: 6px;
 
-  font-size: 0.7rem;
-  line-height: 1.2;
-  opacity: 0.65;
+  line-height: 1.25;
 }
 
-.changelog-commit__hash {
-  padding: 1px 5px;
+.changelog-commit__version {
+  color: var(--q-primary);
 
-  border-radius: 4px;
-
-  background: color-mix(in srgb, currentColor 8%, transparent);
-
-  font-family: monospace;
-  font-size: 0.68rem;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
 .changelog-commit__date {
+  font-size: 0.8rem;
+  font-weight: 700;
   white-space: nowrap;
+}
+
+.changelog-commit__hash {
+  display: block;
+
+  margin-top: 1px;
+
+  color: var(--q-secondary);
+  opacity: 0.5;
+
+  font-family: monospace;
+  font-size: 0.65rem;
+  line-height: 1.2;
 }
 
 .changelog-commit__message {

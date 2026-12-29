@@ -67,7 +67,8 @@ const ariaLabel = computed(() => (
   position: fixed;
   right: max(12px, env(safe-area-inset-right, 0px));
   bottom: calc(
-    12px + env(safe-area-inset-bottom, 0px) + var(--buff-window-offset, 0px)
+    12px + env(safe-area-inset-bottom, 0px) + var(--buff-window-offset, 0px) +
+    var(--workout-summary-reserve, 0px)
   );
   z-index: 1100;
 

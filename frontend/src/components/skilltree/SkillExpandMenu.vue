@@ -10,19 +10,6 @@
     <div class="skill-expand-menu__body">
       <template v-if="collapsed">
         <q-btn
-          v-if="branchCollapsed"
-          v-close-popup
-          dense
-          flat
-          no-caps
-          align="left"
-          class="skill-expand-menu__option full-width"
-          icon="mdi-chevron-down"
-          label="Nur diesen Knoten ausklappen (Folds behalten)"
-          @click="emit('expand-keep-folded')"
-        />
-
-        <q-btn
           v-close-popup
           dense
           flat
@@ -35,6 +22,19 @@
         />
 
         <q-btn
+          v-if="branchCollapsed"
+          v-close-popup
+          dense
+          flat
+          no-caps
+          align="left"
+          class="skill-expand-menu__option full-width"
+          icon="mdi-chevron-down"
+          label="Ganzen Zweig ausklappen (außer manuell zugeklappte)"
+          @click="emit('expand-keep-folded')"
+        />
+
+        <q-btn
           v-close-popup
           dense
           flat
@@ -42,7 +42,7 @@
           align="left"
           class="skill-expand-menu__option full-width"
           icon="mdi-arrow-expand-vertical"
-          label="Alles unter diesem Node ausklappen"
+          label="Ganzen Zweig ausklappen"
           @click="emit('expand-all')"
         />
 
@@ -54,7 +54,7 @@
           align="left"
           class="skill-expand-menu__option full-width"
           icon="mdi-file-tree-outline"
-          label="Gesamten Tree ausklappen"
+          label="Ganzen Tree ausklappen"
           @click="emit('expand-tree')"
         />
 

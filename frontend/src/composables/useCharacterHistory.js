@@ -24,6 +24,7 @@ import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {getDateKeyRange, getLocalDateKey} from '@/utils/dateUtils'
+import {entryCharacterXpBonus} from '@/utils/workout/characterXpBonus'
 import {
   MASTERY_MAX,
   masteryLevelFromValue,
@@ -153,6 +154,7 @@ export function useCharacterHistory() {
     let cumulativeQuests = 0
     let cumulativeReps = 0
     let cumulativeSessions = 0
+    let cumulativeWorkoutBonusXp = 0
     let activeDays = 0
     let nutritionDays = 0
 
@@ -174,16 +176,21 @@ export function useCharacterHistory() {
         hasWorkoutActivity || hasQuestActivity || isNutritionDay
       let dailyReps = 0
       let dailySessions = 0
+      let dailyWorkoutBonusXp = 0
       const skillRows = new Map()
 
       cumulativeQuests += dailyQuests
 
       workoutEntries.forEach(entry => {
         const activity = activityFromEntry(entry)
+        const bonusXp = entryCharacterXpBonus(entry)
+
         cumulativeReps += activity.reps
         cumulativeSessions += activity.sessions
         dailyReps += activity.reps
         dailySessions += activity.sessions
+        dailyWorkoutBonusXp += bonusXp
+        cumulativeWorkoutBonusXp += bonusXp
 
         const mastery = Math.max(
           0,
@@ -288,6 +295,7 @@ export function useCharacterHistory() {
         dailyQuests,
         dailyReps,
         dailySessions,
+        dailyWorkoutBonusXp,
         hasActivity,
         isNutritionDay,
         skillRows: [...skillRows.values()]
@@ -339,6 +347,14 @@ export function useCharacterHistory() {
         })
       }
 
+      if (day.dailyWorkoutBonusXp > 0) {
+        sources.push({
+          label: 'Workout-Bonus (Feuer)',
+          count: day.dailyWorkoutBonusXp,
+          xp: day.dailyWorkoutBonusXp
+        })
+      }
+
       if (day.dailySessions > 0) {
         sources.push({
           label: 'Sessions',
@@ -367,6 +383,7 @@ export function useCharacterHistory() {
         day.cumulativeQuests * 25 +
         day.cumulativeReps +
         day.cumulativeSessions * 10 +
+        cumulativeWorkoutBonusXp +
         day.activeDays * 20 +
         masteredSkills * 150 +
         day.nutritionDays * 10
