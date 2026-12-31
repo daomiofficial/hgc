@@ -24,8 +24,15 @@ Legende: 💡 Idee · 📝 Konzept · 🤝 abgestimmt · 🚧 in Umsetzung · �
 
 | ID | Prio | Konzept | Status | Stand | Todo |
 |---|---|---|---|---|---|
+| C-26 | unbewertet | Audio-Timeline Fine-Tune (Hover-Overlay ± Buttons, DJ-Nudge) | ✅ umgesetzt | 31.12.2026 | `TODO.md` Timeline Fine-Tune |
+| C-25 | unbewertet | Media-Timestamps: wichtige Zeitmarken pro Video-/Audio-Datei speichern | 📝 ausgearbeitet | 31.12.2026 | `TODO.md` Media-Timestamps |
+| C-24 | unbewertet | Layerbarer AudioPlayer (mehrere Instanzen, Stack, Breathing Tool) | 📝 Konzept | 31.12.2026 | `TODO.md` Audio-Layer |
+| C-23 | unbewertet | j_SUS – YouTube-Kanal für Yoga & Wohlbefinden (Kanalname/Brand) | 📝 festgehalten | 31.12.2026 | Kanalkonzept offen |
+| C-22 | unbewertet | Bounce & Slide – Flussfahrt: rückwärts auf dem Rücken den welligen Fluss hinunter | 📝 ausgearbeitet | 31.12.2026 | `TODO.md` Ideen |
+| C-21 | **P0/P1 – Prio A** | App-Papierkorb für FSA-Ordner (verschieben, wiederherstellen, Retention) | 📝 ausgearbeitet | 30.12.2026 | `TODO.md` App-Papierkorb |
+| C-20 | **P1 – jetzt** | Nutrition-Datenloading: Katalog-Shards, gestaffeltes Laden, Suche/Mikros lazy | ✅ Phase 1+2 umgesetzt | 30.12.2026 | `TODO.md` Nutrition |
 | C-19 | P3 – später | Storyline „Real Life HUD“: zweite Ansicht mit Aktions-/Navigationsleisten + Keybinds | 📝 ausgearbeitet | 29.12.2026 | `TODO.md` Storyline Real Life HUD |
-| C-18 | **P1 – jetzt** | Nutrition-Gamification: 1) Kalorien-XP, 2) Heilungs-Buff/Animation | 📝 ausgearbeitet | 29.12.2026 | `TODO.md` Nutrition-Gamification |
+| C-18 | **P1 – jetzt** | Nutrition-Gamification: 1) Kalorien-XP, 2) Heilungs-Buff/Animation | 🚧 N1+N2 umgesetzt, Polish offen | 29.12.2026 | `TODO.md` Nutrition-Gamification |
 | C-14 | **P1 – jetzt** | QTooltipWrapper: moderner, theme-aware Tooltip nach Vorbild QMenuWrapper | ✅ umgesetzt (HUD-Test) | 28.12.2026 | `TODO.md` UI (Migration) |
 | C-17 | P2 – bald | Wiederverwendbare Klick-Hold-/Hover-Toolbar + Skilltree-Ausklappen | 📝 ausgearbeitet | 29.12.2026 | `TODO.md` Klick-Hold-Toolbar |
 | C-13 | **P1 – jetzt** | Buff-Fenster (HUD) auf `/buffs` + globaler Layer (Vorstufe Phase B) | ✅ umgesetzt | 28.12.2026 | `TODO.md` Game Loop |
@@ -1023,7 +1030,9 @@ Einklappen bleibt ein einzelner Klick; kein Menü/Toolbar nötig.
 
 ## C-18 – Nutrition-Gamification: Kalorien-XP & Heilungs-Buff (29.12.2026)
 
-**Status:** 📝 Konzept ausgearbeitet, 29.12.2026 – nicht umgesetzt.
+**Status:** 🚧 N1 (Kalorien-XP) + N2-Kern (Heilungs-Buff +
+Eintrags-Feedback-Animation HE1/HE1+2) umgesetzt 29.12.2026; Statuszeile/
+HUD-Historie/Polish offen.
 **Reihenfolge:** 1) XP aus Kalorien, 2) Heilungs-Buff + Eintrags-Feedback-Animation aus Kalorien.
 **Ziel:** Der Nutrition-Tracker bekommt dieselbe Gamification wie der Workout
 Builder: Eintragen von Essen gibt Charakter-XP nach Kalorien und speist den
@@ -1202,12 +1211,12 @@ Heilungs-Buff startet/steigt. Vorerst nur zwei Varianten:
 
 ### Offene Fragen (C-18)
 
-1. Alte Einträge ohne Snapshot: Fallback-Portionsformel (Vorschlag, Default)
-   oder einmalige Kalorien-Nachberechnung?
-2. Verknüpfung zu Skilltree (z. B. „Rezepte“-Skill) jetzt oder später?
-3. Verhalten bei schnellen Mehrfach-Einträgen: Animations-Queue oder letzter
-   Eintrag gewinnt?
-4. HUD-Trigger-Historie („1 × 200 kcal“) in Phase 2 oder später?
+1. Alte Einträge ohne Snapshot: Fallback-Portionsformel (umgesetzt als
+   Default) oder einmalige Kalorien-Nachberechnung?
+2. Verknüpfung zu Skilltree (z. B. „Rezepte“-Skill) – als Todo geparkt.
+3. Schnelle Mehrfach-Einträge: gelöst durch überlagernde
+   HE1/HE1+2-Schichten (max. 12) statt Ersetzen.
+4. HUD-Trigger-Historie („1 × 200 kcal“) – Todo für N2-Polish.
 
 ### Umsetzungsphasen (Vorschlag)
 
@@ -1217,6 +1226,34 @@ Heilungs-Buff startet/steigt. Vorerst nur zwei Varianten:
   Heal-Animation/Refresh-Regel, Nutrition-Statuszeile, Doku/Guards.
 - **N3 – Polish:** HUD-Historie, Tages-/Meal-Feinschliff, optionale Raten/
   Caps; manuelle Video-/Skilltree-Tracker bleiben separat geparkt.
+
+### Umsetzung N1 (29.12.2026)
+
+- **Service:** `services/nutrition/nutritionRewards.js` (`caloriesToXp`,
+  `resolveEntryCalories`, `applyEntryNutritionRewards`, `entrySnapshotXp`,
+  `foodPortionReps`); `1 XP/10 kcal`, Snapshot-Felder `kcal`/`xp` am Eintrag.
+- **Store:** `storeNutrition` setzt/aktualisiert Snapshots bei `addEntry`,
+  `addRecipeEntry`, `updateEntry`, `setRecipeEntryIngredients`; Löschen/Reset
+  entfernt sie mit dem Eintrag. Kein neuer Storage-Key.
+- **Statistik:** `useCharacterStats` neue Quelle „Ernährung (Kalorien-XP)“
+  (Ersatz für neue Einträge, Altbestand ohne `xp` fällt auf die bisherige
+  Portions-/Rezeptformel zurück); `todayMetrics` und `useCharacterHistory`
+  ziehen mit; `SystemMapPage`-Formel/Breakdown ergänzt.
+- **Feedback:** `NutritionPage` zeigt beim Hinzufügen und bei positiver
+  Gramm-/Zutatendifferenz `+X XP` über `useSkillTrackingFeedback`
+  (`FloatingRewardLayer`); Kürzen/Löschen ohne negative Animation.
+- **N2-Umsetzung (29.12.2026):** `services/buffs/nutritionBuffBridge.js`
+  (`healStageForCalories` 5/15/30 %, `syncHealBuffFromNutrition`) aktiviert/
+  refresht/stuft `heal-well`/`heal-rays`/`heal-dawn` (45/90/180 Min) über
+  `storeBuffRuntime`; Kürzen/Löschen/Reset stuft sofort zurück/deaktiviert
+  (Workout-Stack-Bonus via `healStackDate` berücksichtigt); nur heutige lokale
+  Mutationen, kein Reload-/Sync-Trigger. `NutritionPage` ruft die Bridge nach
+  Add/Update/Löschen/Reset/Rezeptzutaten auf und zeigt Eintrags-Feedback:
+  HE1 (`neon`) pro Food, HE1+2 (`neon-aqua`) pro Rezept (4 s, letzter Eintrag
+  gewinnt, `buffAnimationsEnabled` + Reduced-Motion-Guard). Buff-Overlay/HUD
+  laufen über die bestehende globale `BuffRuntimeLayer`.
+- **Offen (N2-Polish):** Nutrition-Statuszeile/Progress bis zur nächsten
+  Stufe, HUD-Trigger-Historie; optionale große-Food-Regel bewusst nicht.
 
 **Todo-Verweis:** `TODO.md` → „Nächster Fokus – Nutrition-Gamification“.
 
@@ -1362,6 +1399,469 @@ Workout …), bekommt XP/Buffs/Animationen und kann Werkzeuge per Taste
     immer als Alternative zugänglich lassen?
 
 **Todo-Verweis:** `TODO.md` → „Feature-Idee – Storyline Real Life HUD (später)“.
+
+---
+
+## C-20 – Nutrition-Datenloading: schnell öffnen statt Katalog-Blockade (29.12.2026)
+
+**Status:** ✅ Konzept 29.12.2026, 30.12.2026 in zwei Phasen geteilt;
+**Phase 1 (Generelles Loading) und Phase 2 (Suchfeld/Autocomplete) umgesetzt
+am 30.12.2026.**
+**Ziel:** Der Nutrition-Tracker soll beim Öffnen sofort bedienbar sein und nicht
+am Laden/Parsen des BLS-Katalogs oder an Suche/Mikro-Berechnungen hängen.
+
+### Ist-Stand – Generelles Loading (geprüft)
+
+- `NutritionPage.onMounted` wartet sequenziell: `store.loadStore()` →
+  `store.loadCatalog()` (lädt `nutrition-index.json` ~0,9 MB **und**
+  `nutrition-catalog.json` ~12,7 MB unkomprimiert / ~2,5 MB gzip, parst JSON
+  und baut die Foods-Map) → `refreshTotals()`.
+- `refreshTotals()` berechnet **immer** `getTotals()` und
+  `getMicronutrientTotals()` (27 Mikros × alle Einträge/Zutaten), obwohl die
+  Mikro-Liste eingeklappt ist, und läuft danach sequenziell durch
+  `cacheFoods()` (`await store.getFood()` je ID).
+- `loadCatalog()` lädt Index und vollen Katalog auch dann komplett, wenn nur
+  ein einzelner Tag/Eintrag oder die Suche gebraucht wird; alle Shards/Dateien
+  hängen am selben Seiten-Start.
+- Entry-Template berechnet Nährwerte mehrfach pro Zeile über `foodCache`
+  (reaktiv); viele Rezepte/Zutaten verstärken Re-Renders.
+
+### Ist-Stand – Suchfeld/Autocomplete (geprüft)
+
+- `NutritionPage` nutzt `q-select` mit `use-input`, `input-debounce="200"`,
+  `:options="searchResults"` (auf 40 begrenzt), `:loading="searchLoading"`;
+  `@filter="onFilter"` ruft `runSearch(query).finally(update)`.
+- `runSearch('')` über `onSearchFocus()` (leeres Feld) ruft `store.searchAll('')`
+  → `searchNutritionFoods` → `getCorpus(foods)` baut bereits bei leerer Suche
+  den kompletten Such-Corpus für ~7.140 Foods synchron auf, obwohl nur Pins
+  gebraucht werden. Der erste Fokus/Tastendruck blockiert den Main-Thread.
+- `store.searchAll` wartet auf `loadIndex()` (aktuell an `loadCatalog`
+  gekoppelt) und durchsucht danach synchron Rezepte, Custom-Foods und den
+  kompletten BLS-Index (Normalisierung, Wortgruppen, Synonyme, Ranking) –
+  alles auf dem Main-Thread; `searchLoading` kann währenddessen nicht sauber
+  rendern.
+- `searchRequestId` verwirft nur veraltete Antworten nach Ende der Suche;
+  laufende Sucharbeit wird nicht abgebrochen. Einzelzeichen-Suche liefert []
+  (Sonderfall); Enter (`addFirstSearchResult`) wartet auf `searchResultsQuery`
+  und sucht ggf. synchron nach.
+- Suche ist damit aktuell von vollständigem Katalog-Load, Main-Thread-CPU und
+  mehreren `searchAll`-Teilsuchen (Rezepte/Custom/BLS) abhängig.
+
+### Phase 1 – Generelles Loading optimieren
+
+**Ziel:** Diary first, Katalog nur so weit/lazy wie nötig, keine unnötigen
+Mikro-/Sequenz-Kosten; Seite sofort bedienbar und ehrlich beim Nachladen.
+
+1. **Diary first:** `onMounted` rendert zuerst `loadStore()` + Einträge,
+   Tagesziel und vorhandene `kcal`/`xp`-Snapshots; `loadCatalog()`/Index/
+   Shards laufen danach asynchron ohne blockierendes `await` vor dem ersten
+   sinnvollen Bild. Katalogabhängige Werte zeigen dezente Ladezustände.
+2. **Index von Nährwerten trennen:** `nutrition-index.json` (~0,9 MB) wird
+   separat/bei Bedarf geladen (Basis für Suche, Pins, Namen).
+   `nutrition-catalog.json` (~12,7 MB) wird per Build-Skript
+   `build-nutrition-catalog.mjs` in kleine Shards (z. B. 16–32 Hash-/Gruppen-
+   Buckets) + `nutrition-catalog-manifest.json` gesplittet.
+3. **Shards lazy pro Bedarf:** `nutritionCatalogService` bekommt
+   `loadShard(id)`/`loadFoodsFor(ids)`/`ensureFoods(ids)` mit In-Flight-
+   Promise-Map und versionsgebundenem IDB-Cache (bestehender `catalogCache`,
+   kein neuer Storage-Key). Geladen werden nur Shards für sichtbare
+   Tages-Einträge/Rezeptzutaten und das ausgewählte/gesuchte Food; nicht
+   benötigte IDs bleiben Platzhalter bis zum Eintreffen. `loadFood(id)` /
+   `getCachedFood(id)` bleiben als Wrapper; Voll-`loadFoods()` nur noch
+   Legacy/Fallback.
+4. **Totals & Mikros entkoppeln:** `refreshTotals()` berechnet nur kcal/Makros
+   (aus geladenen Shards/Snapshots); `getMicronutrientTotals()` erst beim
+   Aufklappen `showMicronutrients`, gecacht pro Tag/Änderung. `cacheFoods`
+   löst synchron aus geladenen Shards/Custom-Foods auf (oder ein Batch-
+   Promise) statt sequenzieller `await store.getFood()`-Schleife; Entry-
+   Nährwerte als vorbereitete Zeilenwerte cachen statt mehrfach im Template.
+5. **UX/Fehler/Messung:** Fehlende Shards/Katalogfehler pro Zeile/Bereich mit
+   Retry und Hinweis (keine stillen 0-Werte); Offline ohne Cache zeigt
+   sauberen Fallback; Performance-Marks: Ziel interaktiv < 100 ms nach
+   `loadStore`, keine Long Tasks > 50 ms beim Öffnen. Optional Idle-Prefetch
+   einer kleinen Prioritätsliste (heutige Einträge/zuletzt) nach First Paint.
+
+### Umsetzung Phase 1 (30.12.2026)
+
+- **Build/Daten:** `build-nutrition-catalog.mjs` erzeugt statt des 12,7-MB-
+  Monolithen `nutrition-catalog-manifest.json`, `nutrition-nutrients.json`
+  und 32 deterministische `nutrition-shard-00…31.json` (FNV-1a-32 der ID,
+  gemeinsame Logik in `nutritionShard.js`, ca. 365–442 KB raw pro Shard);
+  `nutrition-catalog.json` wird nicht mehr ausgeliefert/entfernt.
+- **Service:** `nutritionCatalogService.js` trennt `loadIndex()` /
+  `loadManifest()` / `loadNutrients()`; `loadShard()`, `loadFoodsFor(ids)` /
+  `ensureFoods(ids)` laden nur benötigte Buckets mit In-Flight-Dedup,
+  maximal 4 parallelen Requests, versionsgebundenem IDB-Cache (`shard-N`,
+  bestehender `catalogCache`, neues `removeCache` räumt den alten
+  `catalog`-Monolithen auf) und klaren Fehlern/Retry. `loadFood(id)` und
+  `loadFoods()` bleiben als Wrapper bzw. Legacy-Fallback kompatibel.
+- **Store:** `loadCatalog()` lädt nur Index + Manifest; `ensureFoods(ids)`,
+  `getLoadedFood(id)`, `getLoadedTotals(dateKey)` und
+  `foodCatalogRevision` sind neu. `getTotals`/`getDailyTotals`/Mikros laden
+  nur die Shards der jeweiligen Einträge (gebündelt) und werfen bei
+  Shard-Fehlern statt stiller 0-Werte; `getDailyMicronutrientTotals` lädt
+  Nährstoff-Dictionary + Shards einmal für den ganzen Zeitraum.
+- **NutritionPage:** Diary first (`loadStore` → Einträge/Ziele/Snapshots →
+  `applyLoadedTotals`), Index/Manifest/Shards asynchron danach; `refreshTotals`
+  nur kcal/Makros, Mikros erst beim Aufklappen (Cache pro Tag +
+  Eintrags-/Revisions-Signatur, Lade-/Fehlerzustand + Retry); vorbereitete
+  `entryRows` statt wiederholter Template-Berechnung; `cacheFoods` entfernt;
+  Lade-/Fehlerzustände mit Retry pro Zeile/Bereich und im Add-Panel;
+  `NutritionRecipeDialog` lädt Zutaten-Shards gebündelt; Performance-Marks
+  (`nutrition:mount-start`, `diary-*`, `catalog-ready`, `entries-ready`,
+  `micronutrients-ready`) + Measures.
+- **Guards:** Eintrags-Mutationen (Add, Gramm, Rezeptzutaten) laden fehlende
+  Shards vor der Snapshot-/kcal-Neuberechnung; Custom-Foods bleiben sofort
+  auflösbar; Fehler blockieren keine stillen 0-Anzeigen; alte Katalog-/
+  Referenz-Prüfskripte auf `nutrition-nutrients.json` umgestellt.
+
+### Phase 2 – Suchfeld/Autocomplete Loading optimieren
+
+**Ziel:** Tippen/Fokus im Suchfeld blockiert nie den Main-Thread; Suche
+startet mit Index, nicht mit vollem Katalog; Spinner/Ergebnisse erscheinen
+sofort und nur die letzte Anfrage gewinnt.
+
+1. **Index früh, unabhängig vom Vollkatalog:** Index-Laden aus Phase 1
+   separat starten; das Suchfeld wird nutzbar, sobald der Index da ist
+   (Ladezustand + Queue der letzten Eingabe, keine Doppel-Suchen). Kein Warten
+   auf `nutrition-catalog.json`/Shards für die Namenssuche.
+2. **Leere Suche ohne Corpus:** `onSearchFocus()`/leere Eingabe zeigt Pins/
+   zuletzt verwendet direkt aus Index/Pins – **kein** `getCorpus`-Aufbau,
+   kein `store.searchAll('')`. Erst eine echte Suchanfrage startet die Suche.
+3. **Corpus & Filter off-main-thread:** Such-Corpus (`getCorpus` über ~7.140
+   Foods) und `searchFoods`/Ranking in einen Web Worker verlagern (oder
+   Suchmetadaten im Build vorkompaktieren/Idle-Chunks, wenn Worker zu schwer);
+   Worker hält Index + Corpus, Main-Thread sendet nur debounced Query und
+   erhält fertige Top-40-Treffer. Stale Antworten per Request-ID verwerfen
+   (Worker kann laufende Arbeit abbrechen/ignorieren).
+4. **Sofortiges Feedback & Teilresultate:** `searchLoading` muss vor der
+   Rechenarbeit rendern (Query an Worker, Spinner an); lokale Rezepte/
+   Custom-Foods können sofort synchron beisteuern, BLS-Treffer folgen aus
+   Worker und werden gemerged/sortiert; Debounce ~180–220 ms beibehalten,
+   Einzelzeichen-Regel prüfen (Pins/zuletzt statt leer), Enter wartet auf
+   aktuelle Top-Treffer ohne Doppel-Suche.
+5. **Wiederverwendung/Guards:** Worker nur einmal starten, Index/Core-Daten
+   einmal übertragen, Korpus im Worker cachen; bei Index-Fehler/Offline
+   verständlicher Hinweis + Retry; keine Suchanfrage geht verloren, wenn
+   Fokus/Enter/Bibliothek parallel passiert. Optional Build-Option:
+   normalisierte Such-Tokens/Zustände direkt in den Index schreiben (Index
+   wächst, Main-Thread/Worker-Build entfällt).
+
+### Umsetzung Phase 2 (30.12.2026)
+
+- **Worker:** `services/nutrition/nutritionSearchClient.js` startet einmalig
+  `nutritionSearch.worker.js` (Modul-Worker, Vite-Bundle); Index wird einmal
+  per `init` übertragen, Corpus im Worker vorgewärmt (`prepareNutritionSearch`
+  im Idle nach Index-Load, `warmSearchCorpus`), `searchCatalogFoods` sendet
+  nur Query + sanitisierte Pins/Recent/Filter (keine Vue-Proxys). Request-IDs
+  verwerfen veraltete Antworten; Timeouts (Init 10 s, Suche 6 s), Worker-
+  Fehler/fehlender Support fallen auf die synchrone Main-Thread-Suche zurück.
+- **Leere Suche:** `NutritionPage.onSearchFocus`/leere Eingabe nutzt
+  `store.searchEmpty` (Rezepte + Pins, `searchPinnedFoods` mit leichter
+  ID-Map statt Corpus) – kein `store.searchAll('')`, kein `getCorpus`.
+  `searchFoods('')` und `searchPinnedFoods` bleiben pin-only wie bisher.
+- **Sofort-Feedback/Teilresultate:** `runSearch` setzt `searchLoading` vor dem
+  Await; `onPartial` zeigt lokale Rezepte/eigene Foods sofort, BLS-Treffer
+  werden danach gemerged/sortiert; 200-ms-Debounce bleibt. Enter wartet auf
+  eine laufende Suche desselben Begriffs (`activeSearchPromise`) statt doppelt
+  zu suchen; Fehler zeigen Hinweis + Retry (`searchError`, `retrySearch`,
+  `retryCatalog` rerun bei Suchfehler); auch `NutritionFoodPicker` zeigt
+  Custom-Teilresultate sofort und teilt den Worker.
+- **Optional nicht nötig:** vorkompaktierte Such-Tokens im Index wurden nicht
+  eingebaut – der Worker-Prewarm hält den Main-Thread frei, ohne den Index
+  aufzublähen. Build/Service/Client-Checks, ESLint und Produktions-Build grün.
+
+### Guards/Risiken
+
+- Keine stillen 0-Werte/Leer-Listen bei fehlendem Shard: Ladezustand/Fehler
+  sichtbar, Retry; Offline-Cache-Version passend prüfen.
+- Custom-Foods/Rezepte bleiben lokal (nie im Katalog) und müssen weiter
+  sofort auflösbar sein; `kcal`/`xp`-Snapshots neuer Einträge (C-18) bleiben
+  unabhängig vom Katalog nutzbar, Alt-Einträge brauchen ggf. Shard-Nachladen.
+- Keine Schema-/Storage-Key-/Sync-Änderung am Diary; nur Katalog-Cache
+  erweitert/versioniert; bestehende Statistik-/Nutrition-APIs kompatibel
+  halten (schrittweise Umstellung).
+- Search-/Worker-Guards: Eingaben/Dialoge nicht blockieren, kein Verlust
+  laufender Suche (requestId), Reduced-Motion irrelevant.
+- Speicherbedarf im Browser: Shards nur bei Bedarf,alte Versionen im IDB
+  aufräumen; parallele Ladevorgänge begrenzen.
+
+### Offene Fragen (C-20)
+
+1. Shard-Granularität: nach BLS-Gruppe, Hash-Buckets (16/32/64) oder beides?
+   Zielgröße pro Shard (z. B. ≤ 200–400 KB gzip)?
+2. Darf die Suche/Tagesliste vor den Shards erscheinen und Nährwerte/Summen
+   nachladen (Skeleton), oder sollen Summen erst nach Shard-Load sichtbar
+   sein? Vorschlag: nachladen mit dezentem Loading.
+3. Suche: Web Worker, Idle-Chunks oder Such-Tokens schon im Build in den
+   Index schreiben? (Index wächst, Main-Thread bleibt frei.)
+4. Sollen im Idle trotzdem alle Shards vorgeladen werden (Offline-Komfort) oder
+   nur bei Bedarf + kleine Prioritätsliste (heutige Einträge/Zuletzt)?
+5. Statistik-Seite mit vielen Tagen: Shards sequenziell/parallel nachladen
+   oder eigene Tages-Aggregat-Cache-Schicht?
+6. Legacy-Einträge ohne `kcal`-Snapshot: sofort mit Portions-XP anzeigen und
+   Katalogwerte später einsetzen?
+7. Akzeptables Performance-Ziel (z. B. interaktiv < 100 ms, keine Long Tasks
+   > 50 ms) und Messpunkte festlegen?
+
+**Todo-Verweis:** `TODO.md` → „Nutrition“.
+
+---
+
+## C-21 – App-Papierkorb für FSA-Ordner (30.12.2026)
+
+**Status:** 📝 Konzept ausgearbeitet, 30.12.2026 – nicht umgesetzt.
+**Todo-Verweis:** `TODO.md` → „Konzept – App-Papierkorb für FSA-Ordner“.
+
+**Ziel:** Löschungen in verbundenen File-System-Access-Ordnern (Video/Musik/
+Docs/Quellen usw.) sollen nicht mehr direkt und endgültig verschwinden,
+sondern in einem vom Nutzer verbundenen FSA-Papierkorb landen. Dort gibt es
+Wiederherstellen, endgültig Löschen, Leeren und eine einstellbare Aufbewahrung
+(z. B. 30 oder 60 Tage).
+
+### Ist-Stand (geprüft)
+
+- `services/files/fileSystemService.js` entfernt Dateien direkt per
+  `directory.removeEntry(fileName)` (`removeFile`). Das File System Access
+  API löscht damit endgültig und füllt **nicht** den Windows-/Linux-
+  Papierkorb.
+- Es gibt aktuell kein Papierkorb-Modell, keine Trash-UI und keine
+  Aufbewahrungsfrist; Medienlöschungen entfernen bislang meist nur den
+  Bibliothekseintrag, künftige „Datei löschen“-Aktionen würden direkt
+  `removeFile` nutzen.
+- Interne Aufräum-Löschungen gibt es bereits (z. B. Backup-Rotation und
+  Rename-Kopie-Cleanup); die dürfen **nicht** in den Nutzer-Papierkorb
+  wandern, sondern bleiben bewusste permanente interne Löschungen.
+- FSA-Handles liegen geräte-lokal in IndexedDB (`localFileAccessStore` /
+  `utils/localFileSystem.js`), nicht im Sync/Backup.
+
+### Leitidee & UX
+
+- **Eigener Papierkorb-Ordner:** Der Nutzer verbindet über
+  `showDirectoryPicker()` einen FSA-Ordner als Papierkorb (Status verbunden/
+  getrennt, Ordner wechseln, trennen, Permission neu anfordern). Der Handle
+  liegt wie die anderen FSA-Handles lokal in IndexedDB; kein Server, kein
+  Sync/Backup der Dateien.
+- **Löschen statt direkt entfernen:** Jede Nutzer-Löschaktion einer Datei aus
+  einem verbundenen Quellordner ruft den neuen Trash-Service auf („In
+  Papierkorb verschieben“). Erst wenn die Datei sicher im Papierkorb liegt,
+  wird das Original entfernt. Ist kein Papierkorb verbunden oder fehlt die
+  Schreibberechtigung, bleibt das Original erhalten und die UI bietet
+  „Papierkorb verbinden“ bzw. bewusstes „Endgültig löschen“ an.
+- **Papierkorb-UI:** Kompakte Übersicht/Dialog mit Verbindungsstatus,
+  Aufbewahrungs-Einstellung, Liste (Dateiname, Quellordner/-pfad, Größe,
+  gelöscht am, Restzeit), Aktionen **Wiederherstellen**, **Endgültig
+  löschen**, **Papierkorb leeren** (mit Bestätigung) und Hinweis auf fehlende
+  Quellordner-Berechtigung.
+
+### Datenlayout im Papierkorb-Ordner (Vorschlag)
+
+```text
+<TrashRoot>/
+  .hgc-trash.json                 # Version + Index (optional, rebuildbar)
+  items/
+    <uuid>/
+      meta.json                   # id, originalName, kind, rootName,
+                                  # relativePath, deletedAt, expiresAt, size
+      <originalName>              # die verschobene Datei
+```
+
+- Jeder Eintrag bekommt einen eigenen UUID-Ordner → keine Namenskonflikte,
+  einfaches Wiederherstellen und sauberes Entfernen.
+- `relativePath` wird relativ zur Quell-Wurzel gespeichert und beim
+  Wiederherstellen gegen Pfad-Traversal geprüft; der Quell-Root-Handle selbst
+  wird nicht in die Datei geschrieben (Handles bleiben lokal in IndexedDB).
+- Fällt der Index aus, kann er aus den `items/*/meta.json` neu aufgebaut
+  werden; `meta.json` wird erst nach erfolgreicher Kopie geschrieben.
+
+### Ablauf „In Papierkorb verschieben“
+
+1. Quellordner + Papierkorb-Ordner auf Schreibrecht prüfen (Permission nur
+   nach User-Geste anfragen).
+2. Datei lesen/kopieren (Stream/Kopie, bei Bedarf `move()` falls verfügbar),
+   Ziel `items/<uuid>/<originalName>` anlegen, Größe/Existenz verifizieren.
+3. `meta.json` + Index-Eintrag schreiben.
+4. Erst danach Original mit `removeEntry` entfernen; bei jedem Fehler
+   (Quota, Permission, Abbruch) bleibt das Original unangetastet und
+   unvollständige Zielreste werden aufgeräumt.
+5. Rückgabe `{itemId, expiresAt}` für Toast/Undo; optionale „Rückgängig“-
+   Aktion direkt nach dem Löschen.
+
+### Wiederherstellen & endgültiges Löschen
+
+- **Restore:** Quell-Root muss verbunden und berechtigt sein; Zielordner über
+  `relativePath` auflösen, bei Namenskonflikt fragen (umbenennen/ersetzen/
+  überspringen). Kopie zurück, verifizieren, dann Papierkorb-Eintrag entfernen.
+  Fehlt der Quellordner: Eintrag bleibt erhalten, klare Meldung + „Ordner
+  erneut verbinden“, kein stiller Verlust.
+- **Endgültig löschen / Leeren:** entfernt Datei + `meta.json` + Index-Eintrag
+  direkt im Papierkorb; nur mit Bestätigung.
+- **Aufbewahrung:** Einstellung z. B. 7/14/30/60/90 Tage oder „nie“ (Default
+  Vorschlag 30 Tage, geräte-lokal in `hgc-config`, z. B.
+  `trashRetentionDays`). Abgelaufene Einträge werden beim Öffnen des
+  Papierkorbs bzw. im Idle/Start nach verbundenem, berechtigtem Ordner
+  endgültig entfernt; ohne Berechtigung wird nichts gelöscht, sondern der
+  Status angezeigt. Restzeit pro Eintrag sichtbar.
+- **Sicherheit/Guards:** niemals Original löschen, bevor Kopie + Metadaten
+  geschrieben und verifiziert sind; keine Pfad-Ausbrüche; keine Dateinamen
+  überschreiben (UUID-Ordner); Permission-/Quota-/Lock-Fehler sichtbar und
+  wiederholbar; Papierkorb nicht innerhalb eines Quell-Scanpfads empfehlen
+  (Warnung/Guard); keine Handles/Dateiinhalte in Sync, Backup oder Manifest.
+  Interne Löschungen (Backup-Rotation, Rename-Cleanup) bleiben bewusst
+  permanent und laufen nicht über den Nutzer-Papierkorb.
+
+### Offene Fragen
+
+1. Ein globaler Papierkorb-Ordner für alle Quellen oder je Quellordner ein
+   eigener Trash? (Vorschlag: ein globaler Papierkorb, Quellherkunft im
+   `meta.json`.)
+2. Welche Auswahl bei der Aufbewahrung: 7/14/30/60/90 Tage + „nie“? Default?
+3. Abgelaufene Dateien automatisch endgültig löschen oder vorher fragen?
+4. Dateien oder auch ganze Ordner in den Papierkorb? (Vorschlag v1: Dateien,
+   Ordner später.)
+5. Android/SAF-Adapter und Desktop-Hülle: gleicher Trash-Service hinter dem
+   Capability-/FileSystem-Adapter?
+6. Soll die Papierkorb-UI eine eigene Seite (`/trash`) oder ein Dialog im
+   Offline-/File-Bereich werden? (Vorschlag: Dialog mit Einstieg in den
+   Offline-/Datei-Einstellungen.)
+
+---
+
+## C-22 – Bounce & Slide: Flussfahrt (31.12.2026)
+
+**Status:** 📝 Konzept ausgearbeitet, 31.12.2026 – nicht umgesetzt.
+**Arbeitstitel:** „Bounce & Slide“ / „Flussfahrt“ (Name offen).
+**Todo-Verweis:** `TODO.md` → Ideen (unbewertet).
+
+**Idee in einem Satz:** Ein rundlicher, weicher Charakter liegt auf dem
+Rücken und fließt/rutscht rückwärts einen gewundenen Fluss hinunter; der Spieler
+steuert nur sanft dagegen, lässt sich von Ufern, Wellen und runden Hindernissen
+abprallen und gleitet in einem welligen, runden Bounce-&-Slide-Rhythmus
+flussabwärts.
+
+### UI / Erlebnis
+
+- **Perspektive:** 2D-Draufsicht (Vorschlag; Alternative: schräge
+  Seiten-/3/4-Ansicht). Runder Charakter liegt sichtbar auf dem Rücken,
+  Gesicht nach oben, Blick flussaufwärts, während der Fluss ihn rückwärts
+  mitnimmt. (Ob Kopf oder Füße voran flussabwärts zeigen, ist offen – siehe
+  Fragen.)
+- **Gefühl:** „wavey & round“ – keine harten Kanten, keine hektischen
+  Rechteck-Wände: runde Kiesel, Blasen, Schaumkronen, geschwungene Uferbögen,
+  squash-&-stretch beim Aufprall, wellenförmige Stromschnellen; weiche
+  Farben (Aqua, Mint, Sonnengelb), runde UI/Buttons.
+- **Steuerung (Vorschlag, minimal):** Linker/rechter Zug oder Tippen/Ziehen
+  neigt den Charakter in die Strömung; Loslassen lässt ihn gleiten; kurzer
+  Tap/Bounce in der Nähe einer Welle oder eines runden Bumpers Katapult-/
+  Abprall-Impuls. Tastatur: A/D oder ←/→, Leertaste = Bounce; Maus/Touch
+  direkt. Kein komplexes Tastenlayout.
+- **Kern-Mechanik „bounce & slide“:**
+  - Strömung zieht stetig flussabwärts (Tempo steigt langsam an).
+  - Ufer und runde Hindernisse prallen weich ab (Restitution, kein harter
+    Fail); Wellen tragen und beschleunigen; enge Kurven fordern Lenken.
+  - Sanfte Ketten aus Bounce → Slide → Wave geben Flow-Multiplikator/Combo
+    (nur Belohnungsgefühl, kein Bestrafungsdruck).
+  - Runde Collectibles (z. B. Seifenblasen/Tropfen/Blätter) als optionale
+    Punkte; kein Pay-to-win, keine Werbung.
+- **Spielziele/Modi:** V1 = endloser „Flow-Modus“ mit Distanz/Flow-Punkten und
+  lokalem Highscore; optional später Tages-/Wochenherausforderung oder
+  ruhiger „Zen-Modus“ ohne Wertung. Kein hartes Game-over nötig: bei
+  Steckenbleiben sanft zurücksetzen/neu treiben.
+- **Sound (optional):** weiche Wasser-/Whoosh-/Plop-Laute, Bass-Puls passend
+  zum Wellenrhythmus; abschaltbar, kein Autoplay; `prefers-reduced-motion`
+  reduziert Wellen-/Kamera-Bewegung.
+
+### Technik / Datenfluss
+
+- **UI:** Neue Seite/Route (z. B. `/bounce-and-slide`) oder Einstieg über die
+  bestehende Minigame-/Pausen-Idee (`TODO.md`); **GameCanvas**-Komponente mit
+  `requestAnimationFrame`, fixem Timestep, DPR-Skalierung, Pause bei
+  Tab-Verlassen/Overlay.
+- **Darstellung:** Canvas 2D (leicht, FOSS, keine schwere Engine nötig) mit
+  prozeduralem Fluss (Spline-/Wellenfunktionen), runden Kollisionskreisen und
+  Squash-&-Stretch-Transform; optional SVG/CSS nur für HUD. Keine neue
+  Abhängigkeit, wenn Canvas 2D reicht.
+- **Physik:** Kreis-/Kapsel-Collider für Charakter, runde Bumper/Ufer als
+  Linien-/Kreis-Kollision, Strömungsvektorfeld entlang der Flussmitte,
+  Reibung/Drift, Wellenimpulse; deterministische Schrittweite, keine
+  Sprung-Tunneling-Fehler (Substeps).
+- **Daten:** V1 rein lokal/Session: Highscore/zuletzt gespielt optional in
+  `hgc-config` (geräte-lokal, kein Sync/Backup nötig); keine Server-/Account-
+  Pflicht, keine Belohnungs-/XP-Buchung ohne eigenes Konzept.
+- **Eingabe/Barrierefreiheit:** Pointer Events + `touch-action: none` nur auf
+  dem Canvas, Tastatur-Fokus, Pause/Esc, reduzierte Bewegung, DE/EN-Texte,
+  Mobile-Safe-Areas, kein Scroll-Diebstahl außerhalb des Spiels.
+
+### Guards / Risiken
+
+- Kein neuer Storage-Key/Sync zwingend; falls später Rewards -> eigenes
+  Konzept (kein stilles XP/Buff-Schreiben).
+- Ruckelfreie 60 fps auch auf Mobile anstreben; bei langsamen Geräten
+  Qualitätsstufe (weniger Partikel/Glow) statt Einfrieren.
+- Keine harten Fail-Strafen/Zeitdruck; Frust vermeiden (Bounce soll sich
+  belohnend weich anfühlen, nicht zufällig/chaotisch).
+- Audio erst nach User-Geste, stummschaltbar; Reduced-Motion respektieren.
+- Keine Kollision mit bestehenden Buff-/Animations-Layern oder Shortcuts;
+  Pause bei Routenwechsel/Dialog.
+
+### Offene Fragen (C-22)
+
+1. Einstieg: eigene Seite, verstecktes Easter Egg, Menüpunkt oder Teil des
+   bestehenden Minigame-Modus?
+2. Perspektive: Draufsicht oder 3/4-/Seitenansicht? Kopf oder Füße voran
+   flussabwärts („rückwärts“)?
+3. Steuerung: 1-Tap-Bounce + Neigen, nur Ziehen, oder Tastatur + Touch?
+   Soll der Charakter automatisch gleiten (Zen) oder aktives Lenken brauchen?
+4. Ziel: Endless-Flow mit Highscore, Zeit-/Strecken-Challenge oder reiner
+   Zen-Modus? Gibt es Collectibles/Combos?
+5. Soll das Spiel rein kosmetisch/Entspannung sein oder HGC-Rewards (XP,
+   Dailies, Buffs) anbinden? (Vorschlag: V1 ohne Rewards.)
+6. Grafik: Canvas-2D-Prototyp mit prozeduralen runden Formen oder eigene
+   Art-Assets? Wie stark „wavey/round“ (Comic vs. minimal)?
+7. Name: „Bounce & Slide“, „Flussfahrt“ oder anderer Titel?
+
+---
+
+## C-23 – j_SUS: YouTube-Kanal für Yoga & Wohlbefinden (31.12.2026)
+
+**Status:** 📝 Kanalname/Brand festgehalten, 31.12.2026.
+**Name:** `j_SUS` (exakte Schreibweise: kleines `j`, Unterstrich, großes
+`SUS`).
+**Kontext:** YouTube-Kanal für Yoga-Videos und verwandte Wohlbefindens-
+Inhalte (z. B. Atemübungen, Dehnen, kurze Alltagspausen, Entspannung).
+
+### Name & Wirkung
+
+- **Anspielung:** `j_SUS` klingt nach „Jesus“, ist aber als eigener,
+  augenzwinkernder Kanalname gedacht; `SUS` steht zugleich für das
+  Internet-/Gaming-Meme „sus“ (suspekt/verdächtig) und schafft so einen
+  bewussten Kontrast zum ruhigen Yoga-/Wohlfühlthema.
+- **Schreibweise:** Kleines `j` + großes `SUS` ist die bevorzugte Variante.
+  Das kleine `j` wirkt ruhiger, persönlicher und weniger wie ein lautes
+  Akronym/„JESUS“-Plakat; `SUS` bleibt als klarer, frecher Kontrapunkt
+  sichtbar. Ein großes `J_SUS` würde die Jesus-Implikation zu stark nach vorne
+  stellen.
+- **Tonalität:** Warm, ruhig, niedrigschwellig und humorvoll; kein Dogma, kein
+  harter Fitness-Druck. Die Anspielung darf schmunzeln lassen, soll aber die
+  Yoga-/Wohlfühl-Inhalte nicht überlagern.
+- **Visueller Rahmen (Vorschlag):** Wordmarke exakt `j_SUS` (kleines `j`
+  bewusst als weicher, runder Buchstabe; `SUS` in klarer Grotesk, ggf.
+  leicht versetzt/unterstrichen), runde organische Formen, ruhige Aqua-/
+  Sand-/Salbeifarben mit einem frechen Akzent; keine zu religiös
+  aufgeladenen Symbole.
+
+### Offene Fragen (C-23)
+
+1. Inhaltliche Säulen: Yoga-Flows, kurze Morgen-/Abend-Routinen,
+   Atemübungen, Mobility, Meditation, Anfänger-Serien?
+2. Sprache: Deutsch, Englisch oder zweisprachig? Kanalname `j_SUS` bleibt
+   sprachneutral.
+3. YouTube-Handle/Verfügbarkeit (`@j_SUS` bzw. Varianten) und Domain prüfen.
+4. Zielgruppe/Positionierung: Einsteiger, Alltagspausen, Gaming-/Meme-
+   affine Zielgruppe, reine Wohlfühl-Praxis?
+5. Verbindung zu HGC: eigenständiger Kanal oder Verknüpfung zu Yoga-Skills/
+   Workouts in der App?
+6. Gewicht der Jesus-/SUS-Anspielung in Logo, Thumbnails und Kanalbanner.
 
 ---
 
@@ -1907,6 +2407,208 @@ Aufbau hilft.
 2. Soll Titelstart weiter die ganze sichtbare Liste spielen?
 3. Wie soll „Als Nächstes“ bei mehreren Klicks sortiert sein (Klickreihenfolge
    vs. zuletzt zuerst)?
+
+---
+
+## C-24 — Layerbarer AudioPlayer (mehrere Instanzen, Stack, Breathing Tool)
+
+**Ziel:** Das bestehende `AudioPlayer`-Tool (Optik, Bedienung, Views) wird
+mehrfach instanziierbar (max. **12 Instanzen**), damit z. B. das alte
+Breathing-Tool seine Breath-In-/Breath-Out-Player durch denselben Audio-Player
+ersetzt. Alle Player bleiben getrennt sichtbar und überlagern sich nicht.
+
+**Ausgangslage / Technik**
+
+- `AudioPlayer.vue` nutzt derzeit den Singleton `useMusicPlayer()` mit
+  Modul-State (`queue`, `currentTrack`, `<audio>`-Element, Volume, Loop,
+  Queue usw.) und ist als globale Overlay-Leiste (plus Inline-Variante auf
+  `/music`) gedacht. Mehrere Instanzen würden sich aktuell denselben Zustand
+  teilen.
+- **Umbau-Idee:** Player-Zustand pro Instanz kapseln (Factory/Klasse
+  `createAudioPlayerInstance` oder Composable-Instanz statt Modul-Singleton),
+  gemeinsamer Layer-Manager (`useAudioPlayerLayers`) mit Liste, `id`, `order`,
+  `view`, `docked`, Position; bestehender Haupt-Player bleibt eine besondere
+  Instanz (Queue/Music-Library nur dort), Breathing-Player sind eigene
+  Instanzen mit Einzelquelle/Loop/Rate. Max-12-Limit zentral im Manager
+  (13. Anlegen abgelehnt/toastet).
+- **Layer-Stack:** Overlay-Container als Flex-Spalte mit kleinem Gap (z. B.
+  8 px), zentriert bzw. am rechten Rand (`mini`/`docked`); jede Instanz ist ein
+  eigener Slot. Einklappen einer Instanz verkleinert nur ihren Slot
+  (`mini`/`docked`), die anderen rücken per Flex nach; Reihenfolge bleibt
+  stabil. Kein `position: absolute` auf demselben Punkt mehr.
+- **Reihenfolge:** Neuester Player erscheint **oben** im Stack (Empfehlung:
+  bestehende Player bleiben an ihrem Platz, der neue schiebt sich von oben
+  dazu; im Mini-Mode genauso am rechten Rand von oben nach unten). Alternative:
+  neuester unten – dann müssen bestehende Player bei jedem Neuzugang wandern.
+- **Breathing Tool:** Route `/breath` bindet die zwei Player (Breath In/Breath
+  Out) als Layer-Instanzen mit deren WAV-Assets an; Loop-Checkbox und
+  Playback-Rate aus dem alten Tool bleiben als Prop/Steuerung erhalten. Limit:
+  Insgesamt max. 12 aktive Player-Layer.
+
+**Stand:** Teil 1 (31.12.2026) umgesetzt: Library-Toggle in Video-/Musikbibliothek (`videoLibraryMultiPlayer`/`musicLibraryMultiPlayer`), First-Player-Architektur (erster Player bleibt unangetastet im Singleton-Haupt-Player; neue Audio-Titel als Extra-Layer oben im Stapel, neue Video-Panels links neben dem Haupt-Mini, max. 12 inkl. Haupt, 8-px-Gap); Breathing-Tool-Umstellung (`/breath`) offen.
+
+**Offene Fragen (C-24)**
+
+1. Neuester Player oben (empfohlen) oder unten?
+2. Zählen Haupt-Player + Breathing-Player zusammen ins 12er-Limit?
+3. Dürfen Breathing-Player Queue-Funktionen ausblenden (nur Play/Pause,
+   Loop, Rate, Volume)?
+
+---
+
+## C-26 — Audio-Timeline Fine-Tune (Hover-Overlay ± Buttons)
+
+**Ziel:** Am PC kann der Nutzer beim Hover über die Audio-Timeline die
+Wiedergabeposition sekundengenau „wie ein DJ“ nachjustieren – leichte
+Millisekunden-Schritte nach vorn/hinten, ohne Trackwechsel oder Neustart.
+
+**UI/Erlebnis**
+
+- Hover (oder Tastaturfokus) über der Timeline blendet eine kleine schwebende
+  Pill **über der Timeline** ein: `−` · `+` (dazwischen optional aktuelle Zeit
+  bzw. Delta wie `+50 ms`). Beim Verlassen der Timeline/Buttons verschwindet
+  sie; sie blockiert keine Klicks auf den Slider (nur oberhalb positioniert,
+  `pointer-events` nur auf der Pill).
+- Klick auf `+` = Position um einen Schritt nach vorn, `−` = zurück
+  (z. B. Standard 50 ms; per Strg/Shift feiner/gröber oder Presets
+  10/50/100/250 ms). Gedrückt halten = kontinuierliches Nudge (Wiederholung per
+  rAF/Intervall, am Rand geklemmt auf `0…duration`).
+- Für alle Audio-Player (Haupt + Extra-Layer) identisch, jeweils am eigenen
+  `seek`/`currentTime`; funktioniert auch im Small-View, sofern Timeline sichtbar.
+- Touch: optional Long-Press; V1 Desktop-Hover. `prefers-reduced-motion`:
+  kein Einblend-Effekt, nur Funktion.
+
+**Technik-Optionen**
+
+1. **Präziser Seek-Nudge (Empfehlung V1):** Button ruft
+   `seek(currentTime ± stepSeconds)` (bestehende `useMusicPlayer.seek`/
+   Layer-Controller `seek`, sekundengenau auf Millisekunden via Float). Kein
+   Rate-Eingriff, kein Drift, kein Ton-Pitch, Track/Queue bleiben unverändert.
+   Bei laufender Wiedergabe spielt es ab neuer Position sofort weiter; bei
+   Pause bleibt pausiert. Am Ende/Anfang sauber clampen.
+2. **DJ-Pitch-Bend (optional V2):** Solange `+`/`−` gehalten wird, läuft
+   `playbackRate` kurz z. B. 1,02× bzw. 0,98× und federt beim Loslassen auf 1×
+   zurück (rAF-Wiederholung, `preservesPitch=true`). Fühlt sich beim Halten
+   lebendiger an, ist aber ungenauer und braucht Rate-Guard (nicht mit
+   globaler Geschwindigkeit/Speed-Menüs verwechseln).
+3. Kombination: kurzer Klick = Seek-Nudge (Option 1), Halten = temporärer
+   Pitch-Bend (Option 2) plus kontinuierlicher Seek-Fallback.
+
+**Guards/Risiken:** Keine Änderung an Queue/Statistik/Volume; während Drag
+am Slider kein Overlay-Konflikt; Buttons stoppen Event-Propagation;
+`seek` darf `NaN`/negative Werte nicht übernehmen; wenn Track wechselt oder
+endet, Overlay schließen/Delta zurücksetzen. Kein Speichern nötig.
+
+**Offene Fragen (C-26)**
+
+1. V1 nur Seek-Nudge oder direkt Pitch-Bend beim Halten?
+2. Schrittweite Standard 50 ms oder feiner (10/25 ms)?
+3. Overlay nur bei Hover oder auch dauerhaft im Player (Toggle)?
+4. Sollen die Buttons auch per Tastatur/Shortcut erreichbar sein?
+
+**Umsetzung (31.12.2026):** Seek-Nudge (±50 ms), Pitch-Bend-Slider (±5 %, federt zurück) und Live-Waveform sind eingebaut, aber hinter dem neuen **DJ-Mode** (`hgc-config.audioPlayerDjMode`, Default aus, Toggle oben im Player-Zahnradmenü) gekapselt: ohne DJ-Mode kein Overlay. Live-Waveform per nativem Web Audio API (AnalyserNode + Canvas/rAF), Graph erst bei laufendem `AudioContext`. Overlay dreizeilig: Canvas oben, `BtnTabs` für vier Canvas-Modelle (Linie, Spiegel, Balken, Punkte; `hgc-config.audioPlayerDjCanvas`), Fine-Tuner unten. Canvas-Klick cycelt drei Ansichtsmodi: Live, Verlauf (rollierende Offscreen-Historie nur im RAM, Freigabe bei Overlay zu/Unmount) und 3D-Perspektive (65→64 Frequenzslices wandern von vorne nach hinten, neueste vorne fixiert, Tail verblasst; Canvas2D-Vektor; Modelle Frequenz und Stereo L/R; Farben Primary und Heatmap). Verlauf mit drei `BtnTabs`-Modellen: Wasserfall (scrollend), gespiegeltes Spektrogramm (Audacity-Stil, Default-Heatmap, dB-Legende, Mittellinie) und gespiegeltes Spektrogramm in Primary-Farbe (wie Wasserfall). Auflösung über Zahnrad-Menü (`QMenuWrapper`): Niedrig (Default), Hoch, Ultra – steuert Pufferskalierung, `fftSize` (256/1024/2048) und Smoothing (`hgc-config.audioPlayerDjHistoryResolution`). Overlay an Kanten/Ecken ohne Handles resizebar (Canvas wächst mit), Größe/Offset persistiert in `hgc-config`, Doppelklick auf Kante/Ecke setzt auf Default zurück. Verlauf-Canvas rendert in Display-Auflösung (DPR), skaliert die Historie beim Resize in den neuen Puffer (keine Unterbrechung) und blendet ab 380 px Breite/150 px Höhe Achsen-Labels ein (Hz, Zeit, dB-Legende im Spektrogramm).
+
+---
+
+## C-25 — Media-Timestamps: wichtige Zeitmarken pro Video-/Audio-Datei
+
+**V1-Umfang (abgestimmt 31.12.2026):** Ein Timestamp besteht nur aus **Zeit +
+Label** (`{id, timeSec, label}`) und springt per Klick direkt zur Stelle.
+Notiz, Farbe, manuelle Zeit-Eingabe, Timeline-Segmente und Datei-Export sind
+später optional; V1 bleibt bewusst schlank.
+
+**Speicher-Konzept (Empfehlung: eigener Store)**
+
+- **Warum eigener Store (`hgc-media-timestamps`):** funktioniert einheitlich
+  für lokale und Online-Videos, lokale und Online-Audio-Titel, Mini-Player und
+  Audio-Layer; die bestehenden komplexen Video-/Musik-/Sources-Stores,
+  Normalisierungen, Merge- und Rating-Pfade bleiben unangetastet. Inline im
+  Video-/Track-Record wäre einfacher, würde aber Sync-/Merge-Logik und
+  Duplikat-Bereinigung in mehreren Stores anfassen.
+- **Schlüssel/Identität:** `mediaKey` = fester Namespace + Record-ID aus dem
+  jeweiligen HGC-Store: `video:<hgc-video-library.id>`, `audio:<hgc-music.id>`
+  (lokale Titel), `audio-source:<hgc-sources.id>` (Online-Titel). Nicht der
+  Dateipfad als Schlüssel; `assetKey`/`path`/`youtubeId` werden nur als
+  Recovery-Hinweis mitgespeichert. Jeder einzelne Timestamp-Eintrag hat
+  zusätzlich eine eigene `id` (UUID) für Editieren/Löschen/Sync; die
+  Zuordnung Datei ↔ Timestamps läuft über `mediaKey`. Bei Datei-Rename bleibt
+  die Record-ID stabil; fehlt die Datei, bleiben Timestamps sichtbar mit
+  „Datei fehlt“-Hinweis.
+- **Datenmodell (Vorschlag):**
+  ```json
+  {
+    "schemaVersion": 1,
+    "media": {
+      "video:abc123": {
+        "kind": "video",
+        "store": "hgc-video-library",
+        "mediaId": "abc123",
+        "timestamps": [
+          {
+            "id": "uuid",
+            "timeSec": 123.4,
+            "label": "Wichtige Stelle"
+          }
+        ]
+      }
+    }
+  }
+  ```
+  `timeSec` = Sekunden (Zahl, auf 0.1 s normiert), automatisch nach Zeit
+  sortiert; `label` = frei vergebener Name des Timestamps (Fallback formatierte
+  Zeit `02:03`). Notiz/Farbe sind spätere optionale Erweiterungen.
+- **Persistenz:** neuer Storage-Key `hgc-media-timestamps` (Sync + Fullbackup,
+  gleiche Envelope-Konventionen; keine Binärdaten). Lösch-/Aufräumlogik: beim
+  Löschen einer Datei optional „Timestamps mitlöschen“ abfragen; verwaiste
+  Einträge per Aufräum-Aktion entfernbar, nie automatisch still löschen.
+  Maximal z. B. 50 Timestamps pro Datei (UI-Guard, Toast).
+- **Keine Datei-Tags als Quelle in V1:** Audio-Tags (ID3/MP4/FLAC) und
+  Video-Container unterstützen keine einheitlichen Zeitmarken; optional später
+  „In Datei exportieren“ (MP3-CHAP/TXXX) als Zusatz, nie als Wahrheit.
+
+**UI/Interaktion**
+
+- **Setzen:** Bookmark-Button im laufenden VideoPlayer (Toolbar/Menü, auch im
+  Mini-Player) und im AudioPlayer-Stack (Toolbar/Menü) mit Plus-Symbol:
+  übernimmt die aktuelle Wiedergabezeit, öffnet ein kleines Eingabefeld für
+  Label/Notiz (leer = Standardzeit) und speichert sofort; Toast als Bestätigung.
+  Alternativ in der Bibliothek per 3-Punkte-Menü „Timestamp hinzufügen“ mit
+  manueller Zeit `HH:MM:SS` (wenn die Datei gerade nicht läuft).
+- **Anzeigen/Springen:** Im Video: kleine Marker-Punkte auf der Timeline,
+  Klick springt zur Zeit; im Audio: Marker im Timeline-Bereich bzw. Liste im
+  Timestamp-Dialog. Zusätzlich in der Library-Zeile ein kleines Badge/Icon mit
+  Anzahl; 3-Punkte-Menü „Timestamps (N)“ öffnet die Liste. Liste sortiert nach
+  Zeit, Klick springt und schließt das Menü, Stift editiert, Papierkorb löscht
+  (kurze Bestätigung oder Undo).
+- **Darstellung:** Labels einzeilig mit Ellipsis, Zeit in `mm:ss`/`h:mm:ss`
+  rechtsbündig; mobil Dialog/Sheet (`DialogShell`), Touch-Ziele ausreichend
+  groß; Dark/Light über bestehende Theme-Tokens, kein Hover-Glow.
+
+**Technik/Anbindung**
+
+- Neuer Store `stores/media/storeMediaTimestamps.js` + Service
+  `services/media/mediaTimestamps.js` (Normalisierung, `add/update/remove/list`,
+  `maxPerMedia`, Sortierung, Cleanup). Keine Buchung in Statistik/XP.
+- Player liefern `getCurrentTime()` + `seek(seconds)` über ihre bestehenden
+  Zustände (`useMusicPlayer`, Audio-Layer-Controller, `VideoPlayer`); ein
+  gemeinsames `TimestampMarkerBar`/`TimestampList`-UI nutzt sie. Mini-Player-
+  und Audio-Layer-Instanzen zeigen dieselben Marken für ihre jeweilige Datei.
+- Nur aktive/aktuell geladene Datei akzeptiert „aktuellen Zeitpunkt setzen“;
+  bei manueller Eingabe Zeit auf `[0, duration]` klemmen (falls Dauer bekannt)
+  und `NaN`/negative Werte ablehnen.
+- Tests/Guards: leerer/zu großer Zeitwert, doppelte Klicks (ID-Dedupe),
+  fehlende Datei, Online-/Lokal-ID, Sync-/Backup-Roundtrip, Löschen einer Datei,
+  Timestamp-Liste über 50, zwei Geräte (Merge nach `updatedAt`).
+
+**Offene Fragen (C-25)**
+
+1. V1 für Video und Audio gleichzeitig oder zuerst nur Video?
+2. Setzen nur per Player-Button (aktuelle Zeit + Label) oder zusätzlich manuell
+   über das Library-Menü?
+3. Reicht eine Timestamp-Liste im Player-Menü (klick = springen) oder zusätzlich
+   Timeline-Punkte?
+4. Maximal 50 Timestamps pro Datei okay?
+5. Timestamps in Sync + Fullbackup (Empfehlung) oder nur lokal?
 
 ---
 

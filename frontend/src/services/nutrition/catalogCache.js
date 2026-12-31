@@ -185,6 +185,21 @@ export async function writeCache(key, value) {
 }
 
 /**
+ * Entfernt einen einzelnen Cache-Eintrag (z. B. den alten Monolithen
+ * `catalog` nach der Shard-Umstellung). Fehler werden wie beim Rest des
+ * Caches geschluckt.
+ *
+ * @param {string} key
+ * @returns {Promise<boolean>} true = gelöscht
+ */
+export async function removeCache(key) {
+  const result = await run('readwrite', store => store.delete(key))
+
+  // delete() liefert undefined; null ist der Fehler-/Kein-DB-Fall.
+  return result !== null
+}
+
+/**
  * Leert den kompletten Katalog-Cache – für künftige
  * "Daten neu laden"-Funktionen.
  *
@@ -225,6 +240,7 @@ export async function hasSpaceFor(bytes) {
 export const catalogCache = {
   readCache,
   writeCache,
+  removeCache,
   clearCache,
   hasSpaceFor
 }

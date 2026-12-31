@@ -28,11 +28,19 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 ## Nächster Fokus – Nutrition-Gamification (29.12.2026)
 
 - **Richtung:** Erst Nutrition-Tracker gamifizieren (Heilung über Kalorien, XP über Kalorien, Feedback/Animationen); manuelle Video-/Skilltree-Tracker bleiben zurückgestellt (siehe „Workout Builder & Tracking“).
-- **Konzept:** `concepts.md` C-18 (ausgearbeitet, nicht umgesetzt; Reihenfolge: 1) Kalorien-XP, 2) Heilungs-Buff/Animation).
-- [ ] **`A` 🟨 🟠 · 29.12.2026:** **Healing-Buff über Kalorien im Nutrition-Tracker:** Beim Eintragen von Lebensmitteln/Rezepten Tageskalorien gegen das Tagesziel prüfen; 5/15/30 % → Heilungsstufe 1/2/3 (`heal-well`/`heal-rays`/`heal-dawn`, 45/90/180 Min), nächste Mahlzeit refresht/aktualisiert; bei Bearbeiten/Löschen/Undo neu bewerten (kein rückwirkendes Überschreiben), Guards (`buffAnimationsEnabled`, Tagesziel, Doppeltrigger, Workout-Stack-Regeln), HUD-Historie; bestehende `BuffRuntime`/`HealOverlay` nutzen, kein neuer Storage.
-- [ ] **`B` 🟩 🟡 · 29.12.2026:** **Healing-Animation beim Nutrition-Eintrag:** Beim Aktivieren/Refresh/Upgrade des Heilungsbuffs die passende Heilungsanimation (Stufen-Variante) im Nutrition-Tracker zeigen; Reduced-Motion, Queue/Spam-Schutz, Kombination mit XP-Feedback und Buff-HUD.
-- [ ] **`A` 🟨 🟠 · 29.12.2026:** **Nutrition-XP nach Kalorien:** Kalorien-Einträge geben XP (Charakter-XP und/oder Skill-XP, Rate/Schwellen/Tagesziel-Bezug festlegen); XP-Animation beim Eintragen; Bearbeiten/Löschen/Undo bucht exakt zurück; keine Doppelzählung mit bestehender Charakter-XP-Formel (`foodReps`/Rezepte), Dailies/Summary berücksichtigen; Konzept zuerst in `concepts.md`.
-- [ ] **`B` 🟩 🟡 · 29.12.2026:** **Nutrition-Gamification gesamt konzipieren:** Heilung + XP + ggf. weitere Buffs/Trigger/Feedback/Streaks rund um Ernährung in `concepts.md` ausarbeiten, offene Fragen/Raten festlegen, danach umsetzen und live testen.
+- **Konzept:** `concepts.md` C-18 (N1 Kalorien-XP + N2-Kern Heilungs-Buff/HE1/HE1+2 umgesetzt 29.12.2026; Polish/Statuszeile/HUD-Historie offen).
+- [x] **`A` 🟨 🟠 · 29.12.2026:** **Healing-Buff über Kalorien im Nutrition-Tracker:** Umgesetzt 29.12.2026: `nutritionBuffBridge.js` mappt heutige Kalorien 5/15/30 % Tagesziel → `heal-well/rays/dawn` (45/90/180 Min), Refresh/Upgrade, sofortiges Absenken/Deaktivieren bei Kürzen/Löschen/Reset, Workout-Stack-Guard, Reload-/Sync-Guard; `NutritionPage` ruft Bridge nach allen lokalen Mutationen; Buff/HUD/Overlay über bestehende `BuffRuntime`.
+- [x] **`B` 🟩 🟡 · 29.12.2026:** **Healing-Animation beim Nutrition-Eintrag:** Umgesetzt 29.12.2026: HE1 (`neon`) pro Food, HE1+2 (`neon-aqua`) pro Rezept als kurzes 4-s-Overlay in `NutritionPage`; letzter Eintrag gewinnt, `buffAnimationsEnabled` + Reduced-Motion-Guard; globale Buff-Animation/HUD unverändert.
+- [x] **`A` 🟨 🟠 · 29.12.2026:** **Nutrition-XP nach Kalorien:** Umgesetzt 29.12.2026 (N1): `kcal`/`xp`-Snapshots an Food-/Recipe-Einträgen (`nutritionRewards.js`, `storeNutrition`), `1 XP/10 kcal` ohne Cap, neue Statistik-Quelle „Ernährung (Kalorien-XP)“, Legacy-Fallback für Altbestand, `+X XP`-Animation in `NutritionPage`; Kürzen/Löschen nimmt XP automatisch zurück; Konzept C-18.
+- [x] **`B` 🟩 🟡 · 29.12.2026:** **Nutrition-Gamification gesamt konzipieren:** In `concepts.md` C-18 ausgearbeitet (XP + Heilung + HE1/HE1+2-Feedback, offene Fragen/Raten festgelegt).
+- [ ] **`B` 🟩 🟡 · 30.12.2026:** **Lichtstrahlen-Loop (`heal-rays` / `aqua-rays-long`) fixen:** Bänder faden einmal beim Buff-Start ein und bleiben danach sichtbar mit sanftem Atmen/Schwingen (wie `dawn`), nur Sporen loopen; Design-Test bleibt einmalig.
+- [ ] **`B` 🟩 🟡 · 30.12.2026:** **Nutrition-Statuszeile/Polish (C-18 N2):** Im Tracker kompakte Heilungs-Statuszeile (Stufe, Restzeit, „noch X kcal bis Stufe Y“), Reduced-Motion/`buffAnimationsEnabled`-Guards; optional HUD-Trigger-Historie („1 × 200 kcal“ / „Workout +1 Stufe“).
+- [ ] **`B` 🟩 🟢 · 30.12.2026:** **Nutrition ↔ Skilltree verknüpfen (später, C-18):** Rezepte/Food-Einträge optional mit Skill verbinden, damit Skill-Fortschritt/Mastery gebucht wird; aktuell nur Charakter-XP.
+
+## Konzept – App-Papierkorb für FSA-Ordner (30.12.2026)
+
+- **Konzept:** `concepts.md` C-21 (ausgearbeitet, nicht umgesetzt): eigener FSA-Papierkorb für gelöschte Dateien aus verbundenen Quellordnern (Windows-/Linux-Papierkorb wird bei FSA-`removeEntry` nicht gefüllt), inkl. Wiederherstellen, endgültig Löschen, Leeren und einstellbarer Aufbewahrung.
+- [ ] **`A` 🟨 🟠 · 30.12.2026:** **App-Papierkorb für FSA-Ordner:** Nutzer verbindet einen Trash-Ordner (FSA-Handle lokal in IndexedDB, kein Sync/Backup); Nutzer-Löschungen aus verbundenen FSA-Quellordnern verschieben die Datei erst sicher nach `items/<uuid>/` + `meta.json`, verifizieren und entfernen erst danach das Original (nie direkt `removeEntry`; interne Backup-/Rename-Löschungen bleiben permanent). UI mit Verbinden/Wechseln/Trennen, Liste (Name, Quelle, Größe, Löschdatum/Restzeit), Wiederherstellen (Konflikt-/fehlender-Quellordner-Hinweis), endgültig löschen, Leeren und Aufbewahrung (z. B. 7/14/30/60/90 Tage oder „nie“, Default 30, Einstellung in `hgc-config`); Auto-Cleanup nur mit gültiger Berechtigung; Guards für Permission/Quota/Pfad-Traversal/Namenskonflikte/abgebrochene Kopien.
 
 ## Feature-Idee – Storyline Real Life HUD (später, 29.12.2026)
 
@@ -55,6 +63,21 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **`B` 🟩 🟡 · 25.12.2026:** Rich-Text Stufe 1: Überschriften H1–H3 / Zitat / Codeblock / Absatz, Durchstreichen, Ausrichtung, Links (inkl. `rel`/`target`-Guards) in Toolbar + CSS/Editor/View/Sanitizer ergänzen.
 - [ ] **`B` 🟩 🟢 · 25.12.2026:** Rich-Text Toolbar kompakt/erweitert für schmale Panels; fehlende Toolbar-Tooltips i18n (DE/EN).
 - [ ] **`C` ◻️ 🟠 · 25.12.2026:** Rich-Text Stufe 3: Tabellenbearbeitung (Zeile/Spalte), Highlight/Farbe (`mark`/Whitelist), Einfügen als Klartext.
+
+## Konzept – Audio-Timeline Fine-Tune (31.12.2026)
+
+- **Konzept:** `concepts.md` C-26 (ausgearbeitet): Hover-Overlay über der Audio-Timeline mit `−`/`+` für Millisekunden-Nudge; V1 präziser Seek (`seek(currentTime ± step)`, z. B. 50 ms, Hold-Repeat, Clamp), optional V2 DJ-Pitch-Bend (`playbackRate` kurz 0,98/1,02× und zurück); alle Audio-Player inkl. Layer, keine Queue-/Statistik-Änderung.
+- [x] **`B` 🟩 🟡 · 31.12.2026:** Timeline-Fine-Tune-Overlay im AudioPlayer umsetzen (Hover/Fokus, ± Buttons, Hold-Repeat, Seek-Nudge, Guards); Entscheidungen C-26 klären. – Umgesetzt 31.12.2026: Hover-/Fokus-Pill per Teleport über der Timeline, ±50 ms Seek-Nudge, Pitch-Bend-Slider (±5 %, Mitte 0 %, gefederte Rückkehr per rAF), `playbackRate` in Haupt- und Layer-Controllern. DJ-Mode-Toggle im Player-Zahnradmenü (Default aus) kapselt das Overlay; Live-Waveform per AnalyserNode + Canvas im offenen Overlay ergänzt.
+
+## Konzept – Media-Timestamps (31.12.2026)
+
+- **Konzept:** `concepts.md` C-25 (ausgearbeitet): wichtige Zeitmarken pro Video-/Audio-Datei in eigenem Store `hgc-media-timestamps` (Sync + Fullbackup), Setzen im Player/über Library-Menü, Timeline-Marker, Liste mit Sprung/Edit/Löschen, 50er-Limit; Player-Anbindung auch für Mini-Player und Audio-Layer.
+- [ ] **`B` 🟩 🟠 · 31.12.2026:** Media-Timestamps umsetzen: Store/Service `hgc-media-timestamps` + UI zum Setzen/Springen/Verwalten (Video zuerst, danach Audio), Timeline-Marker, Sync/Backup, Guards/Offline-Fehlerfälle; Entscheidungen C-25 klären.
+
+## Konzept – Layerbarer AudioPlayer (31.12.2026)
+
+- **Konzept:** `concepts.md` C-24: `AudioPlayer` mehrfach instanziierbar (max. 12 Layer), State pro Instanz statt `useMusicPlayer`-Singleton, vertikaler Flex-Stack mit Gap (Expanded und Mini/Docked rechts), Einklappen verkleinert nur den eigenen Slot; neuester Player oben (Empfehlung); Breathing Tool `/breath` nutzt zwei Layer-Player.
+- [ ] **`B` 🟩 🟠 · 31.12.2026:** AudioPlayer multi-instance-fähig machen (Per-Instanz-State + Layer-Manager, 12er-Limit, Stack-Layout mit Gap, Mini-/Docked-Stack, Haupt-Player als Spezialfall) und Breathing Tool auf zwei Layer-Player umstellen; Entscheidungen C-24 klären. – Teil 1 umgesetzt 31.12.2026: Library-Toggle (Video/Musik) mit First-Player (erster bleibt Haupt-Singleton; neue Audio-Layer oben, neue Video-Panels links), max. 12 inkl. Haupt; Breathing-Tool-Umstellung offen.
 
 ## Offen – Audio-Queue & Playlist-Aktionen (24.12.2026)
 
@@ -701,6 +724,9 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## Nutrition
 
+- **Konzept Loading:** `concepts.md` C-20 (2 Phasen: 1) Generelles Loading, 2) Suchfeld/Autocomplete).
+- [x] **`A` 🟨 🟠 · 30.12.2026:** **Nutrition-Loading Phase 1 – Generelles Loading (C-20):** Umgesetzt 30.12.2026: Diary first (keine `loadCatalog`-Blockade), Index/Manifest getrennt, 32 deterministische Shards + `nutrition-nutrients.json` statt Monolith (Build-Skript, `nutritionShard.js`), `nutritionCatalogService` lazy per ID/Shard mit Dedup, max. 4 parallel, IDB-Cache/Version/Offline-Retry + Legacy-Cache-Aufräumen; Store mit `ensureFoods`/`getLoadedFood`/`getLoadedTotals`/`foodCatalogRevision`, `getTotals`/`getDailyTotals`/Mikros nur mit Shards der Einträge (Fehler statt stille 0); `NutritionPage` mit vorbereiteten `entryRows`, Mikros lazy beim Aufklappen (Cache pro Tag+Signatur), Lade-/Fehlerzustände + Retry pro Zeile/Bereich/Add-Panel, Shard-Vorladen vor Eintrags-Mutationen, Rezept-Dialog gebündelt, Performance-Marks/-Measures; ESLint/Build/Service-Test/Referenz-/Such-Checks grün.
+- [x] **`A` 🟨 🟠 · 30.12.2026:** **Nutrition-Loading Phase 2 – Suchfeld/Autocomplete (C-20):** Umgesetzt 30.12.2026: `nutritionSearch.worker.js` + `nutritionSearchClient.js` (einmaliger Index-Transfer, Corpus-Prewarm im Idle, sanitisierte Optionen, Request-ID/Stale-Discard, Timeouts, Main-Thread-Fallback); leere Suche ohne Corpus/`searchAll('')` über `store.searchEmpty` + `searchPinnedFoods` (leichte ID-Map); `onPartial` zeigt lokale Rezepte/Custom-Foods sofort, BLS-Treffer gemerged; `searchLoading` vor Await, Enter wartet auf laufende Suche; Suchfehler-Hinweis + Retry (auch `retryCatalog`), `NutritionFoodPicker` teilt Worker/Partial; ESLint/Build/Client-/Service-/Such-/Referenz-Checks grün. Optionale Build-Such-Tokens bewusst nicht nötig (Worker-Prewarm).
 - [ ] **`B` 🟩 🟡 · 21.12.2026:** Kalorien-Tracker-Page: Header-Button verweist auf Skilltree „Rezepte“; Rezepte-Skilltree muss in den globalen Settings einstellbar/gesetzt sein (ohne Einstellung deaktiviert mit Hinweis).
 - [ ] **`C` ◻️ 🟠 · 24.12.2026:** Kalorien-Sektion/Auto-Vorschläge (später): Aus BMI + Wochenbudget automatisch die gesündeste und kcal-/makro-beste Option auswerten; Bestand zu Hause (Schrank/Vorräte) berücksichtigen. Konzept/Umsetzung folgt später.
 
@@ -964,6 +990,7 @@ Aus dem Storyline-Ausbau gesammelt; bewusst als Fragen geparkt, nicht umgesetzt.
 
 - [ ] **Smartwatch-Integration (User-Idee, 28.12.2026 – sehr weit in der Zukunft / Backlog):** Vitaldaten (Schritte, Puls, Schlaf, Trainings) von Apple Health / Health Connect / WearOS optional und nur lesend einlesen, um Workout-/Schlaf-/Regenerations-Trigger (Feuer, Ausgeruht, Erschöpfung) automatisch zu speisen; Datenschutz, Offline-Fallback und manuelle Eingabe als Default vorher klären. Nicht geplant, nur vorgemerkt.
 - [ ] **Minigame-Modus (User-Idee, 27.12.2026):** Kleines 2D-Vogelperspektiven-Spiel als ruhige Pause/Alltagsbrücke: Charakter läuft auf Wegen durch Wiese, Wasser und Vegetation; an Gabelungen wählt man z. B. „Fokus“, „Chill“, „Todos“ oder „Reflexion“. Belohnungen sind kleine Erlebnisse statt Pflichten: Teich mit Wasserfall → Naturgeräusche + Breathwork; Guru-/Meister-NPC gibt kleine Lern-Quests (z. B. 10 Skills lernen, Lern-Tour im Skilltree, Todos reflektieren, eine Todo erledigen). Bestehende Animationen, Lern-Tour, Todos, Breathwork und Skilltree andocken; keine Pflicht-/Bestrafungsmechanik.
+- [ ] **Bounce & Slide – Flussfahrt (User-Idee, 31.12.2026):** Konzept in `concepts.md` C-22 ausgearbeitet (nicht umgesetzt): runder Charakter liegt auf dem Rücken und fließt/rutscht rückwärts einen welligen Fluss hinunter; „bounce & slide“ mit weichen Abprallern an runden Ufern/Wellen/Bumpern, wavey-round Optik, minimaler Lenk-/Bounce-Steuerung, Flow-/Highscore-Modus (V1 lokal, keine Rewards); Perspektive, Steuerung, Einstieg und Grafik noch offen.
 - [ ] **Login-Härtung prüfen (User-Idee):** Zweiter Faktor per SMS-Code (wie beschrieben) oder „Verify"-Button per E-Mail (Discord-Vorbild); zusätzlich Mensch-/Bot-Prüfung bei sensiblen Eingaben.
 - [ ] **Mailing-/Marketing-Bot (User-Idee, Vorbild DistroKid):** automatische Cover-/CD-/Poster-Mockups und Jubiläums-Mails (z. B. Album-Jahrestag) als Engagement-Idee.
 - [ ] **Videoinhalte als Werbung für die App (Prio C, 13.12.2026, unbewertet):** Tutorials, Trailer und kurze Erklärvideos als Werbung/Marketing für HGC (Formate, Länge, Platzierung in App/Website/Community, Produktionsaufwand, FOSS-/Community-Verträglichkeit) — Ideen sammeln, keine Umsetzung.

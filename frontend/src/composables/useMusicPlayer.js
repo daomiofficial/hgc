@@ -41,6 +41,7 @@ const duration = ref(0)
 const volume = ref(1)
 const error = ref('')
 const isLooping = ref(false)
+const playbackRate = ref(1)
 
 let audio = null
 let currentObjectUrl = ''
@@ -125,6 +126,7 @@ function resetPlaybackState() {
   duration.value = 0
   isPlaying.value = false
   error.value = ''
+  playbackRate.value = 1
 }
 
 /**
@@ -199,7 +201,7 @@ export function getVideoSource(track) {
  * Löst einen Queue-Eintrag zur echten Datei auf. Library-Tracks laufen
  * über den FSA-Ordner, Einzeldateien aus dem Picker bringen ihr File mit.
  */
-async function resolveTrackFile(track) {
+export async function resolveTrackFile(track) {
   const audio = getAudioSource(track)
 
   if (!audio) {
@@ -283,6 +285,7 @@ async function loadQueueIndex(index) {
   currentObjectUrl = URL.createObjectURL(file)
   player.src = currentObjectUrl
   player.volume = volume.value
+  player.playbackRate = playbackRate.value
   player.load()
 
   isPlayerVisible.value = true
@@ -703,6 +706,16 @@ watch(volume, value => {
   storeConfig.settings.volume = Math.min(1, Math.max(0, Number(value) || 0))
 })
 
+watch(playbackRate, value => {
+  if (audio) {
+    try {
+      audio.playbackRate = Math.min(4, Math.max(0.25, Number(value) || 1))
+    } catch {
+      // Nicht unterstützte Rate ignorieren.
+    }
+  }
+})
+
 export function useMusicPlayer() {
   if (!volumeInitialized) {
     const storeConfig = useStoreConfig()
@@ -740,6 +753,8 @@ export function useMusicPlayer() {
     volume,
     error,
     isLooping,
+    playbackRate,
+    getAudioElement: () => getAudio(),
 
     hasTrack,
     hasNext,

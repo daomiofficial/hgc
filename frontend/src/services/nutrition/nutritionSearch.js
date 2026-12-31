@@ -313,6 +313,10 @@ const OFFAL_WORDS = Object.freeze([
 
 const corpusCache = new WeakMap()
 const splitCache = new WeakMap()
+// Leichtgewichtige ID->Food-Map nur für die Pin-/Leer-Suche (ohne Corpus).
+const foodsByIdCache = new WeakMap()
+// Pro Index-Array gecachte Meta-Objekte der angepinnten Foods.
+const pinnedMetaCache = new WeakMap()
 
 // endregion
 
@@ -464,6 +468,63 @@ function getCorpus(foods) {
   corpusCache.set(foods, corpus)
 
   return corpus
+}
+
+/**
+ * Baut den vollständigen Such-Corpus im Voraus auf (im Web Worker beim
+ * Prewarm, damit die erste echte Suche nicht mehr ~450 ms Corpus-Bau zahlt).
+ *
+ * @param {Array<object>} foods
+ * @returns {number} Anzahl der Einträge
+ */
+export function warmSearchCorpus(foods) {
+  return getCorpus(foods).entries.length
+}
+
+/**
+ * Schlanke ID->Food-Referenz für leere Suchen (Pins/Rezepte), ohne
+ * Tokenisierung oder Corpus-Aufbau.
+ *
+ * @param {Array<object>} foods
+ * @returns {Map<string, object>}
+ */
+function getFoodsById(foods) {
+  if (!Array.isArray(foods)) {
+    return new Map()
+  }
+
+  const cached = foodsByIdCache.get(foods)
+
+  if (cached) {
+    return cached
+  }
+
+  const byId = new Map()
+
+  for (const food of foods) {
+    if (food?.id) {
+      byId.set(food.id, food)
+    }
+  }
+
+  foodsByIdCache.set(foods, byId)
+
+  return byId
+}
+
+function getPinnedMetaCache(foods) {
+  if (!Array.isArray(foods)) {
+    return new Map()
+  }
+
+  let cache = pinnedMetaCache.get(foods)
+
+  if (!cache) {
+    cache = new Map()
+    pinnedMetaCache.set(foods, cache)
+  }
+
+  return cache
 }
 
 /**
@@ -1038,6 +1099,30 @@ function shapePenalty(meta) {
 // region SEARCH
 
 /**
+ * Leere Suche: nur Pins (nach Zeitstempel), ohne den ~7.140er-Corpus
+ * aufzubauen. Wird von `searchFoods` und dem Store für Fokus/leere Eingabe
+ * genutzt.
+ *
+ * @param {Array<object>} foods
+ * @param {{
+ *   pins?: Object<string, number>,
+ *   recent?: Object<string, number>,
+ *   includeBuckets?: string[],
+ *   excludeBuckets?: string[]
+ * }} [options]
+ * @returns {Array<object>}
+ */
+export function searchPinnedFoods(foods, options = {}) {
+  return getPinnedResults(
+    foods,
+    normalizePins(options.pins),
+    normalizeBuckets(options.includeBuckets),
+    normalizeBuckets(options.excludeBuckets),
+    normalizePins(options.recent)
+  )
+}
+
+/**
  * Sucht Lebensmittel.
  *
  * @param {Array<object>} foods Schlanker Index (id, nameDe, nameEn, group)
@@ -1054,18 +1139,19 @@ function shapePenalty(meta) {
  *   dann zuletzt verwendete).
  */
 export function searchFoods(foods, query, options = {}) {
-  const corpus = getCorpus(foods)
   const pins = normalizePins(options.pins)
   const recent = normalizePins(options.recent)
   const included = normalizeBuckets(options.includeBuckets)
   const excluded = normalizeBuckets(options.excludeBuckets)
   const trimmed = String(query ?? '').trim()
 
-  // Leere Suche: die Pins sind die Liste.
+  // Leere Suche: die Pins sind die Liste – früh raus, bevor irgendein
+  // Such-Corpus gebaut wird.
   if (trimmed === '') {
-    return getPinnedResults(corpus, pins, included, excluded, recent)
+    return getPinnedResults(foods, pins, included, excluded, recent)
   }
 
+  const corpus = getCorpus(foods)
   const groups = buildQueryGroups(trimmed, corpus.vocabulary)
 
   if (groups.length === 0) {
@@ -1143,20 +1229,36 @@ export function searchFoods(foods, query, options = {}) {
 }
 
 /**
- * @param {object} corpus
+ * Pin-Liste ohne Voll-Corpus: nutzt eine leichte ID->Food-Map und baut
+ * Metadaten nur für tatsächlich angepinnte IDs.
+ *
+ * @param {Array<object>} foods
  * @param {Object<string, number>} pins
  * @param {Set<string>} included
  * @param {Set<string>} excluded
  * @param {Object<string, number>} recent
  * @returns {Array<object>}
  */
-function getPinnedResults(corpus, pins, included, excluded, recent) {
+function getPinnedResults(foods, pins, included, excluded, recent) {
+  const foodsById = getFoodsById(foods)
+  const metaCache = getPinnedMetaCache(foods)
   const results = []
 
   for (const [id, pinnedAt] of Object.entries(pins)) {
-    const meta = corpus.byId.get(id)
+    let meta = metaCache.get(id)
 
-    if (!meta || !matchesBuckets(meta, included, excluded)) {
+    if (!meta) {
+      const food = foodsById.get(id)
+
+      if (!food) {
+        continue
+      }
+
+      meta = createMeta(food)
+      metaCache.set(id, meta)
+    }
+
+    if (!matchesBuckets(meta, included, excluded)) {
       continue
     }
 
@@ -1282,7 +1384,14 @@ function normalizePins(pins) {
   for (const [id, value] of Object.entries(pins)) {
     const timestamp = Number(value)
 
-    if (id.length > 0 && Number.isFinite(timestamp) && timestamp > 0) {
+    if (
+      id.length > 0 &&
+      id !== '__proto__' &&
+      id !== 'constructor' &&
+      id !== 'prototype' &&
+      Number.isFinite(timestamp) &&
+      timestamp > 0
+    ) {
       normalized[id] = timestamp
     }
   }

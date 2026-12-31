@@ -2550,8 +2550,40 @@ function startLiveTrack(video) {
     playedSeconds: 0,
     fireStage: 0,
     healChecked: false,
-    healRollback: null
+    healRollback: null,
+    // Nur ein beim Track-Start bereits erledigter Eintrag bucht am Ende
+    // als zusätzlicher Durchlauf; ein Check mitten im Track nicht doppelt.
+    checkedAtStart: isVideoChecked(video)
   }
+}
+
+/**
+ * Uncheck setzt nur den laufenden Live-Track zurück (Timer, Feuerstufe,
+ * Heal-Fortschritt) – der Live-Track selbst läuft weiter. So kann derselbe
+ * Track nach einem Uncheck ab 0 erneut Feuer/Heal aufbauen, ohne dass die
+ * Pille verschwindet oder ein Neustart nötig ist.
+ */
+function resetLiveTrackProgressForVideo(video) {
+  const track = liveTrack.value
+
+  if (!track || track.videoId !== video?.id) {
+    return false
+  }
+
+  const healRollback = track.healRollback
+
+  track.healRollback = null
+  track.baseline = lastPlayedSeconds.value
+  track.playedSeconds = 0
+  track.fireStage = 0
+  track.healChecked = false
+  track.checkedAtStart = false
+
+  if (healRollback) {
+    healRollback()
+  }
+
+  return true
 }
 
 function discardLiveTrack() {
@@ -2659,6 +2691,7 @@ function stopLiveTrack(commit = true, pointSource = null) {
   const video = videoPlaylist.value.find(item => item.id === track.videoId) ?? activeVideo.value
   const seconds = Math.max(0, Math.round(track.playedSeconds))
   const healRollback = track.healRollback
+  const checkedAtStart = Boolean(track.checkedAtStart)
 
   autoTrackSuppressedVideoId = track.videoId
   liveTrack.value = null
@@ -2667,18 +2700,21 @@ function stopLiveTrack(commit = true, pointSource = null) {
     return
   }
 
-  // Bereits erledigter Eintrag: weitere Wiedergabezeit wird als
-  // Zusatz-Marker an denselben Statistik-Eintrag gehängt (Done bleibt).
+  // Beim Track-Start bereits erledigter Eintrag: weitere Wiedergabezeit
+  // wird als Zusatz-Marker angehängt (Done bleibt). Wurde erst mitten im
+  // Track gecheckt, ist der Check-Commit bereits gebucht – kein Duplikat.
   if (isVideoChecked(video)) {
-    bookExtraLiveTrack(video, seconds, pointSource, healRollback)
+    if (checkedAtStart) {
+      bookExtraLiveTrack(video, seconds, pointSource, healRollback)
+    }
+
     return
   }
 
   toggleVideoChecked(video, pointSource, {
     secondsOverride: seconds,
     showSummary: true,
-    externalHealRollback: healRollback,
-    fromLiveTrack: true
+    externalHealRollback: healRollback
   })
 }
 
@@ -3652,21 +3688,8 @@ function toggleVideoChecked(video, pointSource = null, options = {}) {
   const {
     secondsOverride = null,
     showSummary = true,
-    externalHealRollback = null,
-    fromLiveTrack = false
+    externalHealRollback = null
   } = options || {}
-
-  // Aktiver Live-Track: Checkbox-Klick stoppt und bucht die tatsächlich
-  // gelaufene Wiedergabezeit (auch bei bereits erledigtem Eintrag als
-  // Zusatz-Track, ohne den Done-Status zu entfernen).
-  if (
-    !fromLiveTrack &&
-    liveTrack.value &&
-    liveTrack.value.videoId === video.id
-  ) {
-    stopLiveTrack(true, pointSource)
-    return
-  }
 
   // XP-Feedback am Klickpunkt (Checkbox/Button) statt unten mittig.
   const point = clickPointFrom(pointSource) ?? lastClickPoint.value
@@ -3677,15 +3700,29 @@ function toggleVideoChecked(video, pointSource = null, options = {}) {
   storeWorkoutBuilder.ensureSession()
 
   const period = activeTrackingPeriod.value
+  const activeTrack = liveTrack.value?.videoId === video.id
+    ? liveTrack.value
+    : null
+
+  // Check/Uncheck dürfen den Live-Track nie stoppen oder unterdrücken –
+  // nur Uncheck setzt dessen Fortschritt zurück.
+  if (autoTrackSuppressedVideoId === video.id) {
+    autoTrackSuppressedVideoId = null
+  }
 
   if (isVideoChecked(video)) {
     // Sauberes Toggle: „Erledigt“ = alle Sätze erledigt; erneutes
     // Abwählen setzt auch den lokalen Satz-Fortschritt zurück.
     untrackVideoChecked(video)
+    resetLiveTrackProgressForVideo(video)
     return
   }
 
   const {reps, sets} = videoCommitValues(video)
+  const liveSeconds = activeTrack && activeTrack.playedSeconds > 0
+    ? Math.max(0, Math.round(activeTrack.playedSeconds))
+    : null
+  const effectiveSeconds = secondsOverride ?? liveSeconds
 
   // Sätze/Reps: Commit-Stand als lokale Basis übernehmen, damit
   // spätere Änderungen als Delta auf dem Eintrag landen.
@@ -3695,7 +3732,7 @@ function toggleVideoChecked(video, pointSource = null, options = {}) {
 
   // Skill-Verknüpfung: Workout bucht Mastery (oder Wissen-XP) plus die
   // universelle Charakter-XP; der Feuer-Multiplikator gilt nur für Workout.
-  const commitRewards = resolveCommitRewards(video, reps, secondsOverride)
+  const commitRewards = resolveCommitRewards(video, reps, effectiveSeconds)
   const {rewards, characterXpBonus, characterXpTotal} = commitRewards
 
   const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
@@ -3714,7 +3751,7 @@ function toggleVideoChecked(video, pointSource = null, options = {}) {
     // Zusatz-Sätze/Reps sauber als Delta erscheinen.
     liveRepTotals[video.id] = currentLocalReps(video)
 
-    const movementSeconds = secondsOverride ?? resolveWorkoutCommitMovementSeconds(video, marker)
+    const movementSeconds = effectiveSeconds ?? resolveWorkoutCommitMovementSeconds(video, marker)
     const buffResult = registerWorkoutCommit({movementSeconds})
     const fireStage = buffResult?.fireStage ?? 0
     const healRollback = externalHealRollback ?? buffResult?.heal?.rollback ?? null
@@ -3739,12 +3776,13 @@ function toggleVideoChecked(video, pointSource = null, options = {}) {
       showCommitSummary(video, {
         rewards,
         characterXp,
-        seconds: secondsOverride ?? movementSeconds,
+        seconds: effectiveSeconds ?? movementSeconds,
         fireStage,
         healStacked,
         showHeal: Boolean(externalHealRollback),
         onUndo: () => {
           untrackVideoChecked(video)
+          resetLiveTrackProgressForVideo(video)
           healRollback?.()
         }
       })
@@ -4008,6 +4046,7 @@ function uncheckAllVideos() {
 
     revertSkillRewards(result)
     resetVideoSetProgress(video)
+    resetLiveTrackProgressForVideo(video)
 
     if (result.removed > 0) {
       unchecked++
@@ -4024,6 +4063,7 @@ function uncheckAllVideos() {
     return
   }
 
+  autoTrackSuppressedVideoId = null
   registerWorkoutUncheck()
   closeWorkoutSummaryFor('')
 
@@ -4120,6 +4160,10 @@ function checkAllVideos() {
 
     return
   }
+
+  // Check/Uncheck dürfen den Live-Track nicht unterdrücken; ein laufender
+  // Track bleibt aktiv und kann nach einem Check weiterlaufen.
+  autoTrackSuppressedVideoId = null
 
   // Batch-Commit: Feuer/Heal erst nach allen Rewards auswerten, damit
   // Videos desselben „Alle abhaken“-Klicks keinen frisch getriggerten

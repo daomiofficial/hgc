@@ -166,7 +166,7 @@
 </template>
 
 <script setup>
-import {computed, reactive, ref, watch} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
@@ -205,7 +205,6 @@ const NUTRIENT_COLORS = Object.freeze(
 
 const title = ref('')
 const ingredients = ref([])
-const foodCache = reactive({})
 
 const dialogOpen = computed({
   get: () => props.modelValue,
@@ -221,13 +220,17 @@ const recipeTotalGrams = computed(() => (
   )
 ))
 
-const ingredientRows = computed(() => (
-  ingredients.value.map((ingredient, index) => ({
+const ingredientRows = computed(() => {
+  // Revision lesen: Shard-/Custom-Änderungen aktualisieren die Zeilen.
+  const revision = store.foodCatalogRevision
+
+  return ingredients.value.map((ingredient, index) => ({
     ingredient,
     index,
-    food: foodCache[ingredient.foodId] ?? null
+    food: store.getLoadedFood(ingredient.foodId),
+    catalogRevision: revision
   }))
-))
+})
 
 const canSave = computed(() => (
   normalizeRecipeTitle(title.value).length > 0 &&
@@ -262,11 +265,18 @@ function initialize() {
 }
 
 async function cacheIngredients() {
-  for (const ingredient of ingredients.value) {
-    if (foodCache[ingredient.foodId] === undefined) {
-      foodCache[ingredient.foodId] = await store.getFood(ingredient.foodId) ?? null
-    }
+  const ids = [...new Set(
+    ingredients.value
+      .map(ingredient => ingredient.foodId)
+      .filter(foodId => foodId && !store.getLoadedFood(foodId))
+  )]
+
+  if (ids.length === 0) {
+    return
   }
+
+  // Shards gebündelt anfragen statt sequenziell pro Zutat.
+  await store.ensureFoods(ids)
 }
 
 function addIngredient(payload) {

@@ -178,13 +178,23 @@
       @click="handleUserInteraction"
     />
 
-    <!-- TOP-RIGHT OVERLAY -->
+    <!-- TOP-RIGHT OVERLAY (Slot + Track-Dauer als Ecke-Badge) -->
     <div
-      v-if="$slots['top-right']"
+      v-if="$slots['top-right'] || (trackable && trackInfo)"
       class="video-overlay-top-right"
-      :class="{ 'video-overlay--hidden': controlsAutoHidden }"
+      :class="{
+        'video-overlay--hidden': controlsAutoHidden,
+        'video-overlay-top-right--pill-only': !$slots['top-right']
+      }"
     >
       <slot name="top-right"/>
+
+      <span
+        v-if="trackable && trackInfo"
+        class="overlay-track-pill"
+      >
+        {{ trackInfo }}
+      </span>
     </div>
 
     <!-- VIDEO OVERLAY -->
@@ -416,13 +426,6 @@
              Im Menü-Modus öffnet der Klick auf den Button dieses q-menu. -->
         <slot name="track-menu"/>
       </q-btn>
-
-      <span
-        v-if="trackable && trackInfo"
-        class="overlay-track-pill"
-      >
-        {{ trackInfo }}
-      </span>
 
       <!-- Button: Nächstes Video -->
       <q-btn
@@ -849,7 +852,11 @@ const AUTO_MINI_MAX_WIDTH = 640
 const autoMiniWidth = ref(AUTO_MINI_DEFAULT_WIDTH)
 
 const autoMiniDockStyle = computed(() => {
-  if (!autoMiniDocked.value) {
+  // Nur im tatsächlich sichtbaren Auto-Mini: Inline-width würde sonst auch
+  // im Vollbild aktiv bleiben (`.video-container--fullscreen` kann Inline-
+  // Styles nicht überstimmen) und den Player auf Mini-Breite links neben
+  // die Seite quetschen – sichtbar als Split-Screen.
+  if (!localAutoMiniActive.value) {
     return undefined
   }
 
@@ -3478,13 +3485,11 @@ function holdControls(value) {
   opacity: 0.85;
 }
 
-// Icon size of the check button only (not the button size).
-// Change the variable to adjust: 18px, 1.25em, clamp(12px, 4vw, 20px) …
-.video-overlay .overlay-track-pill {
+// Track-Dauer: eigene Ecke oben rechts, unabhängig von der Button-Zeile.
+.overlay-track-pill {
   display: inline-flex;
   align-items: center;
 
-  margin-left: 4px;
   padding: 3px 8px;
 
   border-radius: 999px;
@@ -3830,9 +3835,18 @@ body.video-fullscreen .q-header {
   top: 10px;
   right: 10px;
   z-index: 25;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
   pointer-events: auto;
   opacity: 1;
   transition: none;
+}
+
+.video-overlay-top-right--pill-only {
+  pointer-events: none;
 }
 
 .video-spinner {

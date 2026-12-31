@@ -16,6 +16,7 @@
     <BuffAnimationOverlay
       :active="animationsEnabled && runtime.isBuffActive(buff.id)"
       :animation="buff.animation"
+      :loop="true"
       :over-header="overHeader"
     />
   </template>

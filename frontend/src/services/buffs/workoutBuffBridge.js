@@ -27,7 +27,7 @@ export const FIRE_BUFF_STAGES = [
   {id: 'fire-blaze', tier: 3, durationMs: 60 * MINUTE_MS, multiplier: 2}
 ]
 
-const HEAL_BUFF_STAGES = {
+export const HEAL_BUFF_STAGES = {
   1: {id: 'heal-well', durationMs: 45 * MINUTE_MS},
   2: {id: 'heal-rays', durationMs: 90 * MINUTE_MS},
   3: {id: 'heal-dawn', durationMs: 3 * 60 * MINUTE_MS}
@@ -411,7 +411,18 @@ export function activateLiveFireStage(stage) {
     return 0
   }
 
-  useStoreBuffRuntime().activate(target.id, {
+  const runtime = useStoreBuffRuntime()
+  const currentStage = Number(
+    runtime.active.find(entry => entry.groupId === 'fire')?.tier
+  ) || 0
+
+  // Live-Track darf eine bereits höhere Feuerstufe (z. B. aus einem
+  // parallelen Check-Commit) weder herabsetzen noch unnötig refreshen.
+  if (currentStage >= normalized) {
+    return currentStage
+  }
+
+  runtime.activate(target.id, {
     durationMs: target.durationMs,
     source: 'workout-live'
   })

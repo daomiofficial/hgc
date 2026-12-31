@@ -1,18 +1,21 @@
 /**
  * HGC Nutrition – Catalog builder (build/import script).
  *
- * Converts the raw BLS 4.0 source files (123 MB + 55 KB) into the two files
- * the app lazy-loads:
+ * Converts the raw BLS 4.0 source files (123 MB + 55 KB) into the files the
+ * app lazy-loads:
  *
- *   frontend/public/data/nutrition-catalog.json   full data, per 100 g
- *   frontend/public/data/nutrition-index.json     slim search index (names only)
+ *   frontend/public/data/nutrition-index.json             slim search index
+ *   frontend/public/data/nutrition-catalog-manifest.json  shard map + meta
+ *   frontend/public/data/nutrition-nutrients.json         nutrient dictionary
+ *   frontend/public/data/nutrition-shard-XX.json          full data, per 100 g
  *
  * Why a build step instead of loading the raw file?
  *   - The raw file is ~93 % noise for the app: every nutrient appears three
  *     times (value + "Datenherkunft" + "Referenz"). We only keep the value.
- *   - The slim form is ~12 MB raw / ~2.5 MB gzip and can be parsed in the
- *     browser. The search index is ~0.9 MB raw / ~0.2 MB gzip, so the UI can
- *     offer instant search without parsing the full catalog first.
+ *   - The full data is split into deterministic shards (FNV-1a-32 of the food
+ *     id), so the app only loads the buckets it needs for visible diary
+ *     entries instead of parsing ~12 MB on page open. The search index stays
+ *     slim (~0.9 MB raw / ~0.2 MB gzip) for name search.
  *
  * Data model (HGC standard, per 100 g edible portion):
  *   - Missing values must stay distinguishable from REAL zeros:
@@ -34,9 +37,14 @@
  * generated files. It never touches the app's user data.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import {existsSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
+
+import {
+  NUTRITION_SHARD_COUNT,
+  nutritionShardIndex
+} from '../src/services/nutrition/nutritionShard.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -50,9 +58,13 @@ const SRC_DIR = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_SRC_DIR
 
 const SRC_FOODS = join(SRC_DIR, 'BLS_4_0_Daten_2025_DE.json')
 const SRC_COMPONENTS = join(SRC_DIR, 'BLS_4_0_Components_DE_EN.json')
-const OUT_CATALOG = join(OUT_DIR, 'nutrition-catalog.json')
+const OUT_LEGACY_CATALOG = join(OUT_DIR, 'nutrition-catalog.json')
 const OUT_INDEX = join(OUT_DIR, 'nutrition-index.json')
 const OUT_VERSION = join(OUT_DIR, 'nutrition-version.json')
+const OUT_MANIFEST = join(OUT_DIR, 'nutrition-catalog-manifest.json')
+const OUT_NUTRIENTS = join(OUT_DIR, 'nutrition-nutrients.json')
+const SHARD_PREFIX = 'nutrition-shard-'
+const SHARD_WIDTH = String(NUTRITION_SHARD_COUNT - 1).length
 
 // Source keys (exact German column names).
 const K_CODE = 'BLS Code'
@@ -192,11 +204,13 @@ function main () {
     generated: new Date().toISOString()
   }
 
-  const catalog = {
-    meta,
-    // Nutrient dictionary: code -> DE/EN name, unit, group.
-    nutrients,
-    foods: slimFoods
+  const buckets = Array.from(
+    {length: NUTRITION_SHARD_COUNT},
+    () => []
+  )
+
+  for (const food of slimFoods) {
+    buckets[nutritionShardIndex(food.id)].push(food)
   }
 
   const index = {
@@ -204,25 +218,81 @@ function main () {
     foods: slimFoods.map(buildIndexEntry)
   }
 
+  // Alte Shards entfernen, damit eine geänderte Bucket-Anzahl keine
+  // verwaisten Dateien im public-Ordner hinterlässt.
+  for (const name of readdirSync(OUT_DIR)) {
+    if (name.startsWith(SHARD_PREFIX) && name.endsWith('.json')) {
+      rmSync(join(OUT_DIR, name))
+    }
+  }
+
   // Compact JSON: no whitespace, these are machine-only data files.
-  writeJson(OUT_CATALOG, catalog)
+  const shards = buckets.map((foods, shardIndex) => {
+    const file = `${SHARD_PREFIX}${String(shardIndex).padStart(SHARD_WIDTH, '0')}.json`
+    const bytes = writeJson(join(OUT_DIR, file), foods, {log: false})
+
+    return {
+      id: shardIndex,
+      file,
+      count: foods.length,
+      bytes
+    }
+  })
+
+  writeJson(OUT_MANIFEST, {
+    schema: 1,
+    meta,
+    shardCount: NUTRITION_SHARD_COUNT,
+    hash: 'fnv1a32',
+    nutrientsFile: 'nutrition-nutrients.json',
+    shards
+  })
+  writeJson(OUT_NUTRIENTS, {
+    meta,
+    // Nutrient dictionary: code -> DE/EN name, unit, group.
+    nutrients
+  })
   writeJson(OUT_INDEX, index)
 
   // Winzige Versionsdatei: die App prüft beim Start NUR diese (~200 B),
-  // ob der IndexedDB-Cache noch aktuell ist – statt den 12 MB Katalog
-  // zu laden, nur um die meta.generated zu vergleichen.
+  // ob der IndexedDB-Cache noch aktuell ist – statt alle Shards zu laden,
+  // nur um die meta.generated zu vergleichen.
   writeJson(OUT_VERSION, {
     source: meta.source,
     count: meta.count,
     generated: meta.generated
   })
+
+  // Der frühere Monolith wird nicht mehr ausgeliefert; niemand liest ihn
+  // noch (die App lädt Index + Manifest + Shards).
+  if (existsSync(OUT_LEGACY_CATALOG)) {
+    rmSync(OUT_LEGACY_CATALOG)
+    console.log('Removed legacy', OUT_LEGACY_CATALOG)
+  }
+
+  console.log(
+    `Shards: ${shards.length} · ` +
+    `max ${(Math.max(...shards.map(shard => shard.bytes)) / 1024).toFixed(1)} KB raw · ` +
+    `total ${(shards.reduce((sum, shard) => sum + shard.bytes, 0) / 1024 / 1024).toFixed(2)} MB`
+  )
 }
 
-function writeJson (path, data) {
-  console.log('Writing', path, '…')
+function writeJson (path, data, {log = true} = {}) {
+  if (log) {
+    console.log('Writing', path, '…')
+  }
+
   const json = JSON.stringify(data)
+
   writeFileSync(path, json, 'utf8')
-  console.log(`  ${(Buffer.byteLength(json, 'utf8') / 1024 / 1024).toFixed(2)} MB`)
+
+  const bytes = Buffer.byteLength(json, 'utf8')
+
+  if (log) {
+    console.log(`  ${(bytes / 1024 / 1024).toFixed(2)} MB`)
+  }
+
+  return bytes
 }
 
 main()

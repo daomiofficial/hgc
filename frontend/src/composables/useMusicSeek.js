@@ -8,12 +8,13 @@ import {formatTimestamp} from '@/utils/timeUtils'
  * Während des Ziehens darf `timeupdate` den Slider-Daumen nicht
  * zurücksetzen – deshalb ein lokaler Wert plus Drag-Flag.
  */
-export function useMusicSeek() {
+export function useMusicSeek(playerApi = null) {
+  const source = playerApi ?? useMusicPlayer()
   const {
     currentTime,
     duration,
     seek
-  } = useMusicPlayer()
+  } = source
 
   const time = ref(0)
   let dragging = false

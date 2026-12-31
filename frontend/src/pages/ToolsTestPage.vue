@@ -746,7 +746,7 @@ const ICON_USAGE = {
   'mdi-filter-variant': ['SkillTree.vue – Hervorhebung / Filter-Menü'],
   'mdi-widgets-outline': ['BuffsPage.vue – Header-Icon', 'LifestyleToolsMenu.vue – Buffs-Link'],
   'mdi-fire': ['buffCatalog.js – Feuer-Buff'],
-  'mdi-heart-pulse': ['buffCatalog.js – Heilung-Buff'],
+  'mdi-heart-plus': ['buffCatalog.js – Heilung-Buff'],
   'mdi-flash': ['buffCatalog.js – Schaden-Buff'],
   'mdi-circle-multiple-outline': ['buffCatalog.js – Glück-Buff'],
   'mdi-checkbox-marked-outline': ['VideoPlayer.vue – Track aktiv', 'WorkoutBuilderPage.vue – Eintrag erledigt'],
@@ -1957,7 +1957,7 @@ const buffConcepts = computed(() => [
     id: 'heal',
     effect: label('Heilung', 'Heal'),
     name: label('Regeneration', 'Regeneration'),
-    icon: 'mdi-heart-pulse',
+    icon: 'mdi-heart-plus',
     accent: '#4ade80',
     stages: [
       {stage: label('Stufe 1', 'Stage 1'), trigger: label('5 % Tageskalorien (≈ 200 kcal)', '5 % daily calories (≈ 200 kcal)'), length: label('45 Min', '45 min')},

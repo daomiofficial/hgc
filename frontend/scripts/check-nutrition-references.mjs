@@ -19,7 +19,7 @@ import {
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const dataDir = join(scriptDir, '..', 'public', 'data')
 
-const catalog = readJson(join(dataDir, 'nutrition-catalog.json'))
+const catalog = readJson(join(dataDir, 'nutrition-nutrients.json'))
 const dge = readJson(join(dataDir, 'nutrition-reference-dge.json'))
 const eu = readJson(join(dataDir, 'nutrition-reference-eu-nrv.json'))
 const bounds = readJson(join(dataDir, 'nutrition-reference-bounds.json'))

@@ -8,6 +8,10 @@
 
 import {questDurationMinutes} from '@/data/RLG/questDifficultyRewards'
 import {entryCharacterXpBonus} from '@/utils/workout/characterXpBonus'
+import {
+  entrySnapshotXp,
+  foodPortionReps
+} from '@/services/nutrition/nutritionRewards'
 
 export const SLEEP_TARGET_HOURS = 8
 
@@ -187,21 +191,6 @@ export function countNutritionEntriesForDay(nutritionDays, dateKey) {
   return Array.isArray(entries) ? entries.length : 0
 }
 
-/** Portions-/Rep-Äquivalent wie in `useCharacterStats`. */
-function foodPortionReps(entry) {
-  const grams = Math.max(0, Number(entry?.grams) || 0)
-
-  if (entry?.group === 'N') {
-    return Math.min(20, Math.max(1, Math.ceil(grams / 100)))
-  }
-
-  if (grams <= 150) {
-    return 1
-  }
-
-  return Math.min(6, 1 + Math.ceil((grams - 150) / 100))
-}
-
 /**
  * Charakter-XP-Anteil eines einzelnen Tages (ohne globale Meister-Boni).
  */
@@ -289,8 +278,16 @@ export function collectCharacterXpToday({
 
   let foodReps = 0
   let recipes = 0
+  let nutritionCaloriesXp = 0
 
   for (const entry of nutritionEntries) {
+    const snapshotXp = entrySnapshotXp(entry)
+
+    if (snapshotXp !== null) {
+      nutritionCaloriesXp += snapshotXp
+      continue
+    }
+
     if (entry?.type === 'recipe') {
       recipes += 1
     } else if (entry?.type === 'food') {
@@ -317,6 +314,7 @@ export function collectCharacterXpToday({
     Math.round(durationSeconds / 60),
     Math.round(workoutBonusXp),
     Math.round((activitySeconds / 60) * rateMin),
+    Math.round(nutritionCaloriesXp),
     Math.round(foodReps * rateRep),
     Math.round(recipes * rateMin),
     hasActivity ? ACTIVE_DAY_XP : 0,

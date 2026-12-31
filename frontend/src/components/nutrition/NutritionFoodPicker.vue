@@ -238,7 +238,12 @@ async function runSearch(query) {
 
   try {
     const found = await store.searchFoods(trimmed, {
-      includeBuckets: includedStates.value
+      includeBuckets: includedStates.value,
+      onPartial: partial => {
+        if (currentRequest === requestId) {
+          results.value = partial.slice(0, 40)
+        }
+      }
     })
 
     if (currentRequest === requestId) {

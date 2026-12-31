@@ -146,9 +146,28 @@ export const useStoreConfig = defineStore(
       // Musikbibliothek: Seite breit (WrapperCard width="full") statt 800 px.
       musicLibraryWide: false,
 
+      // Bibliotheks-Player-Verhalten: false = neuer Start ersetzt den einen
+      // Player, true = jeder Start öffnet einen zusätzlichen Layer-Player
+      // (Audio: Stapel unten mittig, Video: Mini-Player-Reihe unten rechts).
+      // Gerätespezifisch, kein Sync.
+      musicLibraryMultiPlayer: false,
+      videoLibraryMultiPlayer: false,
+
       // Video-/Sources-Bibliothek: schmale (800 px) ↔ weite Ansicht.
       videoLibraryWide: false,
       sourcesLibraryWide: false,
+
+      // Maps-Tool: schmale (800 px) ↔ weite Kartenansicht.
+      mapsWide: false,
+
+      // Maps-Tool: Anzeigemodus (standard | terrain | dark).
+      mapsDisplayMode: 'standard',
+
+      // Maps-Tool: Darstellung der Kartenfläche (Prozent / Boolean).
+      mapsCanvasOpacity: 100,
+      mapsCanvasBrightness: 100,
+      mapsCanvasInvert: false,
+      mapsNodeZoomPercent: 100,
 
       // Video-/Sources-Bibliothek: Baum-Breite (0 = automatisch ein Drittel)
       // für Schmal- und Breit-Modus (pro Gerät).
@@ -294,6 +313,39 @@ export const useStoreConfig = defineStore(
       // wächst/schrumpft per Width/Height/Radius, Toolbar bleibt unscaled im
       // Zielmaß und wird beschnitten (Content-Fade).
       audioPlayerAnimation: 'a',
+
+      // Audio-Player: DJ-Mode (Fine-Tune-Overlay + Live-Waveform). Default aus.
+      audioPlayerDjMode: false,
+
+      // Audio-Player: DJ-Overlay-Waveformmodell
+      // ('line' = Linie, 'mirror' = gespiegelt, 'bars' = Frequenzbalken,
+      // 'pulse' = Punkte).
+      audioPlayerDjCanvas: 'line',
+
+      // Audio-Player: DJ-Overlay-Verlaufsmodell
+      // ('waterfall' = scrollender Wasserfall, 'spectrogram' = gespiegeltes
+      // Spektrogramm um die Mittellinie).
+      audioPlayerDjHistoryModel: 'waterfall',
+
+      // Audio-Player: Auflösung für Wasserfall/Spektrogramm im DJ-Overlay
+      // ('low' = Default, 'high', 'ultra').
+      audioPlayerDjHistoryResolution: 'low',
+
+      // Audio-Player: 3D-Perspektive-Modell
+      // ('mono' = Frequenz links→rechts, 'stereo' = links/rechts Kanal,
+      // tiefe Frequenzen mittig nach außen gespiegelt).
+      audioPlayerDjPerspectiveModel: 'mono',
+
+      // Audio-Player: Farben der 3D-Perspektive
+      // ('primary' = Primary-Farbe wie Wasserfall, 'spectrogram' = Heatmap).
+      audioPlayerDjPerspectiveColor: 'primary',
+
+      // Audio-Player: DJ-Overlay-Größe/Position (0 = Default/auto, Reset per
+      // Doppelklick auf Ecke/Kante setzt alle vier auf 0).
+      audioPlayerDjOverlayWidth: 0,
+      audioPlayerDjOverlayHeight: 0,
+      audioPlayerDjOverlayOffsetX: 0,
+      audioPlayerDjOverlayOffsetY: 0,
 
       // Musikbibliothek/Player: Quelle für Titel und Interpret.
       // 'title'/'artist' = Metadaten, fileName* = Teile des Dateinamens.
@@ -560,7 +612,32 @@ export const useStoreConfig = defineStore(
       // Musikbibliothek: breite Seite (Default schmal).
       settings.musicLibraryWide = settings.musicLibraryWide === true
       settings.videoLibraryWide = settings.videoLibraryWide === true
+      settings.musicLibraryMultiPlayer = settings.musicLibraryMultiPlayer === true
+      settings.videoLibraryMultiPlayer = settings.videoLibraryMultiPlayer === true
       settings.sourcesLibraryWide = settings.sourcesLibraryWide === true
+      settings.mapsWide = settings.mapsWide === true
+      settings.mapsDisplayMode = ['standard', 'terrain', 'dark'].includes(
+        settings.mapsDisplayMode
+      )
+        ? settings.mapsDisplayMode
+        : 'standard'
+
+      const mapsCanvasOpacity = Number(settings.mapsCanvasOpacity)
+      settings.mapsCanvasOpacity = Number.isFinite(mapsCanvasOpacity)
+        ? Math.min(100, Math.max(0, Math.round(mapsCanvasOpacity)))
+        : 100
+
+      const mapsCanvasBrightness = Number(settings.mapsCanvasBrightness)
+      settings.mapsCanvasBrightness = Number.isFinite(mapsCanvasBrightness)
+        ? Math.min(150, Math.max(20, Math.round(mapsCanvasBrightness)))
+        : 100
+
+      settings.mapsCanvasInvert = settings.mapsCanvasInvert === true
+
+      const mapsNodeZoomPercent = Number(settings.mapsNodeZoomPercent)
+      settings.mapsNodeZoomPercent = Number.isFinite(mapsNodeZoomPercent)
+        ? Math.min(100, Math.max(10, Math.round(mapsNodeZoomPercent)))
+        : 100
 
       // Breit-Modus: gespeicherte Baum-Breite (0 = automatisch ein Drittel).
       const normalizeTreeWidth = value => {
@@ -738,6 +815,53 @@ export const useStoreConfig = defineStore(
 
       if (!['a', 'b', 'c'].includes(settings.audioPlayerAnimation)) {
         settings.audioPlayerAnimation = 'a'
+      }
+
+      settings.audioPlayerDjMode = settings.audioPlayerDjMode === true
+
+      if (!['line', 'mirror', 'bars', 'pulse'].includes(settings.audioPlayerDjCanvas)) {
+        settings.audioPlayerDjCanvas = 'line'
+      }
+
+      if (!['waterfall', 'spectrogram', 'spectrogram-primary'].includes(settings.audioPlayerDjHistoryModel)) {
+        settings.audioPlayerDjHistoryModel = 'waterfall'
+      }
+
+      if (!['low', 'high', 'ultra'].includes(settings.audioPlayerDjHistoryResolution)) {
+        settings.audioPlayerDjHistoryResolution = 'low'
+      }
+
+      if (!['mono', 'stereo'].includes(settings.audioPlayerDjPerspectiveModel)) {
+        settings.audioPlayerDjPerspectiveModel = 'mono'
+      }
+
+      if (!['primary', 'spectrogram'].includes(settings.audioPlayerDjPerspectiveColor)) {
+        settings.audioPlayerDjPerspectiveColor = 'primary'
+      }
+
+      for (const key of [
+        'audioPlayerDjOverlayWidth',
+        'audioPlayerDjOverlayHeight',
+        'audioPlayerDjOverlayOffsetX',
+        'audioPlayerDjOverlayOffsetY'
+      ]) {
+        const value = Math.round(Number(settings[key]))
+
+        settings[key] = Number.isFinite(value) ? value : 0
+      }
+
+      if (settings.audioPlayerDjOverlayWidth > 0) {
+        settings.audioPlayerDjOverlayWidth = Math.min(
+          900,
+          Math.max(220, settings.audioPlayerDjOverlayWidth)
+        )
+      }
+
+      if (settings.audioPlayerDjOverlayHeight > 0) {
+        settings.audioPlayerDjOverlayHeight = Math.min(
+          700,
+          Math.max(84, settings.audioPlayerDjOverlayHeight)
+        )
       }
 
       // Workout-Builder-UI-Toggles: Altbestand kann null/undefined sein,

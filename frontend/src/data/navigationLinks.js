@@ -28,6 +28,12 @@ export const navigationToolLinks = [
     link: '/video-library'
   },
   {
+    titleKey: 'navigation.tools.maps.title',
+    captionKey: 'navigation.tools.maps.caption',
+    link: '/maps',
+    icon: 'mdi-map-outline'
+  },
+  {
     titleKey: 'navigation.tools.statistics.title',
     captionKey: 'navigation.tools.statistics.caption',
     link: '/statistics'

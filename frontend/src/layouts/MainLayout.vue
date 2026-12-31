@@ -50,6 +50,12 @@
     <!-- GLOBALER VIDEO-MINI-PLAYER (schwebend, verschiebbar, seitenunabhängig) -->
     <VideoMiniPlayer/>
 
+    <!-- ZUSÄTZLICHE VIDEO-MINI-PLAYER (Library-Toggle „Neuer Player“) -->
+    <VideoMiniLayerRow/>
+
+    <!-- ZUSÄTZLICHE AUDIO-PLAYER (Library-Toggle „Neuer Player“) -->
+    <AudioPlayerLayerStack/>
+
     <!-- GLOBALE BILDVORSCHAU FÜR LIBRARY-THUMBNAILS/COVER -->
     <LibraryImagePreviewDialog/>
 
@@ -110,6 +116,8 @@ import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import BuffRuntimeLayer from '@/components/buffs/BuffRuntimeLayer.vue'
 import WorkoutSummaryOverlay from '@/components/workout/WorkoutSummaryOverlay.vue'
 import LibraryImagePreviewDialog from '@/components/library/LibraryImagePreviewDialog.vue'
+import VideoMiniLayerRow from '@/components/VideoMiniLayerRow.vue'
+import AudioPlayerLayerStack from '@/components/AudioPlayerLayerStack.vue'
 import KeybindHelpDialog from '@/components/general/KeybindHelpDialog.vue'
 import {registerKeybind} from '@/services/keybinds/keybindService'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";

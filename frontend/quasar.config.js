@@ -133,9 +133,9 @@ export default configure(function () {
 
       extendPWAInjectManifestOptions (cfg) {
         // Precache-Diät (V0.7, PWA-Update):
-        // - Der Ernährungskatalog liegt offline in IndexedDB
+        // - Der Ernährungskatalog liegt als Shards offline in IndexedDB
         //   (services/nutrition/catalogCache.js) und wäre im Precache
-        //   dieselben ~13 MB ein zweites Mal.
+        //   dieselben ~12 MB ein zweites Mal.
         // - Wissens-/Custom-Bilder und .xcf-Quelldateien werden nicht
         //   vorab installiert. Sie kommen bei Bedarf über den
         //   Runtime-Cache in src-pwa/sw/custom-sw.js (30 Tage).

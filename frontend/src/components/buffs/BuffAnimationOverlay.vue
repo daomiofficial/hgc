@@ -30,6 +30,7 @@
     v-else-if="animation?.kind === 'heal'"
     :active="active"
     :variant="animation.variant || 'neon'"
+    :loop="loop"
     :over-header="overHeader"
     :fade-out="fadeOut"
   />
@@ -52,6 +53,7 @@ import DamageOverlay from '@/components/overlay/DamageOverlay.vue'
 defineProps({
   active: {type: Boolean, default: false},
   animation: {type: Object, default: null},
+  loop: {type: Boolean, default: false},
   overHeader: {type: Boolean, default: false},
   fadeOut: {type: Number, default: 900}
 })

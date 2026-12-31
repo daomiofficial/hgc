@@ -33,6 +33,10 @@ import {
   resolveSkillPointStat
 } from '@/utils/skilltree/skillPoints'
 import {entryCharacterXpBonus} from '@/utils/workout/characterXpBonus'
+import {
+  entrySnapshotXp,
+  foodPortionReps
+} from '@/services/nutrition/nutritionRewards'
 
 export const XP_PER_LEVEL = 750
 
@@ -51,6 +55,7 @@ const XP_SOURCES = Object.freeze([
   {key: 'durationMinutes', label: 'Dauer (Minuten)', factor: 1},
   {key: 'workoutBonus', label: 'Workout-Bonus (Feuer)', factor: 1},
   {key: 'activityMinutes', label: 'Aktivitäten (Minuten)', factor: 4},
+  {key: 'nutritionCalories', label: 'Ernährung (Kalorien-XP)', factor: 1},
   {key: 'foodReps', label: 'Lebensmittel (Portionen)', factor: 1},
   {key: 'recipes', label: 'Rezepte (Minuten)', factor: 4},
   {key: 'activeDays', label: 'Aktive Tage', factor: 20},
@@ -200,32 +205,15 @@ function collectQuestStats(statistics) {
 }
 
 /**
- * Portionen als Rep-Äquivalent: Lebensmittel staffeln nach Gramm
- * (≤150 g = 1, danach je 100 g +1, Cap 6), Getränke (BLS-Gruppe N)
- * nach 100 ml (Cap 20 – 2 l = 20).
- */
-function foodPortionReps(entry) {
-  const grams = Math.max(0, Number(entry?.grams) || 0)
-
-  if (entry?.group === 'N') {
-    return Math.min(20, Math.max(1, Math.ceil(grams / 100)))
-  }
-
-  if (grams <= 150) {
-    return 1
-  }
-
-  return Math.min(6, 1 + Math.ceil((grams - 150) / 100))
-}
-
-/**
- * Nutrition: Tage + Rep-Äquivalente. Jeder Lebensmittel-Eintrag zählt nach
- * Portionsstaffel als Reps, jeder Rezept-Eintrag wie 1 Minute (Duration).
+ * Nutrition: Tage, Kalorien-XP-Snapshots und Altbestand-Fallback.
+ * Einträge mit `xp`-Snapshot zählen nur über Kalorien; alte Einträge ohne
+ * Snapshot nutzen weiter die bisherige Portions-/Rezept-Formel.
  */
 function collectNutritionStats(days) {
   const result = new Set()
   let foodReps = 0
   let recipes = 0
+  let calorieXp = 0
 
   Object.entries(days ?? {}).forEach(([date, entries]) => {
     if (!Array.isArray(entries) || entries.length === 0) {
@@ -235,6 +223,13 @@ function collectNutritionStats(days) {
     result.add(date)
 
     for (const entry of entries) {
+      const snapshotXp = entrySnapshotXp(entry)
+
+      if (snapshotXp !== null) {
+        calorieXp += snapshotXp
+        continue
+      }
+
       if (entry?.type === 'recipe') {
         recipes += 1
       } else if (entry?.type === 'food') {
@@ -243,7 +238,7 @@ function collectNutritionStats(days) {
     }
   })
 
-  return {days: result, foodReps, recipes}
+  return {days: result, foodReps, recipes, calorieXp}
 }
 
 function countSkillNodes(nodes) {
@@ -466,6 +461,7 @@ export function useCharacterStats() {
       activeDays: activeDays.size,
       masteredSkills,
       nutritionDays: nutrition.days.size,
+      nutritionCalories: nutrition.calorieXp,
       foodReps: nutrition.foodReps,
       recipes: nutrition.recipes
     }
@@ -518,6 +514,7 @@ export function useCharacterStats() {
       skillXpTotal,
       skillXpAverageLevel,
       skillsWithXp: skillsWithXp.length,
+      nutritionCaloriesXp: nutrition.calorieXp,
       masteryTotal,
       masteryAveragePercent,
       masteryLevels,

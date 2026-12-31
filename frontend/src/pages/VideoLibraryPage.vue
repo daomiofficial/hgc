@@ -48,7 +48,10 @@
 
       <VideoLibraryContent
         ref="contentRef"
-        :active-video-id="activeVideo?.youtubeId || activeVideo?.id || null"
+        :active-video-id="configStore.settings.videoLibraryMultiPlayer === true
+          ? null
+          : (activeVideo?.youtubeId || activeVideo?.id || null)"
+        :active-video-ids="activeVideoIds"
         :focus-video-id="initialFocusVideoId"
         @select-video="selectVideo"
         @playback-list="playbackList = $event"
@@ -80,6 +83,9 @@
 // region IMPORTS
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
 
+import {Notify} from 'quasar'
+import {i18n} from '@/boot/i18n'
+
 import WrapperCard from "@/components/wrapper/WrapperCard.vue";
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue";
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
@@ -92,6 +98,7 @@ import VideoPlayer from '@/components/VideoPlayer.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {isSameVideo, useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {useVideoMiniPlayerLayers} from '@/composables/useVideoMiniPlayerLayers'
 import {useVideoPlayerHeaderCollapse} from '@/composables/useVideoPlayerHeaderCollapse'
 import {useViewportFitPage} from '@/composables/useViewportFitPage'
 // endregion
@@ -116,8 +123,39 @@ function toggleWidth() {
 const {
   consumePendingReturn,
   isOpen: miniPlayerOpen,
-  activeVideo: miniPlayerVideo
+  activeVideo: miniPlayerVideo,
+  openMiniPlayer
 } = useVideoMiniPlayer()
+const {
+  spawnVideoMiniLayer,
+  layers: videoMiniLayers,
+  maxLayers: maxVideoMiniLayers
+} = useVideoMiniPlayerLayers()
+
+const videoIdentityValues = video => (
+  [video?.youtubeId, video?.id].filter(Boolean).map(String)
+)
+
+// Im Multi-Modus markiert die Library alle Filme, die gerade in offenen
+// Mini-Playern liegen (Main-Mini + Extra-Panels); geschlossene Player fallen
+// sofort aus der Markierung. Im Einzelmodus bleibt activeVideoId zuständig.
+const activeVideoIds = computed(() => {
+  if (configStore.settings.videoLibraryMultiPlayer !== true) {
+    return []
+  }
+
+  const ids = []
+
+  if (miniPlayerOpen.value && miniPlayerVideo.value) {
+    ids.push(...videoIdentityValues(miniPlayerVideo.value))
+  }
+
+  for (const layer of videoMiniLayers.value) {
+    ids.push(...videoIdentityValues(layer.video))
+  }
+
+  return [...new Set(ids)]
+})
 
 // Rückkehr aus dem globalen Mini-Player ("Zurück zu Video Library"):
 // dasselbe Video an derselben Stelle und im selben Play-Zustand fortsetzen.
@@ -177,6 +215,29 @@ onMounted(() => {
 
 // selects which video is to currently play
 function selectVideo(video) {
+  if (configStore.settings.videoLibraryMultiPlayer === true) {
+    // Der rechte Haupt-Mini bleibt der erste/älteste Film und läuft weiter.
+    // Neue Videos erscheinen als Extra-Panels links in der Reihe; nur der
+    // allererste Start übernimmt den Haupt-Mini.
+    if (!miniPlayerOpen.value || !miniPlayerVideo.value) {
+      openMiniPlayer(video, {autoplay: true})
+      return
+    }
+
+    const spawned = spawnVideoMiniLayer(video, {autoplay: true})
+
+    if (!spawned) {
+      Notify.create({
+        type: 'warning',
+        message: i18n.global.t('libraryPlayerMode.maxPlayers', {
+          count: maxVideoMiniLayers
+        })
+      })
+    }
+
+    return
+  }
+
   activeVideo.value = video
   playToken.value += 1
 }

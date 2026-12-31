@@ -58,7 +58,7 @@
                 part. rotate(-90) starts the arc at 12 o'clock.
               -->
               <circle
-                v-if="caloriePercent > 0"
+                v-if="totalsAvailable && caloriePercent > 0"
                 class="calorie-ring__arc"
                 cx="100"
                 cy="100"
@@ -74,7 +74,7 @@
                 at 12 o'clock. It fills up to 200 % and then stays full.
               -->
               <circle
-                v-if="calorieOverflowPercent > 0"
+                v-if="totalsAvailable && calorieOverflowPercent > 0"
                 class="calorie-ring__arc calorie-ring__arc--overflow"
                 cx="100"
                 cy="100"
@@ -88,7 +88,7 @@
 
             <div class="calorie-center">
               <div class="calorie-number">
-                {{ formatNumber(totals.calories) }}
+                {{ totalsAvailable ? formatNumber(totals.calories) : totalsPlaceholder }}
               </div>
 
               <div class="calorie-unit">
@@ -96,7 +96,11 @@
               </div>
 
               <div class="calorie-lap">
-                {{ lapLabel }}
+                {{ totalsAvailable
+                  ? lapLabel
+                  : (totalsLoading
+                    ? $t('nutrition.page.loadingShort')
+                    : $t('nutrition.page.loadErrorShort')) }}
               </div>
             </div>
           </div>
@@ -121,8 +125,18 @@
             {{ statusText }}
           </q-chip>
 
-          <div class="hero-progress text-caption q-mt-sm">
+          <div
+            v-if="totalsAvailable"
+            class="hero-progress text-caption q-mt-sm"
+          >
             {{ $t('nutrition.page.percentReached', {percent: caloriePercent}) }}
+          </div>
+
+          <div
+            v-else
+            class="hero-progress text-caption q-mt-sm"
+          >
+            {{ totalsPlaceholder }}
           </div>
 
           <div class="q-mt-md">
@@ -165,12 +179,12 @@
                 <q-space/>
 
                 <div class="macro-percent">
-                  {{ macro.percent }} %
+                  {{ totalsAvailable ? `${macro.percent} %` : totalsPlaceholder }}
                 </div>
               </div>
 
               <div class="macro-values">
-                <strong>{{ formatNumber(macro.current) }}</strong>
+                <strong>{{ totalsAvailable ? formatNumber(macro.current) : totalsPlaceholder }}</strong>
 
                 <span class="macro-divider">/</span>
 
@@ -258,6 +272,35 @@
               class="micronutrients-reference-loading"
             >
               {{ $t('nutrition.page.referencesLoading') }}
+            </div>
+
+            <div
+              v-if="micronutrientsLoading"
+              class="micronutrients-reference-loading micronutrients-load-state"
+            >
+              <q-spinner size="12px"/>
+              <span>{{ $t('nutrition.page.micronutrientsLoading') }}</span>
+            </div>
+
+            <div
+              v-else-if="micronutrientsError"
+              class="micronutrients-reference-loading micronutrients-load-state micronutrients-load-state--error"
+            >
+              <q-icon
+                name="mdi-alert-circle-outline"
+                size="14px"
+              />
+              <span>{{ $t('nutrition.page.micronutrientsError') }}</span>
+              <q-btn
+                flat
+                dense
+                no-caps
+                size="sm"
+                icon="mdi-refresh"
+                :label="$t('nutrition.page.retry')"
+                class="toolbar-btn"
+                @click="retryMicronutrients"
+              />
             </div>
 
             <div
@@ -514,6 +557,24 @@
             </q-btn>
           </div>
 
+          <div
+            v-if="searchError && !store.catalogError"
+            class="add-panel__error add-panel__search-error"
+          >
+            <q-icon name="mdi-alert-circle-outline" size="14px"/>
+            <span>{{ $t('nutrition.page.searchLoadError') }}</span>
+            <q-btn
+              flat
+              dense
+              no-caps
+              size="sm"
+              icon="mdi-refresh"
+              :label="$t('nutrition.page.retry')"
+              class="toolbar-btn add-panel__retry"
+              @click="retrySearch"
+            />
+          </div>
+
           <div class="add-panel__filters">
             <span class="add-panel__filter-label">
               <q-icon name="mdi-filter-variant" size="14px"/>
@@ -583,7 +644,10 @@
           <q-separator class="add-panel__divider"/>
 
           <div class="add-panel__amount row q-col-gutter-sm items-center justify-between">
-            <div class="col col-sm-6 col-md-5">
+            <div
+              ref="amountFieldRef"
+              class="col col-sm-6 col-md-5"
+            >
               <q-input
                 v-if="!weighedMode"
                 v-model.number="newGrams"
@@ -781,7 +845,18 @@
             class="add-panel__error"
           >
             <q-icon name="mdi-alert-circle-outline" size="14px"/>
-            {{ $t('nutrition.page.catalogError') }}
+            <span>{{ $t('nutrition.page.catalogError') }}</span>
+            <q-btn
+              flat
+              dense
+              no-caps
+              size="sm"
+              icon="mdi-refresh"
+              :label="$t('nutrition.page.retry')"
+              :loading="store.catalogLoading"
+              class="toolbar-btn add-panel__retry"
+              @click="retryCatalog"
+            />
           </div>
           </div>
 
@@ -792,7 +867,8 @@
             :label="$t('nutrition.page.add')"
             icon-right="mdi-chevron-down"
             class="add-food-btn add-panel__submit"
-            :disable="!selectedFood || effectiveGrams <= 0 || (selectedIsRecipe && !selectedRecipe)"
+            :loading="addingFood"
+            :disable="!selectedFood || effectiveGrams <= 0 || (selectedIsRecipe && !selectedRecipe) || addingFood"
             @click="addSelectedFood"
           />
         </div>
@@ -823,6 +899,35 @@
         </div>
 
         <div
+          v-if="totalsLoading"
+          class="entries-load-state"
+        >
+          <q-spinner size="14px"/>
+          <span>{{ $t('nutrition.page.nutrientsLoading') }}</span>
+        </div>
+
+        <div
+          v-else-if="totalsHasError"
+          class="entries-load-state entries-load-state--error"
+        >
+          <q-icon
+            name="mdi-alert-circle-outline"
+            size="15px"
+          />
+          <span>{{ $t('nutrition.page.entriesLoadError') }}</span>
+          <q-btn
+            flat
+            dense
+            no-caps
+            size="sm"
+            icon="mdi-refresh"
+            :label="$t('nutrition.page.retry')"
+            class="toolbar-btn"
+            @click="retryEntryFoods"
+          />
+        </div>
+
+        <div
           v-if="entries.length === 0"
           class="entries-empty text-caption"
         >
@@ -835,27 +940,27 @@
           class="entries-list"
         >
           <template
-            v-for="(entry, index) in entries"
-            :key="entry.id"
+            v-for="(row, index) in entryRows"
+            :key="row.key"
           >
-            <template v-if="entry.type === 'recipe'">
+            <template v-if="row.type === 'recipe'">
               <q-item class="recipe-entry">
                 <q-item-section avatar>
                   <q-btn
                     flat
                     round
                     dense
-                    :icon="isRecipeEntryExpanded(entry.id)
+                    :icon="isRecipeEntryExpanded(row.entry.id)
                       ? 'mdi-chevron-up'
                       : 'mdi-chevron-down'"
                     class="toolbar-btn"
-                    :aria-label="isRecipeEntryExpanded(entry.id)
+                    :aria-label="isRecipeEntryExpanded(row.entry.id)
                       ? $t('nutrition.page.hideIngredients')
                       : $t('nutrition.page.showIngredients')"
-                    @click="toggleRecipeEntry(entry.id)"
+                    @click="toggleRecipeEntry(row.entry.id)"
                   >
                     <q-tooltip>
-                      {{ isRecipeEntryExpanded(entry.id)
+                      {{ isRecipeEntryExpanded(row.entry.id)
                         ? $t('nutrition.page.hideIngredients')
                         : $t('nutrition.page.showIngredients') }}
                     </q-tooltip>
@@ -871,7 +976,7 @@
                       class="q-mr-xs"
                     />
 
-                    <span class="ellipsis">{{ entryName(entry) }}</span>
+                    <span class="ellipsis">{{ row.name }}</span>
 
                     <q-badge
                       color="secondary"
@@ -881,24 +986,35 @@
                   </q-item-label>
 
                   <q-item-label caption>
-                    {{ formatNumber(entryGrams(index)) }} g ·
+                    {{ formatNumber(row.grams) }} g ·
                     <span :style="{ color: NUTRIENT_COLORS.calories }">
-                      {{ formatEntryNutrient(index, 'calories') }} kcal
+                      {{ row.formatted.calories }} kcal
                     </span> ·
                     <span :style="{ color: NUTRIENT_COLORS.carbs }">
-                      KH {{ formatEntryNutrient(index, 'carbs') }} g
+                      KH {{ row.formatted.carbs }} g
                     </span> ·
                     <span :style="{ color: NUTRIENT_COLORS.protein }">
-                      P {{ formatEntryNutrient(index, 'protein') }} g
+                      P {{ row.formatted.protein }} g
                     </span> ·
                     <span :style="{ color: NUTRIENT_COLORS.fat }">
-                      F {{ formatEntryNutrient(index, 'fat') }} g
+                      F {{ row.formatted.fat }} g
                     </span>
                     <span
-                      v-if="entryHasPartialNutrients(index)"
+                      v-if="row.partial"
                       class="entry-partial"
                       :title="$t('nutrition.page.partialTitle')"
                     >*</span>
+                    <q-btn
+                      v-if="row.hasError"
+                      flat
+                      dense
+                      no-caps
+                      size="sm"
+                      icon="mdi-refresh"
+                      :label="$t('nutrition.page.retry')"
+                      class="toolbar-btn entry-row-retry"
+                      @click="retryFoodIds(row.errorFoodIds)"
+                    />
                   </q-item-label>
                 </q-item-section>
 
@@ -914,8 +1030,9 @@
                       hide-bottom-space
                       suffix="g"
                       class="entry-grams"
-                      @blur="commitGrams(index)"
-                      @keyup.enter="commitGrams(index)"
+                      @change="value => commitGramsFromChange(index, value)"
+                      @blur="commitGrams(index, $event)"
+                      @keyup.enter="commitGrams(index, $event)"
                     />
 
                     <q-btn
@@ -932,38 +1049,40 @@
 
               <q-slide-transition>
                 <div
-                  v-show="isRecipeEntryExpanded(entry.id)"
+                  v-show="isRecipeEntryExpanded(row.entry.id)"
                   class="recipe-entry__ingredients"
                 >
                   <div
-                    v-for="(ingredient, ingredientIndex) in recipeEntryIngredients(entry)"
-                    :key="`${entry.id}-${ingredient.foodId}-${ingredientIndex}`"
+                    v-for="ingredientRow in row.ingredientRows"
+                    :key="ingredientRow.key"
                     class="recipe-ingredient-row"
                   >
                     <div class="recipe-ingredient-row__main">
                       <span class="recipe-ingredient-row__name">
-                        {{ foodCache[ingredient.foodId]?.nameDe ?? ingredient.foodId }}
+                        {{ ingredientRow.status === 'loading'
+                          ? $t('nutrition.page.loadingShort')
+                          : ingredientRow.name || ingredientRow.ingredient.foodId }}
                       </span>
 
                       <span class="recipe-ingredient-row__values">
                         <span :style="{ color: NUTRIENT_COLORS.calories }">
-                          {{ formatIngredientNutrient(ingredient, 'calories') }} kcal
+                          {{ ingredientRow.formatted.calories }} kcal
                         </span> ·
                         <span :style="{ color: NUTRIENT_COLORS.carbs }">
-                          KH {{ formatIngredientNutrient(ingredient, 'carbs') }} g
+                          KH {{ ingredientRow.formatted.carbs }} g
                         </span> ·
                         <span :style="{ color: NUTRIENT_COLORS.protein }">
-                          P {{ formatIngredientNutrient(ingredient, 'protein') }} g
+                          P {{ ingredientRow.formatted.protein }} g
                         </span> ·
                         <span :style="{ color: NUTRIENT_COLORS.fat }">
-                          F {{ formatIngredientNutrient(ingredient, 'fat') }} g
+                          F {{ ingredientRow.formatted.fat }} g
                         </span>
                       </span>
                     </div>
 
                     <div class="recipe-ingredient-row__actions">
                       <q-input
-                        v-model.number="ingredientDrafts[ingredientDraftKey(entry, ingredientIndex)]"
+                        v-model.number="ingredientDrafts[ingredientDraftKey(row.entry, ingredientRow.ingredientIndex)]"
                         type="number"
                         min="0"
                         step="10"
@@ -972,9 +1091,24 @@
                         hide-bottom-space
                         suffix="g"
                         class="recipe-ingredient-grams"
-                        @blur="commitIngredient(index, ingredientIndex)"
-                        @keyup.enter="commitIngredient(index, ingredientIndex)"
+                        @change="value => commitIngredientFromChange(index, ingredientRow.ingredientIndex, value)"
+                        @blur="commitIngredient(index, ingredientRow.ingredientIndex, $event)"
+                        @keyup.enter="commitIngredient(index, ingredientRow.ingredientIndex, $event)"
                       />
+
+                      <q-btn
+                        v-if="ingredientRow.status === 'error'"
+                        flat
+                        round
+                        dense
+                        size="sm"
+                        icon="mdi-refresh"
+                        class="toolbar-btn entry-row-retry"
+                        :aria-label="$t('nutrition.page.retry')"
+                        @click="retryFoodIds([ingredientRow.foodId])"
+                      >
+                        <q-tooltip>{{ $t('nutrition.page.retry') }}</q-tooltip>
+                      </q-btn>
 
                       <q-btn
                         flat
@@ -985,7 +1119,7 @@
                         class="toolbar-btn"
                         color="grey-7"
                         :aria-label="$t('nutrition.page.removeIngredient')"
-                        @click="removeRecipeIngredient(index, ingredientIndex)"
+                        @click="removeRecipeIngredient(index, ingredientRow.ingredientIndex)"
                       >
                         <q-tooltip>{{ $t('nutrition.page.removeIngredient') }}</q-tooltip>
                       </q-btn>
@@ -998,27 +1132,39 @@
             <q-item v-else>
               <q-item-section>
                 <q-item-label>
-                  {{ entryName(entry) }}
+                  {{ row.name }}
                 </q-item-label>
 
                 <q-item-label caption>
-                  {{ formatNumber(entryGrams(index)) }} g ·
+                  {{ formatNumber(row.grams) }} g ·
                   <span :style="{ color: NUTRIENT_COLORS.calories }">
-                    {{ formatEntryNutrient(index, 'calories') }} kcal
+                    {{ row.formatted.calories }} kcal
                   </span> ·
                   <span :style="{ color: NUTRIENT_COLORS.carbs }">
-                    KH {{ formatEntryNutrient(index, 'carbs') }} g
+                    KH {{ row.formatted.carbs }} g
                   </span> ·
                   <span :style="{ color: NUTRIENT_COLORS.protein }">
-                    P {{ formatEntryNutrient(index, 'protein') }} g
+                    P {{ row.formatted.protein }} g
                   </span> ·
                   <span :style="{ color: NUTRIENT_COLORS.fat }">
-                    F {{ formatEntryNutrient(index, 'fat') }} g
+                    F {{ row.formatted.fat }} g
                   </span>
 
-                  <template v-if="entryWeighedLabel(entry)">
-                    · {{ entryWeighedLabel(entry) }}
+                  <template v-if="entryWeighedLabel(row.entry)">
+                    · {{ entryWeighedLabel(row.entry) }}
                   </template>
+
+                  <q-btn
+                    v-if="row.hasError"
+                    flat
+                    dense
+                    no-caps
+                    size="sm"
+                    icon="mdi-refresh"
+                    :label="$t('nutrition.page.retry')"
+                    class="toolbar-btn entry-row-retry"
+                    @click="retryFoodIds(row.errorFoodIds)"
+                  />
                 </q-item-label>
               </q-item-section>
 
@@ -1029,13 +1175,13 @@
                     round
                     dense
                     size="sm"
-                    :icon="store.isPinned(entry.foodId) ? 'mdi-pin' : 'mdi-pin-outline'"
-                    :color="store.isPinned(entry.foodId) ? 'primary' : 'grey-6'"
+                    :icon="store.isPinned(row.entry.foodId) ? 'mdi-pin' : 'mdi-pin-outline'"
+                    :color="store.isPinned(row.entry.foodId) ? 'primary' : 'grey-6'"
                     class="toolbar-btn q-mr-xs"
-                    @click="toggleEntryPin(entry)"
+                    @click="toggleEntryPin(row.entry)"
                   >
                     <q-tooltip>
-                      {{ store.isPinned(entry.foodId) ? $t('nutrition.page.removePin') : $t('nutrition.page.pin') }}
+                      {{ store.isPinned(row.entry.foodId) ? $t('nutrition.page.removePin') : $t('nutrition.page.pin') }}
                     </q-tooltip>
                   </q-btn>
 
@@ -1049,8 +1195,9 @@
                     hide-bottom-space
                     suffix="g"
                     class="entry-grams"
-                    @blur="commitGrams(index)"
-                    @keyup.enter="commitGrams(index)"
+                    @change="value => commitGramsFromChange(index, value)"
+                    @blur="commitGrams(index, $event)"
+                    @keyup.enter="commitGrams(index, $event)"
                   />
 
                   <q-btn
@@ -1146,18 +1293,27 @@
       :food="editingCustomFood"
       @saved="onCustomFoodSaved"
     />
+
+    <!-- Kurzes Eintrags-Feedback: HE1 (Food) / HE1+2 (Rezept), je Zuwachs eine Schicht -->
+    <HealOverlay
+      v-for="layer in entryHealLayers"
+      :key="layer.id"
+      :active="layer.active"
+      :variant="layer.variant"
+    />
   </q-page>
 </template>
 
 <script setup>
 // region IMPORTS
-import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {
   NUTRIENT_CODES,
+  collectNutritionFoodIds,
   useStoreNutrition
 } from '@/stores/nutrition/storeNutrition'
 import {
@@ -1183,6 +1339,10 @@ import {
   loadMicronutrientReferences
 } from '@/services/nutrition/nutritionReferences'
 
+import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
+import HealOverlay from '@/components/overlay/HealOverlay.vue'
+import {syncHealBuffFromNutrition} from '@/services/buffs/nutritionBuffBridge'
+import {useStoreConfig} from '@/stores/storeConfig'
 import NutritionRecipeLibraryDialog from '@/components/nutrition/NutritionRecipeLibraryDialog.vue'
 import NutritionCustomFoodLibraryDialog from '@/components/nutrition/NutritionCustomFoodLibraryDialog.vue'
 import NutritionCustomFoodDialog from '@/components/nutrition/NutritionCustomFoodDialog.vue'
@@ -1203,6 +1363,8 @@ const NUTRIENT_COLORS = Object.freeze(
   )
 )
 
+const NUTRIENT_KEYS = Object.freeze(Object.keys(NUTRIENT_CODES))
+
 const CALORIE_RING = {
   radius: 84,
   stroke: 16
@@ -1216,6 +1378,139 @@ const $q = useQuasar()
 const {t, locale} = useI18n()
 
 const store = useStoreNutrition()
+const storeConfig = useStoreConfig()
+const {announce: announceRewards, pointFromEvent} = useSkillTrackingFeedback()
+
+function announceNutritionXp(amount, point = null) {
+  const xp = Math.max(0, Math.round(Number(amount) || 0))
+
+  if (xp <= 0) {
+    return
+  }
+
+  announceRewards({
+    result: {
+      rewards: {mastery: 0, xp},
+      skill: {title: t('nutrition.page.title')}
+    },
+    point
+  })
+}
+
+/** Anker für das XP-Feedback: linker Anfang des Menge-Inputs. */
+const amountFieldRef = ref(null)
+
+function amountFieldPoint() {
+  const element = amountFieldRef.value
+
+  if (!element?.getBoundingClientRect) {
+    return null
+  }
+
+  const field = element.querySelector('.q-field') ?? element
+  const rect = field.getBoundingClientRect()
+
+  return {
+    x: Math.round(rect.left + 14),
+    y: Math.round(rect.top + rect.height / 2)
+  }
+}
+
+/** Linker Anfang des gerade fokussierten Mengen-Inputs. */
+function activeInputPoint() {
+  if (typeof document === 'undefined') {
+    return null
+  }
+
+  const element = document.activeElement
+
+  if (!element?.getBoundingClientRect) {
+    return null
+  }
+
+  const rect = element.getBoundingClientRect()
+
+  if (!rect.width || !rect.height) {
+    return null
+  }
+
+  return {
+    x: Math.round(rect.left + 14),
+    y: Math.round(rect.top + rect.height / 2)
+  }
+}
+
+const ENTRY_HEAL_DURATION_MS = 4000
+const ENTRY_HEAL_FADE_MS = 1000
+const ENTRY_HEAL_MAX_LAYERS = 12
+const entryHealLayers = ref([])
+const entryHealTimers = new Set()
+let entryHealSequence = 0
+
+function scheduleEntryHealCleanup(layer) {
+  const deactivateTimer = setTimeout(() => {
+    entryHealTimers.delete(deactivateTimer)
+
+    const current = entryHealLayers.value.find(item => item.id === layer.id)
+
+    if (!current) {
+      return
+    }
+
+    current.active = false
+
+    const removeTimer = setTimeout(() => {
+      entryHealTimers.delete(removeTimer)
+      entryHealLayers.value = entryHealLayers.value.filter(
+        item => item.id !== layer.id
+      )
+    }, ENTRY_HEAL_FADE_MS + 100)
+
+    entryHealTimers.add(removeTimer)
+  }, ENTRY_HEAL_DURATION_MS)
+
+  entryHealTimers.add(deactivateTimer)
+}
+
+/**
+ * Kurzes Eintrags-Feedback (HE1 bei Food, HE1+2 bei Rezept); unabhängig
+ * vom Heilungs-Buff. Jeder Zuwachs startet eine eigene Schicht, sodass
+ * mehrfaches Hochzählen mehr Funken übereinander legt.
+ */
+function playEntryHealFeedback(entryType = 'food') {
+  if (storeConfig.settings.buffAnimationsEnabled !== true) {
+    return
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return
+  }
+
+  const layer = {
+    id: ++entryHealSequence,
+    variant: entryType === 'recipe' ? 'neon-aqua' : 'neon',
+    active: true
+  }
+  const next = [...entryHealLayers.value, layer]
+
+  entryHealLayers.value = next.length > ENTRY_HEAL_MAX_LAYERS
+    ? next.slice(next.length - ENTRY_HEAL_MAX_LAYERS)
+    : next
+
+  scheduleEntryHealCleanup(layer)
+}
+
+function syncNutritionHealBuff(previousCalories) {
+  return syncHealBuffFromNutrition({
+    dateKey: selectedDateKey.value,
+    caloriesBefore: previousCalories,
+    caloriesAfter: toNumber(totals.calories),
+    targetCalories: toNumber(store.target.calories)
+  })
+}
 
 // Aktuell angezeigter Tag (über die Datumsnavigation umschaltbar).
 const selectedDate = ref(new Date())
@@ -1264,6 +1559,9 @@ const includedStates = ref([])
 
 // Laufende Suchanfrage: ältere Antworten dürfen neuere nicht überschreiben.
 let searchRequestId = 0
+let activeSearchPromise = null
+let activeSearchQuery = null
+const searchError = ref(null)
 
 // Suchbegriff, zu dem die aktuell angezeigten Treffer gehören.
 let searchResultsQuery = null
@@ -1288,14 +1586,26 @@ const showSettingsDialog = ref(false)
 // bei jedem Zeichen gespeichert wird; übernommen beim Verlassen/Fertig).
 const gramsDraft = reactive({})
 
-// Zwischenspeicher: id -> Nährwerte des Lebensmittels (für die Listenzeile).
-const foodCache = reactive({})
+// Lazy Shard-Status der Einträge: foodId -> laufende Requests / Fehler.
+// Die Zeilenanzeige leitet daraus Lade-/Fehlerzustände ab, statt stille
+// 0-Werte oder rohe IDs zu zeigen.
+const entryFoodPending = reactive({})
+const entryFoodErrors = reactive({})
 
-// Mikronährstoff-Tageswerte; standardmäßig eingeklappt.
+// Mikronährstoff-Tageswerte; standardmäßig eingeklappt und erst beim
+// Aufklappen berechnet (inkl. eigenem Lade-/Fehlerzustand).
 const showMicronutrients = ref(false)
 const micronutrients = ref([])
+const micronutrientsLoading = ref(false)
+const micronutrientsError = ref(null)
 const micronutrientReferences = ref(null)
 const referencesLoading = ref(false)
+const micronutrientCache = new Map()
+let micronutrientRequestId = 0
+
+// Verhindert doppeltes Absenden, während die Nährwerte des gewählten Foods
+// noch per Shard nachgeladen werden.
+const addingFood = ref(false)
 
 const entries = computed(() => store.getEntries(selectedDateKey.value))
 
@@ -1363,6 +1673,10 @@ const selectedRecipe = computed(() => {
 })
 
 const emptySearchText = computed(() => {
+  if (searchError.value) {
+    return t('nutrition.page.searchLoadError')
+  }
+
   if (searchQuery.value.trim() === '') {
     if (recipeOnly.value) {
       return t('nutrition.page.noRecipes')
@@ -1398,6 +1712,40 @@ const macros = computed(() => MACRO_DEFINITIONS.map(definition => {
     overflow: Math.min(100, Math.max(0, percent - 100))
   }
 }))
+
+const dayFoodIds = computed(() => collectNutritionFoodIds(entries.value))
+
+const dayFoodErrors = computed(() => (
+  dayFoodIds.value.filter(foodId => Boolean(entryFoodErrors[foodId]))
+))
+
+const totalsLoading = computed(() => (
+  dayFoodIds.value.some(foodId => (entryFoodPending[foodId] ?? 0) > 0)
+))
+
+const totalsHasError = computed(() => dayFoodErrors.value.length > 0)
+
+const totalsAvailable = computed(() => (
+  !totalsLoading.value && !totalsHasError.value
+))
+
+const totalsPlaceholder = computed(() => (
+  totalsLoading.value ? '…' : '–'
+))
+
+/**
+ * Vorbereitete Listenzeilen inkl. Nährwerte, Zutaten und Lade-/Fehlerstatus.
+ * Statt pro Template-Aufruf mehrfach Nährwerte zu berechnen, wird jede
+ * Zeile einmal aus den geladenen Shards/Custom-Foods aufgebaut und reaktiv
+ * aktualisiert, sobald ein Shard eintrifft (Pending/Error-Map + Revision).
+ */
+const entryRows = computed(() => {
+  const revision = store.foodCatalogRevision
+
+  return entries.value.map((entry, index) => (
+    buildEntryRow(entry, index, revision)
+  ))
+})
 
 const hasPartialMicronutrients = computed(() => (
   micronutrients.value.some(nutrient => (
@@ -1470,6 +1818,14 @@ const calorieOverflowArcOffset = computed(() => (
 ))
 
 const statusText = computed(() => {
+  if (totalsLoading.value) {
+    return t('nutrition.page.loadingShort')
+  }
+
+  if (totalsHasError.value) {
+    return t('nutrition.page.loadErrorShort')
+  }
+
   if (!hasCalorieTarget.value) {
     return t('nutrition.page.noGoal')
   }
@@ -1493,7 +1849,7 @@ const statusText = computed(() => {
  * so it never turns red.
  */
 const statusColor = computed(() => {
-  if (!hasCalorieTarget.value) {
+  if (!totalsAvailable.value || !hasCalorieTarget.value) {
     return 'grey-6'
   }
 
@@ -1503,6 +1859,14 @@ const statusColor = computed(() => {
 })
 
 const statusIcon = computed(() => {
+  if (totalsLoading.value) {
+    return 'mdi-loading'
+  }
+
+  if (totalsHasError.value) {
+    return 'mdi-alert-circle-outline'
+  }
+
   if (!hasCalorieTarget.value) {
     return 'mdi-flag-outline'
   }
@@ -1535,33 +1899,84 @@ const lapLabel = computed(() => {
 
 // region LIFECYCLE HOOKS
 onMounted(async () => {
-  // Nutzerdaten zuerst: sie sind sofort verfügbar (lokal).
+  markPerformance('nutrition:mount-start')
+
+  // Diary first: nur lokale Nutzerdaten laden und sofort rendern. Katalog
+  // (Index + Manifest) und Shards laufen danach asynchron an, ohne den
+  // ersten sinnvollen Frame zu blockieren.
   await store.loadStore()
   syncGramsDraft()
+  applyLoadedTotals()
+  markPerformance('nutrition:diary-rendered')
 
-  // Katalog erst beim Öffnen der Seite laden (lazy).
-  await store.loadCatalog()
+  void store.loadCatalog().then(() => {
+    markPerformance('nutrition:catalog-ready')
+    measurePerformance(
+      'nutrition:mount-to-catalog-ready',
+      'nutrition:mount-start',
+      'nutrition:catalog-ready'
+    )
+  })
 
-  await refreshTotals()
+  // Worker + Such-Corpus im Idle vorwärmen (läuft getrennt vom Diary-Start).
+  void store.prepareSearch()
+
+  // Setzt synchron die Pending-Marker, bevor der erste Diary-Frame mit
+  // Einträgen gerendert wird (sonst wäre kurz ein falscher 0-Stand sichtbar).
+  const initialTotals = refreshTotals()
+
+  await nextTick()
+  markPerformance('nutrition:diary-interactive')
+  measurePerformance(
+    'nutrition:mount-to-diary-interactive',
+    'nutrition:mount-start',
+    'nutrition:diary-interactive'
+  )
+
+  void initialTotals.then(() => {
+    markPerformance('nutrition:entries-ready')
+    measurePerformance(
+      'nutrition:diary-to-entries-ready',
+      'nutrition:diary-rendered',
+      'nutrition:entries-ready'
+    )
+  })
+})
+
+onBeforeUnmount(() => {
+  micronutrientRequestId++
+  searchRequestId++
+  activeSearchPromise = null
+  activeSearchQuery = null
+  entryHealTimers.forEach(timer => clearTimeout(timer))
+  entryHealTimers.clear()
+  entryHealLayers.value = []
 })
 
 /**
  * Beim Umschalten des Tages: Gramm-Eingaben auf den neuen Tag setzen und
- * die Summen für diesen Tag neu berechnen.
+ * die Summen für diesen Tag neu berechnen. Mikro-Werte werden verworfen und
+ * nur bei geöffneter Liste neu aufgebaut (Cache verhindert Doppelarbeit).
  */
 watch(selectedDateKey, async () => {
   syncGramsDraft()
   Object.keys(expandedRecipeEntries).forEach(key => delete expandedRecipeEntries[key])
+  micronutrientRequestId++
+  micronutrients.value = []
+  micronutrientsLoading.value = false
+  micronutrientsError.value = null
+  applyLoadedTotals()
   await refreshTotals()
 })
 
 /**
- * Referenzwerte erst laden, wenn die Mikro-Liste wirklich geöffnet wird.
- * Die Dateien sind zwar klein, aber im Normalfall nicht nötig.
+ * Referenzwerte + Mikronährstoffe erst laden, wenn die Mikro-Liste wirklich
+ * geöffnet wird. Die Makros der Seite brauchen sie nicht.
  */
 watch(showMicronutrients, visible => {
   if (visible) {
     ensureMicronutrientReferences()
+    void refreshMicronutrients()
   }
 })
 
@@ -1652,36 +2067,76 @@ async function runSearch(query) {
   const trimmed = parseNutritionSearchInput(query).query.trim()
 
   if (trimmed.length === 1) {
+    searchRequestId++
+    searchLoading.value = false
+    activeSearchPromise = null
+    activeSearchQuery = null
     searchResults.value = []
     searchResultsQuery = trimmed
+    searchError.value = null
 
-    return
+    return []
   }
 
   const requestId = ++searchRequestId
 
   searchLoading.value = true
+  searchResultsQuery = null
+  searchError.value = null
 
-  try {
-    const results = await store.searchAll(trimmed, {
-      includeBuckets: includedStates.value,
-      onlyRecipes: recipeOnly.value
-    })
+  const run = (async () => {
+    let results = []
 
-    if (requestId === searchRequestId) {
-      searchResults.value = results.slice(0, 40)
-      searchResultsQuery = trimmed
+    try {
+      const options = {
+        includeBuckets: includedStates.value,
+        onlyRecipes: recipeOnly.value,
+        onPartial: partial => {
+          if (requestId !== searchRequestId || !Array.isArray(partial)) {
+            return
+          }
+
+          // Lokale Rezepte/eigene Foods sofort zeigen, während der Worker
+          // noch die BLS-Treffer nachliefert.
+          searchResults.value = partial.slice(0, 40)
+        }
+      }
+
+      // Leere Eingabe bewusst über searchEmpty: keine searchAll(''),
+      // kein Corpus-Aufbau – nur Rezepte + Pins.
+      results = trimmed === ''
+        ? await store.searchEmpty(options)
+        : await store.searchAll(trimmed, options)
+
+      if (requestId === searchRequestId) {
+        searchResults.value = results.slice(0, 40)
+        searchResultsQuery = trimmed
+        searchError.value = null
+      }
+    } catch (error) {
+      if (requestId === searchRequestId) {
+        searchResults.value = []
+        searchResultsQuery = null
+        searchError.value = error ?? true
+      }
+    } finally {
+      if (requestId === searchRequestId) {
+        searchLoading.value = false
+
+        if (activeSearchPromise === run) {
+          activeSearchPromise = null
+          activeSearchQuery = null
+        }
+      }
     }
-  } catch {
-    if (requestId === searchRequestId) {
-      searchResults.value = []
-      searchResultsQuery = null
-    }
-  } finally {
-    if (requestId === searchRequestId) {
-      searchLoading.value = false
-    }
-  }
+
+    return results
+  })()
+
+  activeSearchPromise = run
+  activeSearchQuery = trimmed
+
+  return run
 }
 
 /**
@@ -1735,10 +2190,14 @@ async function addFirstSearchResult(useSelection, amount) {
       return
     }
 
-    // Enter kann schneller sein als der 200-ms-Filter: dann erst die
-    // Treffer für den aktuellen Text holen und den ersten nehmen.
+    // Enter kann schneller sein als der 200-ms-Filter: auf eine laufende
+    // Suche für denselben Text warten statt doppelt zu suchen.
     if (term !== searchResultsQuery) {
-      await runSearch(rawInput)
+      if (activeSearchPromise && activeSearchQuery === term) {
+        await activeSearchPromise
+      } else {
+        await runSearch(rawInput)
+      }
     }
 
     const first = searchResults.value[0]
@@ -1881,6 +2340,8 @@ function onCustomFoodSaved(food) {
   if (searchQuery.value.trim().length > 1) {
     runSearch(searchQuery.value)
   }
+
+  void refreshTotals()
 }
 
 function toggleRecipeOnly() {
@@ -1965,7 +2426,7 @@ function saveRecipeSizes() {
 async function addSelectedFood() {
   const grams = effectiveGrams.value
 
-  if (!selectedFood.value || grams <= 0) {
+  if (!selectedFood.value || grams <= 0 || addingFood.value) {
     return
   }
 
@@ -1976,54 +2437,131 @@ async function addSelectedFood() {
     return
   }
 
-  const meta = weighedMode.value
-    ? {
-        weighedGrams: toNumber(weighedGrams.value),
-        edibleShare: toNumber(edibleShare.value)
-      }
-    : {}
+  addingFood.value = true
 
-  if (isRecipe) {
-    store.addRecipeEntry(recipe.id, grams, selectedDateKey.value)
-  } else {
-    store.addEntry(
-      selectedFood.value,
-      grams,
-      selectedDateKey.value,
-      meta
-    )
+  try {
+    // Snapshot (kcal/xp) braucht die Nährwerte: Shard des Foods bzw. der
+    // Rezeptzutaten vor dem Buchen nachladen, statt still ohne Snapshot
+    // oder mit 0-Werten zu buchen.
+    const requiredIds = isRecipe
+      ? collectNutritionFoodIds([{
+          type: 'recipe',
+          ingredients: recipe.ingredients ?? []
+        }])
+      : [selectedFood.value]
+    const ensureResult = await ensureFoodsForIds(requiredIds)
+    const missingFoodData = ensureResult.failedIds?.length > 0 ||
+      (!isRecipe && !store.getLoadedFood(selectedFood.value))
+
+    if (missingFoodData) {
+      $q.notify({
+        message: t('nutrition.page.catalogError'),
+        color: 'negative',
+        icon: 'mdi-alert-circle-outline',
+        position: 'top'
+      })
+
+      return
+    }
+
+    const meta = weighedMode.value
+      ? {
+          weighedGrams: toNumber(weighedGrams.value),
+          edibleShare: toNumber(edibleShare.value)
+        }
+      : {}
+    const previousCalories = toNumber(totals.calories)
+
+    const entry = isRecipe
+      ? store.addRecipeEntry(recipe.id, grams, selectedDateKey.value)
+      : store.addEntry(
+        selectedFood.value,
+        grams,
+        selectedDateKey.value,
+        meta
+      )
+
+    announceNutritionXp(entry?.xp, amountFieldPoint())
+
+    if (Number(entry?.kcal) > 0) {
+      playEntryHealFeedback(entry?.type ?? (isRecipe ? 'recipe' : 'food'))
+    }
+
+    selectedFood.value = null
+    searchQuery.value = ''
+    newGrams.value = 100
+    weighedMode.value = false
+    weighedGrams.value = 0
+    edibleShare.value = 100
+
+    await refreshTotals()
+    syncNutritionHealBuff(previousCalories)
+    syncGramsDraft()
+
+    $q.notify({
+      message: isRecipe ? t('nutrition.page.recipeAdded') : t('nutrition.page.foodAdded'),
+      color: 'primary',
+      icon: 'mdi-check',
+      position: 'top'
+    })
+  } finally {
+    addingFood.value = false
   }
+}
 
-  selectedFood.value = null
-  searchQuery.value = ''
-  newGrams.value = 100
-  weighedMode.value = false
-  weighedGrams.value = 0
-  edibleShare.value = 100
-
-  await refreshTotals()
-  syncGramsDraft()
-
-  $q.notify({
-    message: isRecipe ? t('nutrition.page.recipeAdded') : t('nutrition.page.foodAdded'),
-    color: 'primary',
-    icon: 'mdi-check',
-    position: 'top'
-  })
+/**
+ * Spinner-/Change-Event des Mengen-Inputs (Pfeiltasten am Zahlfeld):
+ * übernimmt den neuen Wert sofort, statt erst bei Blur/Enter zu buchen.
+ */
+async function commitGramsFromChange(index, value) {
+  gramsDraft[index] = toNumber(value)
+  await commitGrams(index, null)
 }
 
 /**
  * Übernimmt die getippte Grammzahl eines Eintrags in den Store.
  */
-async function commitGrams(index) {
-  const value = toNumber(gramsDraft[index])
+async function commitGrams(index, event = null) {
+  const entry = entries.value[index]
 
-  if (value === entries.value[index]?.grams) {
+  if (!entry) {
     return
   }
 
+  const value = toNumber(gramsDraft[index])
+
+  if (value === entry.grams) {
+    return
+  }
+
+  if (!await ensureEntryFoodsReady(entry)) {
+    gramsDraft[index] = entry.grams
+    notifyCatalogLoadError()
+
+    return
+  }
+
+  const previousXp = Number(entry?.xp) || 0
+  const previousKcal = Number(entry?.kcal) || 0
+  const previousCalories = toNumber(totals.calories)
+
   store.updateEntry(selectedDateKey.value, index, value)
+
+  const changedEntry = entries.value[index]
+  const nextXp = Number(changedEntry?.xp) || 0
+  const nextKcal = Number(changedEntry?.kcal) || 0
+
+  announceNutritionXp(
+    nextXp - previousXp,
+    activeInputPoint() ?? (event ? pointFromEvent(event) : null)
+  )
+
+  if (nextKcal > previousKcal && nextKcal > 0) {
+    playEntryHealFeedback(changedEntry?.type)
+  }
+
   await refreshTotals()
+  syncNutritionHealBuff(previousCalories)
   syncGramsDraft()
 }
 
@@ -2031,16 +2569,22 @@ async function commitGrams(index) {
  * Entfernt einen Eintrag und rechnet neu.
  */
 async function removeEntry(index) {
+  const previousCalories = toNumber(totals.calories)
+
   store.removeEntry(selectedDateKey.value, index)
 
   await refreshTotals()
+  syncNutritionHealBuff(previousCalories)
   syncGramsDraft()
 }
 
 async function resetDay() {
+  const previousCalories = toNumber(totals.calories)
+
   store.resetDay(selectedDateKey.value)
   syncGramsDraft()
   await refreshTotals()
+  syncNutritionHealBuff(previousCalories)
 
   $q.notify({
     message: t('nutrition.page.dayReset'),
@@ -2052,23 +2596,264 @@ async function resetDay() {
 // endregion
 
 // region HELPER FUNCTIONS
-/**
- * Summiert die Einträge des angezeigten Tages in die reaktiven `totals`.
- */
-async function refreshTotals() {
-  const [result, microResult] = await Promise.all([
-    store.getTotals(selectedDateKey.value),
-    store.getMicronutrientTotals(selectedDateKey.value)
-  ])
+function markPerformance(name) {
+  if (typeof performance === 'undefined' || typeof performance.mark !== 'function') {
+    return
+  }
+
+  try {
+    performance.mark(name)
+  } catch {
+    // Performance-Marks sind nur Diagnose und dürfen nie stören.
+  }
+}
+
+function measurePerformance(name, startMark, endMark) {
+  if (
+    typeof performance === 'undefined' ||
+    typeof performance.measure !== 'function'
+  ) {
+    return
+  }
+
+  try {
+    performance.measure(name, startMark, endMark)
+  } catch {
+    // Fehlende Marks dürfen die Seite nie stören.
+  }
+}
+
+function notifyCatalogLoadError() {
+  $q.notify({
+    message: t('nutrition.page.catalogError'),
+    color: 'negative',
+    icon: 'mdi-alert-circle-outline',
+    position: 'top'
+  })
+}
+
+/** `totals` aus den aktuell geladenen Shards/Custom-Foods befüllen. */
+function applyLoadedTotals() {
+  for (const foodId of dayFoodIds.value) {
+    if (entryFoodErrors[foodId] && store.getLoadedFood(foodId)) {
+      delete entryFoodErrors[foodId]
+    }
+  }
+
+  const result = store.getLoadedTotals(selectedDateKey.value)
 
   totals.calories = result.calories
   totals.carbs = result.carbs
   totals.protein = result.protein
   totals.fat = result.fat
+}
 
-  micronutrients.value = microResult
+/**
+ * Lädt fehlende Shards für eine ID-Liste mit sichtbarem Pending-/Fehler-
+ * Status pro Food. Custom-Foods sind sofort geladen und tauchen hier nicht
+ * als fehlend auf.
+ */
+async function ensureFoodsForIds(ids) {
+  const uniqueIds = [...new Set(
+    (ids ?? []).filter(id => (
+      typeof id === 'string' &&
+      id.length > 0 &&
+      !store.getLoadedFood(id)
+    ))
+  )]
 
-  await cacheFoods()
+  if (uniqueIds.length === 0) {
+    return {
+      foods: new Map(),
+      failedIds: [],
+      failedShards: [],
+      errors: [],
+      changed: false
+    }
+  }
+
+  for (const id of uniqueIds) {
+    entryFoodPending[id] = (entryFoodPending[id] ?? 0) + 1
+    delete entryFoodErrors[id]
+  }
+
+  let result
+
+  try {
+    result = await store.ensureFoods(uniqueIds)
+  } catch (error) {
+    result = {
+      foods: new Map(),
+      failedIds: uniqueIds,
+      failedShards: [],
+      errors: [error],
+      changed: false
+    }
+  }
+
+  const failedSet = new Set(result.failedIds ?? [])
+
+  for (const id of uniqueIds) {
+    const remaining = (entryFoodPending[id] ?? 1) - 1
+
+    if (remaining > 0) {
+      entryFoodPending[id] = remaining
+    } else {
+      delete entryFoodPending[id]
+    }
+
+    if (failedSet.has(id) && !store.getLoadedFood(id)) {
+      entryFoodErrors[id] = true
+    } else {
+      delete entryFoodErrors[id]
+    }
+  }
+
+  return result
+}
+
+/**
+ * Stellt sicher, dass alle Komponenten eines Eintrags geladen sind, bevor
+ * eine Mutation den kcal/xp-Snapshot neu berechnet (sonst würde er bei
+ * fehlendem Shard fälschlich gelöscht).
+ */
+async function ensureEntryFoodsReady(entry) {
+  const ids = collectNutritionFoodIds([entry])
+
+  if (ids.length === 0) {
+    return true
+  }
+
+  const result = await ensureFoodsForIds(ids)
+  return (result.failedIds?.length ?? 0) === 0
+}
+
+/**
+ * Summiert die Einträge des angezeigten Tages in die reaktiven `totals`.
+ * Lädt nur die Shards der Einträge dieses Tages; Mikros bleiben lazy und
+ * werden nur bei geöffneter Mikro-Liste aktualisiert.
+ */
+async function refreshTotals() {
+  applyLoadedTotals()
+
+  const missingIds = collectNutritionFoodIds(entries.value)
+    .filter(foodId => !store.getLoadedFood(foodId))
+
+  if (missingIds.length > 0) {
+    await ensureFoodsForIds(missingIds)
+  }
+
+  applyLoadedTotals()
+
+  if (showMicronutrients.value) {
+    await refreshMicronutrients()
+  }
+}
+
+function entriesNutritionSignature(entryList) {
+  const body = (entryList ?? []).map(entry => (
+    entry?.type === 'recipe'
+      ? `r:${entry.id}:${toNumber(entry.grams)}:${toNumber(entry.recipeGrams)}:` +
+        (entry.ingredients ?? [])
+          .map(ingredient => `${ingredient.foodId}@${ingredient.grams}`)
+          .join(',')
+      : `f:${entry?.id}:${entry?.foodId}:${toNumber(entry?.grams)}`
+  )).join('|')
+
+  return `${store.foodCatalogRevision}|${body}`
+}
+
+/**
+ * Mikronährstoffe lazy: nur beim Aufklappen (bzw. bei Änderungen, während
+ * die Liste offen ist) berechnen und pro Tag + Eintrags-Signatur cachen.
+ */
+async function refreshMicronutrients({force = false} = {}) {
+  if (!showMicronutrients.value) {
+    return
+  }
+
+  const dayKey = selectedDateKey.value
+  const signature = entriesNutritionSignature(entries.value)
+
+  if (!force) {
+    const cached = micronutrientCache.get(dayKey)
+
+    if (cached?.signature === signature) {
+      micronutrients.value = cached.data
+      micronutrientsError.value = null
+      micronutrientsLoading.value = false
+      return
+    }
+  }
+
+  const requestId = ++micronutrientRequestId
+
+  micronutrientsLoading.value = true
+  micronutrientsError.value = null
+
+  try {
+    const data = await store.getMicronutrientTotals(dayKey)
+
+    micronutrientCache.set(dayKey, {signature, data})
+
+    if (requestId === micronutrientRequestId && selectedDateKey.value === dayKey) {
+      micronutrients.value = data
+      micronutrientsError.value = null
+
+      // Falls der vorherige Tages-Load an einem Shard scheiterte, sind die
+      // Foods jetzt trotzdem geladen: Fehler, Totals und Zeilen nachziehen.
+      for (const foodId of collectNutritionFoodIds(entries.value)) {
+        if (store.getLoadedFood(foodId)) {
+          delete entryFoodErrors[foodId]
+        }
+      }
+
+      applyLoadedTotals()
+      markPerformance('nutrition:micronutrients-ready')
+    }
+  } catch (error) {
+    if (requestId === micronutrientRequestId && selectedDateKey.value === dayKey) {
+      micronutrientsError.value = error
+      micronutrients.value = []
+    }
+  } finally {
+    if (requestId === micronutrientRequestId) {
+      micronutrientsLoading.value = false
+    }
+  }
+}
+
+async function retryMicronutrients() {
+  micronutrientCache.delete(selectedDateKey.value)
+  await refreshMicronutrients({force: true})
+}
+
+async function retryEntryFoods() {
+  await refreshTotals()
+}
+
+async function retryFoodIds(ids) {
+  await ensureFoodsForIds(ids)
+  applyLoadedTotals()
+
+  if (showMicronutrients.value) {
+    await refreshMicronutrients()
+  }
+}
+
+async function retryCatalog() {
+  await store.loadCatalog()
+  await refreshTotals()
+
+  if (searchError.value) {
+    await retrySearch()
+  }
+}
+
+async function retrySearch() {
+  const rawInput = getSearchInputValue()
+  const query = rawInput.trim().length > 0 ? rawInput : searchQuery.value
+  await runSearch(query)
 }
 
 /**
@@ -2094,28 +2879,179 @@ async function ensureMicronutrientReferences() {
   }
 }
 
-/**
- * Lädt die Nährwerte aller eingetragenen Lebensmittel in den Cache,
- * wenn sie noch nicht dort sind. So muss die Listenzeile nicht bei
- * jedem Rendern async nachfragen.
- */
-async function cacheFoods() {
-  const foodIds = new Set()
+function emptyNutrientValues() {
+  return {
+    calories: null,
+    carbs: null,
+    protein: null,
+    fat: null
+  }
+}
 
-  for (const entry of entries.value) {
-    if (entry.type === 'recipe') {
-      for (const ingredient of entry.ingredients ?? []) {
-        foodIds.add(ingredient.foodId)
-      }
-    } else if (entry.foodId) {
-      foodIds.add(entry.foodId)
+function formatNutrientValues(values, status) {
+  const formatted = {}
+
+  for (const key of NUTRIENT_KEYS) {
+    if (status === 'loading') {
+      formatted[key] = '…'
+    } else if (status === 'error' || status === 'missing') {
+      formatted[key] = '–'
+    } else {
+      formatted[key] = values[key] === null
+        ? '–'
+        : formatNumber(values[key])
     }
   }
 
-  for (const foodId of foodIds) {
-    if (foodCache[foodId] === undefined) {
-      foodCache[foodId] = await store.getFood(foodId) ?? null
+  return formatted
+}
+
+function foodStatusForId(foodId) {
+  if (!foodId) {
+    return 'missing'
+  }
+
+  if (store.getLoadedFood(foodId)) {
+    return 'ready'
+  }
+
+  if (entryFoodErrors[foodId]) {
+    return 'error'
+  }
+
+  if ((entryFoodPending[foodId] ?? 0) > 0) {
+    return 'loading'
+  }
+
+  return 'missing'
+}
+
+/**
+ * Nährwerte einer Komponente (Food oder Rezeptzutat) für die eingetragene
+ * Grammzahl – aus geladenem Shard oder Custom-Food, nie async im Template.
+ */
+function buildFoodComponentRow(foodId, grams) {
+  const food = store.getLoadedFood(foodId)
+  const status = food ? 'ready' : foodStatusForId(foodId)
+  const values = emptyNutrientValues()
+  let partial = false
+
+  if (food) {
+    const factor = toNumber(grams) / 100
+
+    for (const key of NUTRIENT_KEYS) {
+      const value = food?.n?.[NUTRIENT_CODES[key]]
+
+      if (isNumericNutrient(value)) {
+        values[key] = value * factor
+      } else {
+        partial = true
+      }
     }
+  } else {
+    partial = true
+  }
+
+  return {
+    foodId,
+    food,
+    name: food?.nameDe ?? '',
+    status,
+    values,
+    formatted: formatNutrientValues(values, status),
+    partial
+  }
+}
+
+function aggregateRowStatus(rows) {
+  if (rows.some(row => row.status === 'error')) {
+    return 'error'
+  }
+
+  if (rows.some(row => row.status === 'loading')) {
+    return 'loading'
+  }
+
+  return 'ready'
+}
+
+function uniqueErrorFoodIds(rows) {
+  return [...new Set(
+    rows
+      .filter(row => row.status === 'error' && row.foodId)
+      .map(row => row.foodId)
+  )]
+}
+
+/** Vorbereitete Zeilenwerte für eine Listenzeile (Food oder Rezept). */
+function buildEntryRow(entry, index, revision) {
+  if (entry?.type === 'recipe') {
+    const ingredientRows = recipeEntryIngredients(entry).map(
+      (ingredient, ingredientIndex) => ({
+        key: `${entry.id}:${ingredientIndex}`,
+        ingredient,
+        ingredientIndex,
+        ...buildFoodComponentRow(ingredient.foodId, ingredient.grams)
+      })
+    )
+    const status = aggregateRowStatus(ingredientRows)
+    const values = emptyNutrientValues()
+    let partial = false
+
+    if (status === 'ready') {
+      for (const row of ingredientRows) {
+        for (const key of NUTRIENT_KEYS) {
+          if (row.values[key] !== null) {
+            values[key] = (values[key] ?? 0) + row.values[key]
+          }
+        }
+
+        if (row.partial) {
+          partial = true
+        }
+      }
+    }
+
+    return {
+      key: entry.id,
+      index,
+      entry,
+      type: 'recipe',
+      name: entry.title || t('nutrition.page.recipeBadge'),
+      grams: toNumber(entry.grams),
+      status,
+      loading: status === 'loading',
+      hasError: status === 'error',
+      errorFoodIds: uniqueErrorFoodIds(ingredientRows),
+      partial: status === 'ready' && partial,
+      values,
+      formatted: formatNutrientValues(values, status),
+      ingredientRows,
+      catalogRevision: revision
+    }
+  }
+
+  const component = buildFoodComponentRow(entry?.foodId, entry?.grams)
+  const loading = component.status === 'loading'
+  const hasError = component.status === 'error'
+
+  return {
+    key: entry?.id ?? `entry-${index}`,
+    index,
+    entry,
+    type: 'food',
+    name: component.food?.nameDe ??
+      (loading ? t('nutrition.page.loadingShort') : (entry?.foodId ?? '')),
+    grams: toNumber(entry?.grams),
+    status: component.status,
+    loading,
+    hasError,
+    errorFoodIds: hasError && entry?.foodId ? [entry.foodId] : [],
+    partial: false,
+    values: component.values,
+    formatted: component.formatted,
+    ingredientRows: [],
+    catalogRevision: revision
   }
 }
 
@@ -2127,18 +3063,6 @@ function syncGramsDraft() {
   })
 
   syncIngredientDrafts()
-}
-
-function entryName(entry) {
-  if (entry?.type === 'recipe') {
-    return entry.title || t('nutrition.page.recipeBadge')
-  }
-
-  return foodCache[entry?.foodId]?.nameDe ?? entry?.foodId ?? ''
-}
-
-function entryGrams(index) {
-  return entries.value[index]?.grams ?? 0
 }
 
 /**
@@ -2159,88 +3083,6 @@ function entryWeighedLabel(entry) {
     grams: formatNumber(entry.weighedGrams),
     share: formatNumber(entry.edibleShare)
   })
-}
-
-/**
- * Nährwert eines Eintrags aus dem Cache, von 100 g auf die eingetragene
- * Menge skaliert. Fehlt der Wert im Katalog, wird null geliefert – so
- * bleibt "keine Angabe" von einer echten Null unterscheidbar.
- */
-function entryNutrient(index, key) {
-  const entry = entries.value[index]
-
-  if (!entry) {
-    return null
-  }
-
-  if (entry.type === 'recipe') {
-    const recipeGrams = toNumber(entry.recipeGrams)
-    const scale = recipeGrams > 0
-      ? toNumber(entry.grams) / recipeGrams
-      : 0
-    let total = 0
-    let hasValue = false
-
-    for (const ingredient of entry.ingredients ?? []) {
-      const food = foodCache[ingredient.foodId]
-      const value = food?.n?.[NUTRIENT_CODES[key]]
-
-      if (isNumericNutrient(value)) {
-        total += value * toNumber(ingredient.grams) * scale / 100
-        hasValue = true
-      }
-    }
-
-    return hasValue ? total : null
-  }
-
-  const food = foodCache[entry.foodId]
-  const value = food?.n?.[NUTRIENT_CODES[key]]
-
-  return isNumericNutrient(value)
-    ? value * (toNumber(entry.grams) / 100)
-    : null
-}
-
-function formatEntryNutrient(index, key) {
-  const value = entryNutrient(index, key)
-
-  return value === null
-    ? '–'
-    : formatNumber(value)
-}
-
-/**
- * Rezept-Zeile: Mindestwert-Marker, wenn einer Zutat einer der vier
- * angezeigten Makrowerte fehlt.
- */
-function entryHasPartialNutrients(index) {
-  const entry = entries.value[index]
-
-  if (entry?.type !== 'recipe') {
-    return false
-  }
-
-  return (entry.ingredients ?? []).some(ingredient => {
-    const food = foodCache[ingredient.foodId]
-
-    if (!food) {
-      return true
-    }
-
-    return Object.values(NUTRIENT_CODES).some(
-      code => !isNumericNutrient(food.n?.[code])
-    )
-  })
-}
-
-function formatIngredientNutrient(ingredient, key) {
-  const food = foodCache[ingredient.foodId]
-  const value = food?.n?.[NUTRIENT_CODES[key]]
-
-  return isNumericNutrient(value)
-    ? formatNumber(value * toNumber(ingredient.grams) / 100)
-    : '–'
 }
 
 function toggleRecipeEntry(entryId) {
@@ -2282,7 +3124,19 @@ function syncIngredientDrafts() {
  * Der Eintrag wird dabei auf 1:1 gesetzt (Summe = Gesamtmenge), damit
  * die bearbeiteten Werte stabil bleiben.
  */
-async function commitIngredient(index, ingredientIndex) {
+async function commitIngredientFromChange(index, ingredientIndex, value) {
+  const entry = entries.value[index]
+
+  if (!entry) {
+    return
+  }
+
+  const key = ingredientDraftKey(entry, ingredientIndex)
+  ingredientDrafts[key] = roundOneDecimal(value)
+  await commitIngredient(index, ingredientIndex, null)
+}
+
+async function commitIngredient(index, ingredientIndex, event = null) {
   const entry = entries.value[index]
 
   if (entry?.type !== 'recipe') {
@@ -2316,9 +3170,37 @@ async function commitIngredient(index, ingredientIndex) {
     grams: position === ingredientIndex ? next : ingredient.grams
   }))
 
+  if (!await ensureEntryFoodsReady({
+    type: 'recipe',
+    ingredients
+  })) {
+    ingredientDrafts[key] = roundOneDecimal(current.grams)
+    notifyCatalogLoadError()
+
+    return
+  }
+
+  const previousXp = Number(entry?.xp) || 0
+  const previousKcal = Number(entry?.kcal) || 0
+  const previousCalories = toNumber(totals.calories)
+
   store.setRecipeEntryIngredients(selectedDateKey.value, index, ingredients)
 
+  const changedEntry = entries.value[index]
+  const nextXp = Number(changedEntry?.xp) || 0
+  const nextKcal = Number(changedEntry?.kcal) || 0
+
+  announceNutritionXp(
+    nextXp - previousXp,
+    activeInputPoint() ?? (event ? pointFromEvent(event) : null)
+  )
+
+  if (nextKcal > previousKcal && nextKcal > 0) {
+    playEntryHealFeedback('recipe')
+  }
+
   await refreshTotals()
+  syncNutritionHealBuff(previousCalories)
   syncGramsDraft()
 }
 
@@ -2341,6 +3223,16 @@ async function removeRecipeIngredient(index, ingredientIndex) {
     }))
 
   const removesEntry = remaining.length === 0
+  const previousCalories = toNumber(totals.calories)
+
+  if (
+    !removesEntry &&
+    !await ensureEntryFoodsReady({type: 'recipe', ingredients: remaining})
+  ) {
+    notifyCatalogLoadError()
+
+    return
+  }
 
   store.setRecipeEntryIngredients(selectedDateKey.value, index, remaining)
 
@@ -2349,6 +3241,7 @@ async function removeRecipeIngredient(index, ingredientIndex) {
   }
 
   await refreshTotals()
+  syncNutritionHealBuff(previousCalories)
   syncGramsDraft()
 
   if (removesEntry) {
@@ -2417,10 +3310,6 @@ const REFERENCE_STATUS_LEGEND = computed(() => [
   {key: 'high'},
   {key: 'very-high'}
 ])
-
-const REFERENCE_STATUS_BY_KEY = computed(() => new Map(
-  REFERENCE_STATUS_LEGEND.value.map(status => [status.key, status])
-))
 
 function referenceStatusLabel(key) {
   return t(`nutrition.page.referenceStatus.${key}`)
@@ -2894,6 +3783,24 @@ function referenceTitle(reference, percent, statusLabel) {
   opacity: 0.5;
 }
 
+.micronutrients-load-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.85;
+}
+
+.micronutrients-load-state--error {
+  color: var(--q-negative);
+}
+
+.micronutrients-load-state .q-btn {
+  min-height: 22px;
+  padding: 0 4px;
+  color: inherit;
+}
+
 .micronutrients-reference-note {
   font-size: 0.66rem;
   opacity: 0.45;
@@ -3080,10 +3987,21 @@ function referenceTitle(reference, percent, statusLabel) {
 
 .add-panel__error {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   color: var(--q-negative);
   font-size: 0.75rem;
+
+  .add-panel__retry {
+    min-height: 24px;
+    padding: 0 4px;
+    color: inherit;
+  }
+}
+
+.add-panel__search-error {
+  margin-top: 6px;
 }
 
 .recipe-library-btn {
@@ -3146,6 +4064,31 @@ function referenceTitle(reference, percent, statusLabel) {
 .entries-empty {
   padding: 12px 0;
   opacity: 0.55;
+}
+
+.entries-load-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  padding: 2px 0 10px;
+
+  color: var(--q-secondary);
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.entries-load-state--error {
+  color: var(--q-negative);
+}
+
+.entry-row-retry {
+  min-height: 22px;
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  color: var(--q-negative);
 }
 
 .entries-list {

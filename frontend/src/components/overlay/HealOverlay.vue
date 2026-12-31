@@ -28,7 +28,8 @@
   • `pulse` (HE7): Herzlicht, weicher Doppelpuls mit Beat-Ringen.
 
   Richtung HE1–HE4: oben nach unten (HE3 aufsteigend). HE5–HE7 steigen.
-  Einmalig, kein Reset. Nur bei `active` gerendert, immer über der Vignette.
+  Standard einmalig, kein Reset; mit `loop` (aktive Buffs) endlos.
+  Nur bei `active` gerendert, immer über der Vignette.
 -->
 <template>
   <Teleport
@@ -46,7 +47,8 @@
           `heal-overlay--${variant}`,
           {
             'heal-overlay--within': within,
-            'heal-overlay--over-header': overHeader
+            'heal-overlay--over-header': overHeader,
+            'heal-overlay--loop': loop
           }
         ]"
         :style="{'--heal-fade': `${fadeOut}ms`}"
@@ -180,6 +182,10 @@ const props = defineProps({
   // 'pulse' = HE7 (Herzlicht/Doppelpuls), 'breathe-fade' = HE3-2 (HE3 mit
   // gesättigtem Kern und transparentem, dunklem Grün nach außen).
   variant: {type: String, default: 'neon'},
+
+  // true = Endlos-Loop (aktiver Heilungs-Buff); false = einmalige Szene
+  // (Design-Test, Eintrags-Feedback).
+  loop: {type: Boolean, default: false},
 
   // true = im Container der Testbühne statt bildschirmfüllend.
   within: {type: Boolean, default: false},
@@ -378,16 +384,19 @@ function buildShafts() {
   const list = []
 
   for (let index = 0; index < count; index += 1) {
+    const opacity = randomBetween(0.25, 0.75)
+
     list.push({
       id: `shaft-${index}`,
       style: {
         left: `${randomBetween(1, 97).toFixed(1)}%`,
         width: `${randomBetween(8, 40).toFixed(0)}px`,
         height: `${randomBetween(35, 92).toFixed(0)}%`,
-        opacity: randomBetween(0.25, 0.75).toFixed(2),
+        opacity: opacity.toFixed(2),
         '--shaft-skew': `${randomBetween(-4, 4).toFixed(1)}deg`,
-        animationDuration: `${randomBetween(5, 9).toFixed(2)}s`,
-        animationDelay: `${randomBetween(0, 2.6).toFixed(2)}s`
+        '--shaft-duration': `${randomBetween(5, 9).toFixed(2)}s`,
+        '--shaft-delay': `${randomBetween(0, 2.6).toFixed(2)}s`,
+        '--shaft-opacity': opacity.toFixed(2)
       }
     })
   }
@@ -1065,6 +1074,8 @@ watch(
   transform-origin: bottom center;
 
   animation-name: heal-shaft-rise;
+  animation-duration: var(--shaft-duration, 6s);
+  animation-delay: var(--shaft-delay, 0s);
   animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   animation-fill-mode: both;
 }
@@ -1468,6 +1479,90 @@ watch(
   to {
     transform: translate(var(--mote-drift, 0), 100vh);
     opacity: 0;
+  }
+}
+
+/* Aktiver Heilungs-Buff läuft wie Feuer endlos, bis der Buff endet. */
+.heal-overlay--loop .heal-overlay__flow,
+.heal-overlay--loop .heal-overlay__path,
+.heal-overlay--loop .heal-overlay__mote,
+.heal-overlay--loop .heal-overlay__band,
+.heal-overlay--loop .heal-overlay__band::before,
+.heal-overlay--loop .heal-overlay__dawn-glow,
+.heal-overlay--loop .heal-overlay__shaft,
+.heal-overlay--loop .heal-overlay__ring,
+.heal-overlay--loop .heal-overlay__beat {
+  animation-iteration-count: infinite;
+}
+
+/* Quelle (HE6): die Ringe laufen nur einmal beim Buff-Start; im Loop
+   bleiben Kern und aufsteigende Sporen aktiv. */
+.heal-overlay--loop.heal-overlay--well .heal-overlay__ring {
+  animation-iteration-count: 1;
+}
+
+/*
+ * Sonnenaufgang im Buff-Loop: Glow und Lichtschäfte faden einmal beim
+ * Start ein, bleiben dann sichtbar und atmen nur leicht. Der Fade-out
+ * kommt ausschließlich vom Overlay-Ende (active=false), nicht vom Loop.
+ */
+.heal-overlay--loop.heal-overlay--dawn .heal-overlay__dawn-glow {
+  animation-name: heal-dawn-rise, heal-dawn-breathe;
+  animation-duration: 6s, 9s;
+  animation-delay: 0s, 6s;
+  animation-timing-function: ease-out, ease-in-out;
+  animation-fill-mode: both, none;
+  animation-iteration-count: 1, infinite;
+}
+
+.heal-overlay--loop.heal-overlay--dawn .heal-overlay__shaft {
+  animation-name: heal-shaft-enter, heal-shaft-sway;
+  animation-duration: var(--shaft-duration, 6s), calc(var(--shaft-duration, 6s) * 1.6);
+  animation-delay: var(--shaft-delay, 0s), calc(var(--shaft-delay, 0s) + var(--shaft-duration, 6s));
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1), ease-in-out;
+  animation-fill-mode: both, none;
+  animation-iteration-count: 1, infinite;
+}
+
+@keyframes heal-dawn-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+    opacity: 0.55;
+  }
+
+  50% {
+    transform: translateY(-1.5%) scaleY(1.03);
+    opacity: 0.72;
+  }
+}
+
+@keyframes heal-shaft-enter {
+  from {
+    transform: translateY(18%) scaleY(0.6) skewX(var(--shaft-skew, 0deg));
+    opacity: 0;
+  }
+
+  35% {
+    opacity: var(--shaft-opacity, 0.6);
+  }
+
+  to {
+    transform: translateY(-6%) scaleY(1) skewX(calc(var(--shaft-skew, 0deg) * -1));
+    opacity: var(--shaft-opacity, 0.6);
+  }
+}
+
+@keyframes heal-shaft-sway {
+  0%,
+  100% {
+    transform: translateY(-6%) scaleY(1) skewX(calc(var(--shaft-skew, 0deg) * -1));
+    opacity: var(--shaft-opacity, 0.6);
+  }
+
+  50% {
+    transform: translateY(-8.5%) scaleY(1.04) skewX(calc(var(--shaft-skew, 0deg) * 0.35));
+    opacity: calc(var(--shaft-opacity, 0.6) * 1.15);
   }
 }
 

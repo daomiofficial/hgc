@@ -10,6 +10,7 @@ const routes = [
       { path: 'video-library', component: () => import('@/pages/VideoLibraryPage.vue') },
       { path: 'music', component: () => import('@/pages/MusicPage.vue') },
       { path: 'music-library', alias: 'musiclibrary', component: () => import('@/pages/MusicLibraryPage.vue') },
+      { path: 'maps', component: () => import('@/pages/MapsPage.vue') },
       {
         path: 'file-links',
         alias: ['filelinks', 'links'],
@@ -43,6 +44,7 @@ const routes = [
         alias: ['konsole', 'console'],
         component: () => import('@/pages/StorylinePage.vue')
       },
+      { path: 'breath', component: () => import('@/pages/sorted_out/misc/BreathingToolPage.vue') },
       { path: 'journal', alias: 'diary', component: () => import('@/pages/JournalPage.vue') },
       {
         path: 'journal/template',

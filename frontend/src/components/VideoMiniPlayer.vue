@@ -4,7 +4,10 @@
       v-if="isOpen && activeVideo"
       ref="panelRef"
       class="video-mini"
-      :class="{ 'video-mini--expanded': expanded }"
+      :class="{
+        'video-mini--expanded': expanded,
+        'video-mini--multi-accent': showMultiAccent
+      }"
       :style="panelStyle"
       role="dialog"
       :aria-label="$t('videoMiniPlayer.dialogAria')"
@@ -96,6 +99,8 @@ import {useRouter} from 'vue-router'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {useVideoMiniPlayerLayers} from '@/composables/useVideoMiniPlayerLayers'
 import {gestureService} from '@/services/ui/gestureService'
 import {i18n} from '@/boot/i18n'
 import {resolveAppRouteLabel} from '@/data/appRoutes'
@@ -119,6 +124,17 @@ const t = i18n.global.t
 
 // Musik-Leiste (Audio-Player) sitzt unten mittig – Mini rutscht darüber.
 const {isPlayerVisible: isMusicPlayerVisible} = useMusicPlayer()
+const configStore = useStoreConfig()
+
+// Multi-Video-Modus: sanfter goldener Rand nur am globalen Mini-Player und
+// erst wenn mehrere Video-Player (Haupt-Mini + Extra-Panel) aktiv sind;
+// nicht im expandierten Vollbild und nicht am Seiten-Player (VideoPlayer).
+const {layers: videoMiniLayers} = useVideoMiniPlayerLayers()
+const showMultiAccent = computed(
+  () => configStore.settings.videoLibraryMultiPlayer === true &&
+    !expanded.value &&
+    videoMiniLayers.value.length >= 1
+)
 
 const panelRef = ref(null)
 const playerRef = ref(null)
@@ -628,6 +644,16 @@ onBeforeUnmount(() => {
   background: #111;
 
   box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
+}
+
+/* Multi-Video-Player-Modus: sanfter goldener Rand am Haupt-Mini-Player. */
+.video-mini--multi-accent {
+  border-color: rgba(245, 200, 100, 0.62);
+
+  box-shadow:
+    0 0 0 1px rgba(245, 200, 100, 0.28),
+    0 0 22px rgba(245, 200, 100, 0.26),
+    0 14px 44px rgba(0, 0, 0, 0.5);
 }
 
 .video-mini__head {

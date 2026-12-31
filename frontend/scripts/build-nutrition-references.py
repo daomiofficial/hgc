@@ -39,7 +39,7 @@ from openpyxl import load_workbook
 SCRIPT_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = SCRIPT_DIR.parent
 DATA_DIR = FRONTEND_DIR / "public" / "data"
-CATALOG_PATH = DATA_DIR / "nutrition-catalog.json"
+CATALOG_PATH = DATA_DIR / "nutrition-nutrients.json"
 OUT_DGE = DATA_DIR / "nutrition-reference-dge.json"
 OUT_EU = DATA_DIR / "nutrition-reference-eu-nrv.json"
 

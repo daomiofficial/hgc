@@ -35,6 +35,12 @@ export const lifestyleTools = [
     icon: 'mdi-bookshelf'
   },
   {
+    titleKey: 'navigation.tools.maps.title',
+    summaryKey: 'navigation.tools.maps.summary',
+    link: '/maps',
+    icon: 'mdi-map-outline'
+  },
+  {
     titleKey: 'navigation.tools.statistics.title',
     summaryKey: 'navigation.tools.statistics.summary',
     link: '/statistics',

@@ -48,6 +48,11 @@
   <!-- TABS: Videos / Playlists -->
   <LibraryToolbar v-model="activeTab" :tabs="videoTabs">
     <template #actions>
+      <LibraryPlayerModeToggle
+        v-model="multiPlayerMode"
+        mode="video"
+      />
+
       <!-- MENU: ADDITIONAL ACTIONS -->
       <LibraryMoreActionsMenu
         show-import
@@ -942,6 +947,7 @@ import LibraryListWrapper from '@/components/library/LibraryListWrapper.vue'
 import LibraryRowWrapper from '@/components/library/LibraryRowWrapper.vue'
 import FileRatingBadge from '@/components/library/FileRatingBadge.vue'
 import LibraryMoreActionsMenu from '@/components/library/LibraryMoreActionsMenu.vue'
+import LibraryPlayerModeToggle from '@/components/library/LibraryPlayerModeToggle.vue'
 import YouTubePlaylistImportDialog from '@/components/library/YouTubePlaylistImportDialog.vue'
 import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
 import LibraryViewMenu from '@/components/library/LibraryViewMenu.vue'
@@ -971,10 +977,15 @@ import {cssEscape, scrollLibraryListToTop, scrollLibraryRowIntoView} from '@/uti
 
 // endregion
 
-const {activeVideoId, focusVideoId} = defineProps({
+const {activeVideoId, activeVideoIds, focusVideoId} = defineProps({
   activeVideoId: {
     type: String,
     default: null
+  },
+  // Zusätzliche aktive Video-IDs (Multi-Modus: Main-Mini + Extra-Panels).
+  activeVideoIds: {
+    type: Array,
+    default: () => []
   },
   // Einmaliger Einstiegs-Fokus (Rückkehr aus Mini-Player / Video Library öffnen).
   focusVideoId: {
@@ -1015,11 +1026,28 @@ function videoFileLinks(video) {
 }
 
 function isActiveVideo(video) {
-  if (!activeVideoId || !video) {
+  if (!video) {
     return false
   }
 
-  return video.youtubeId === activeVideoId || video.id === activeVideoId
+  const ids = []
+
+  if (activeVideoId) {
+    ids.push(activeVideoId)
+  }
+
+  if (Array.isArray(activeVideoIds)) {
+    ids.push(...activeVideoIds)
+  }
+
+  if (!ids.length) {
+    return false
+  }
+
+  return ids.some(id => (
+    Boolean(id) &&
+    (video.youtubeId === id || video.id === id)
+  ))
 }
 
 async function refreshVideoFolder() {
@@ -1214,6 +1242,16 @@ const trackCharacterPoints = computed(
 const localFiles = useLocalFileAccessStore()
 const fileLinks = useStoreFileLinks()
 const configStore = useStoreConfig()
+
+// Player-Verhalten der Video Library: false = ein Player (ersetzt),
+// true = jeder Start öffnet einen zusätzlichen Mini-Player (Reihe unten rechts).
+const multiPlayerMode = computed({
+  get: () => configStore.settings.videoLibraryMultiPlayer === true,
+  set: value => {
+    configStore.settings.videoLibraryMultiPlayer = value === true
+    configStore.saveStore?.()
+  }
+})
 
 // Ziehbare Trennlinie zwischen Baum und Video-Liste (pro Gerät gespeichert).
 const {

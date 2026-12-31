@@ -4,6 +4,15 @@
 
 ## Ältere Commits
 
+<!-- hgc-commit:7b9face05c0330d1f4894210e98a5a1f74726d2c -->
+### V0.8.0.129 · 12.12.2026
+skilltrees overhaul v0.4
+
+<!-- hgc-explain:start -->
+- Skilltree-Overhaul v0.4: Node-Größen, Ein-/Ausklappen, Layout-Strategien und Verbindungsstile.
+- Canvas-, Menü- und Performance-Feinschliff für große Trees.
+<!-- hgc-explain:end -->
+
 <!-- hgc-commit:691e71e62caab0b7b66d1f90e7f821942ee7904a -->
 ### V0.8.0.128 · 12.12.2026
 skilltrees overhaul v0.3

@@ -37,6 +37,7 @@
       :step="step"
       :snap="snap"
       :vertical="vertical"
+      :reverse="reverse"
       :track-size="trackSize"
       :thumb-size="thumbSize"
       :color="color"
@@ -103,6 +104,12 @@ const props = defineProps({
     default: false
   },
 
+  // Wertrichtung umkehren (z. B. vertikaler Zoom-Slider: oben = max).
+  reverse: {
+    type: Boolean,
+    default: false
+  },
+
   // Überschreiben die Wrapper-Größe; sonst füllt der Slider die Section.
   width: {
     type: [Number, String],
@@ -118,6 +125,13 @@ const props = defineProps({
   formatValue: {
     type: Function,
     default: value => String(value)
+  },
+
+  // Tooltip dauerhaft am Thumb anzeigen (statt nur bei Hover/Drag) und dort
+  // immer den aktuellen modelValue statt des Hover-Vorschauwerts zeigen.
+  alwaysTooltip: {
+    type: Boolean,
+    default: false
   },
 
   // Design-Defaults des App-Sliders.
@@ -248,13 +262,18 @@ const knobRatio = computed(() => {
     return 0
   }
 
-  return clamp((props.modelValue - props.min) / range, 0, 1)
+  const linear = clamp((props.modelValue - props.min) / range, 0, 1)
+
+  // Sichtbare Position von oben/links: bei reverse liegt max am Anfang.
+  return props.reverse ? 1 - linear : linear
 })
 
-const tooltipVisible = computed(() => dragging.value || hover.value !== null)
+const tooltipVisible = computed(() => (
+  props.alwaysTooltip || dragging.value || hover.value !== null
+))
 
 const tooltipText = computed(() => {
-  const value = dragging.value
+  const value = props.alwaysTooltip || dragging.value
     ? props.modelValue
     : hover.value?.value ?? props.modelValue
 
@@ -277,7 +296,7 @@ const tooltipStyle = computed(() => {
     return {}
   }
 
-  const ratio = dragging.value
+  const ratio = props.alwaysTooltip || dragging.value
     ? knobRatio.value
     : hover.value?.ratio ?? knobRatio.value
 
@@ -322,10 +341,11 @@ function updateHover(event) {
   }
 
   const ratio = ratioFromPointer(event)
+  const valueRatio = props.reverse ? 1 - ratio : ratio
 
   hover.value = {
     ratio,
-    value: ratioToValue(ratio)
+    value: ratioToValue(valueRatio)
   }
 }
 

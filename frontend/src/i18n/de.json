@@ -25,6 +25,14 @@
     "label": "Weitere Aktionen",
     "mergeLocalOnlinePlaylist": "Mit YouTube-Playlist verknüpfen"
   },
+  "libraryPlayerMode": {
+    "aria": "Player-Verhalten umschalten",
+    "single": "Gleicher Player: neuer Start ersetzt den aktuellen Player",
+    "multiple": "Neuer Player: jeder Start öffnet einen zusätzlichen Player",
+    "multiAudio": "Multi Audio-Player Modus",
+    "videoMode": "Video-Player-Modus",
+    "maxPlayers": "Maximal {count} Player gleichzeitig."
+  },
   "youtubePlaylist": {
     "importTitle": "YouTube-Playlist importieren",
     "load": "Playlist laden",
@@ -1113,7 +1121,8 @@
     },
     "routing": {
       "error": "Uups. Diese Seite existiert nicht...",
-      "goHome": "Zur Startseite"
+      "goHome": "Zur Startseite",
+      "refresh": "Aktualisieren"
     },
     "title": {
       "banana": "Bananen",
@@ -1500,6 +1509,11 @@
       "videoLibrary": {
         "title": "Video Bibliothek",
         "caption": "YouTube- & lokale Videos"
+      },
+      "maps": {
+        "title": "Maps",
+        "caption": "OpenStreetMap-Karte",
+        "summary": "Karte & Orte"
       },
       "statistics": {
         "title": "Statistiken",
@@ -2744,10 +2758,37 @@
     "dynamicFallback": "Nutzt manuelles Fenster – zu wenig Daten ({count}/{min} Tage)"
   },
   "audioPlayer": {
+    "timelineTune": "Timeline feinjustieren",
+    "timelineNudgeBack": "50 ms zurück",
+    "timelineNudgeForward": "50 ms vor",
+    "timelinePitch": "Pitch-Bend (federt zurück)",
+    "djMode": "DJ-Mode",
+    "djPanelToggle": "DJ-Overlay ein- oder ausblenden",
+    "djPanelHide": "DJ-Overlay ausblenden",
+    "djPanelShow": "DJ-Overlay einblenden",
+    "waveformLine": "Linie",
+    "waveformMirror": "Spiegel",
+    "waveformBars": "Balken",
+    "waveformPulse": "Punkte",
+    "waveformHistory": "Verlauf",
+    "waveformWaterfall": "Wasserfall",
+    "waveformSpectrogram": "Spektrogramm",
+    "waveformSpectrogramPrimary": "Spektrogramm (Primary)",
+    "waveformCanvasLiveHint": "Klicken für Live-Ansicht",
+    "waveformCanvasHistoryHint": "Klicken für Frequenzverlauf",
+    "waveformCanvasPerspectiveHint": "Klicken für 3D-Perspektive",
+    "waveformPerspective": "Perspektive",
+    "waveformPerspectiveMono": "Frequenz",
+    "waveformPerspectiveStereo": "Stereo (L/R)",
+    "waveformPerspectivePrimary": "Primary",
+    "waveformPerspectiveColors": "Farben",
+    "waveformResolution": "Auflösung",
+    "waveformResolutionSettings": "Auflösung der Verlauf-Canvas",
+    "waveformResLow": "Niedrig (Standard)",
+    "waveformResHigh": "Hoch",
+    "waveformResUltra": "Ultra",
     "close": {
-      "tooltip": "Player schließen",
-      "stop": "Player stoppen & schließen",
-      "closeOnly": "Nur schließen"
+      "tooltip": "Player beenden und schließen"
     },
     "showPlayer": "Player einblenden",
     "expandPlayer": "Player aufklappen",
@@ -3213,6 +3254,14 @@
       "recipeHintSingular": "Rezept: {count} Zutat · {grams} g gesamt. Die Menge skaliert alle Zutaten.",
       "recipeHintPlural": "Rezept: {count} Zutaten · {grams} g gesamt. Die Menge skaliert alle Zutaten.",
       "catalogError": "Lebensmitteldaten konnten nicht geladen werden.",
+      "loadingShort": "Lädt …",
+      "loadErrorShort": "Ladefehler",
+      "nutrientsLoading": "Nährwerte werden geladen …",
+      "entriesLoadError": "Einige Lebensmitteldaten konnten nicht geladen werden.",
+      "searchLoadError": "Suche konnte nicht geladen werden.",
+      "micronutrientsLoading": "Mikronährstoffe werden geladen …",
+      "micronutrientsError": "Mikronährstoffe konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
       "add": "Hinzufügen",
       "entries": "Einträge",
       "resetDay": "Tag zurücksetzen",
@@ -3373,6 +3422,40 @@
     "narrowView": "Schmale Ansicht",
     "wideView": "Volle Breite",
     "toMusicPage": "Zur Music-Page"
+  },
+  "mapsPage": {
+    "title": "Maps",
+    "narrowView": "Schmale Ansicht",
+    "wideView": "Volle Breite",
+    "settingsAria": "Karten-Einstellungen",
+    "mapAria": "OpenStreetMap-Karte",
+    "toolbarAria": "Kartenanzeige",
+    "addNode": "Node in Kartenmitte hinzufügen",
+    "unlockEdit": "Bearbeiten entsperren",
+    "lockView": "Ansicht sperren",
+    "canvas": {
+      "opacity": "Deckkraft",
+      "brightness": "Helligkeit",
+      "invert": "Farben invertieren",
+      "nodeZoom": "Node-Doppelklick-Zoom",
+      "nodeZoomHint": "100 % = höchste Zoomstufe der Kartenfläche"
+    },
+    "focusGermany": "Deutschland fokussieren",
+    "zoomAria": "Karten-Zoom",
+    "zoomIn": "Hineinzoomen",
+    "zoomOut": "Herauszoomen",
+    "zoomLevel": "Zoom {level}",
+    "cycleMode": "Anzeigemodus: {mode} · Weiter: {next}",
+    "modes": {
+      "standard": "Standard",
+      "terrain": "Terrain",
+      "dark": "Dark"
+    },
+    "attributions": {
+      "standard": "&copy; <a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>OpenStreetMap</a>-Mitwirkende",
+      "terrain": "Kartendaten: &copy; <a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>OpenStreetMap</a>-Mitwirkende, SRTM | Stil: &copy; <a href='https://opentopomap.org' target='_blank' rel='noopener'>OpenTopoMap</a> (CC-BY-SA)",
+      "dark": "&copy; <a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>OpenStreetMap</a>-Mitwirkende &copy; <a href='https://carto.com/attributions' target='_blank' rel='noopener'>CARTO</a>"
+    }
   },
   "fileLinkDialog": {
     "fallbackTitle": "File Link",

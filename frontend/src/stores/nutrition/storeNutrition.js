@@ -86,7 +86,15 @@ import {
   isNumericNutrient,
   nutritionCatalogService
 } from '@/services/nutrition/nutritionCatalogService'
-import {searchFoods as searchNutritionFoods} from '@/services/nutrition/nutritionSearch'
+import {
+  searchFoods as searchNutritionFoods,
+  searchPinnedFoods
+} from '@/services/nutrition/nutritionSearch'
+import {
+  prepareNutritionSearch,
+  searchCatalogFoods
+} from '@/services/nutrition/nutritionSearchClient'
+import {applyEntryNutritionRewards} from '@/services/nutrition/nutritionRewards'
 import {
   normalizeRecipeEntryIngredients,
   normalizeRecipeIngredients,
@@ -121,6 +129,31 @@ export const NUTRIENT_CODES = Object.freeze({
   protein: 'PROT625',
   fat: 'FAT'
 })
+
+/**
+ * Sammelt alle Lebensmittel-IDs (Food-Einträge + Rezeptzutaten) einer Liste
+ * von Tagebuch-Einträgen. Wird für das lazy Shard-Nachladen genutzt.
+ *
+ * @param {Array<object>} entries
+ * @returns {string[]}
+ */
+export function collectNutritionFoodIds(entries = []) {
+  const ids = new Set()
+
+  for (const entry of entries ?? []) {
+    if (entry?.type === 'recipe') {
+      for (const ingredient of entry.ingredients ?? []) {
+        if (ingredient?.foodId) {
+          ids.add(ingredient.foodId)
+        }
+      }
+    } else if (entry?.foodId) {
+      ids.add(entry.foodId)
+    }
+  }
+
+  return [...ids]
+}
 
 // Aktuelle Version des gespeicherten Schemas (siehe nutritionDiaryMigration).
 const SCHEMA_VERSION = NUTRITION_SCHEMA_VERSION
@@ -167,10 +200,16 @@ export const useStoreNutrition = defineStore(
     // erhalten, damit alte Tagebuch-Einträge/Rezepte weiter auflösen.
     const customFoods = ref({})
 
-    // Katalog-Zugriff wird lazy von der Seite angestoßen.
+    // Katalog-Zugriff wird lazy von der Seite angestoßen. `catalogReady`
+    // bedeutet jetzt: Suchindex + Shard-Manifest stehen (nicht mehr der
+    // volle 12-MB-Katalog).
     const catalogReady = ref(false)
     const catalogLoading = ref(false)
     const catalogError = ref(null)
+    // Zähler: steigt, sobald ein Shard geladen wurde oder Custom-Foods
+    // dazukamen; berechnete Zeilen/Totals können daran reaktiv andocken.
+    const foodCatalogRevision = ref(0)
+    let catalogBootstrapPromise = null
 
     // endregion STATE
 
@@ -178,27 +217,127 @@ export const useStoreNutrition = defineStore(
     // region CATALOG
 
     /**
-     * Lädt den Suchindex (schlank, beim Öffnen der Seite) sowie die vollen
-     * Nährwertdaten (schwer, einmalig danach) und hält beides im Cache.
+     * Lädt Suchindex + Shard-Manifest (beide klein) parallel. Die schweren
+     * Nährwerte werden erst shard-weise über `ensureFoods(ids)` geladen.
+     * Fehler bleiben in `catalogError`; ein erneuter Aufruf versucht es
+     * nochmals (Service setzt fehlgeschlagene Promises zurück).
      */
     async function loadCatalog() {
-      if (catalogReady.value || catalogLoading.value) {
-        return
+      if (catalogReady.value) {
+        return true
+      }
+
+      if (catalogBootstrapPromise) {
+        return catalogBootstrapPromise
       }
 
       catalogLoading.value = true
       catalogError.value = null
 
-      try {
-        await nutritionCatalogService.loadIndex()
-        await nutritionCatalogService.loadFoods()
+      catalogBootstrapPromise = (async () => {
+        try {
+          await Promise.all([
+            nutritionCatalogService.loadIndex(),
+            nutritionCatalogService.loadManifest()
+          ])
+          catalogReady.value = true
+          return true
+        } catch (error) {
+          catalogError.value = error
+          return false
+        } finally {
+          catalogLoading.value = false
+          catalogBootstrapPromise = null
+        }
+      })()
 
-        catalogReady.value = true
-      } catch (error) {
-        catalogError.value = error
-      } finally {
-        catalogLoading.value = false
+      return catalogBootstrapPromise
+    }
+
+    /**
+     * Stellt Nährwertdaten für die übergebenen IDs bereit (Custom-Foods
+     * sofort, BLS per lazy Shard). Liefert partielle Ergebnisse + Fehler,
+     * damit die UI zeilenweise Lade-/Fehlerzustände zeigen kann.
+     *
+     * @param {string[]} ids
+     * @returns {Promise<{
+     *   foods: Map<string, object>,
+     *   failedIds: string[],
+     *   failedShards: number[],
+     *   errors: Error[],
+     *   changed: boolean
+     * }>}
+     */
+    async function ensureFoods(ids = []) {
+      const uniqueIds = [...new Set(
+        (Array.isArray(ids) ? ids : [ids])
+          .filter(id => typeof id === 'string' && id.length > 0)
+      )]
+      const foods = new Map()
+      const catalogIds = []
+
+      for (const id of uniqueIds) {
+        const customFood = customFoods.value[id]
+
+        if (customFood) {
+          foods.set(id, customFood)
+          continue
+        }
+
+        if (nutritionCatalogService.isCatalogFoodId(id)) {
+          catalogIds.push(id)
+        }
       }
+
+      const result = {
+        foods,
+        failedIds: [],
+        failedShards: [],
+        errors: [],
+        changed: false
+      }
+
+      if (catalogIds.length === 0) {
+        return result
+      }
+
+      let serviceResult
+
+      try {
+        serviceResult = await nutritionCatalogService.loadFoodsFor(catalogIds)
+      } catch (error) {
+        return {
+          ...result,
+          failedIds: catalogIds,
+          errors: [error]
+        }
+      }
+
+      for (const [id, food] of serviceResult.foods) {
+        result.foods.set(id, food)
+      }
+
+      result.failedIds = serviceResult.failedIds
+      result.failedShards = serviceResult.failedShards
+      result.errors = serviceResult.errors
+      result.changed = serviceResult.changed
+
+      if (serviceResult.changed) {
+        foodCatalogRevision.value++
+      }
+
+      return result
+    }
+
+    /** Synchroner Zugriff auf ein bereits geladenes Food (Custom oder Shard). */
+    function getLoadedFood(id) {
+      if (!id) {
+        return null
+      }
+
+      return customFoods.value[id] ??
+        nutritionCatalogService.getCachedFood(id) ??
+        null
     }
 
     /**
@@ -216,8 +355,17 @@ export const useStoreNutrition = defineStore(
     async function searchFoods(query, options = {}) {
       const includeBuckets = options.includeBuckets ?? []
       const customResults = searchCustomFoods(query, includeBuckets)
+
+      if (typeof options.onPartial === 'function') {
+        try {
+          options.onPartial(orderSearchResults(customResults, query))
+        } catch {
+          // Ein UI-Callback darf die Suche nie abbrechen.
+        }
+      }
+
       const index = await nutritionCatalogService.loadIndex()
-      const foodResults = searchNutritionFoods(index.foods, query, {
+      const foodResults = await searchCatalogFoods(index.foods, query, {
         pins: pins.value,
         recent: recent.value,
         includeBuckets,
@@ -228,18 +376,68 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
+     * Leere Suche (Fokus/leeres Feld): Rezepte + angepinnte eigene/BLS-Foods,
+     * ohne den vollen BLS-Such-Corpus aufzubauen und ohne `searchAll('')`.
+     *
+     * @param {{includeBuckets?: string[], excludeBuckets?: string[],
+     *   onlyRecipes?: boolean, onPartial?: (results: Array<object>) => void}} [options]
+     * @returns {Promise<Array<object>>}
+     */
+    async function searchEmpty(options = {}) {
+      const recipeResults = searchRecipes(
+        Object.values(recipes.value),
+        ''
+      ).map(recipe => markRecent(toRecipeSearchResult(recipe)))
+
+      if (options.onlyRecipes) {
+        return orderSearchResults(recipeResults, '')
+      }
+
+      const includeBuckets = options.includeBuckets ?? []
+      const customResults = searchCustomFoods('', includeBuckets)
+      const localResults = includeBuckets.length === 0
+        ? [...recipeResults, ...customResults]
+        : []
+
+      if (typeof options.onPartial === 'function') {
+        try {
+          options.onPartial(orderSearchResults(localResults, ''))
+        } catch {
+          // Ein UI-Callback darf die Suche nie abbrechen.
+        }
+      }
+
+      const index = await nutritionCatalogService.loadIndex()
+      const foodResults = searchPinnedFoods(index.foods, {
+        pins: pins.value,
+        recent: recent.value,
+        includeBuckets,
+        excludeBuckets: options.excludeBuckets ?? []
+      })
+
+      return includeBuckets.length === 0
+        ? orderSearchResults([...localResults, ...foodResults], '')
+        : orderSearchResults(foodResults, '')
+    }
+
+    /**
      * Kombinierte Suche für das Haupt-Suchfeld: bei aktiver Suche Pins
      * zuerst, dann zuletzt eingetragene Treffer, dann eigene Rezepte,
      * eigene Lebensmittel und BLS. Bei aktiven Zustandsfiltern werden
      * Rezepte und eigene Foods ausgeblendet, weil sie keinen BLS-Zustand
      * haben. `onlyRecipes` liefert ausschließlich Rezepte.
+     * `onPartial` erhält lokale Treffer sofort, bevor der Worker antwortet.
      *
      * @param {string} query
      * @param {{includeBuckets?: string[], excludeBuckets?: string[],
-     *   onlyRecipes?: boolean}} [options]
+     *   onlyRecipes?: boolean, onPartial?: (results: Array<object>) => void}} [options]
      * @returns {Promise<Array<object>>}
      */
     async function searchAll(query, options = {}) {
+      if (String(query ?? '').trim() === '') {
+        return searchEmpty(options)
+      }
+
       const recipeResults = searchRecipes(
         Object.values(recipes.value),
         query
@@ -251,8 +449,20 @@ export const useStoreNutrition = defineStore(
 
       const includeBuckets = options.includeBuckets ?? []
       const customResults = searchCustomFoods(query, includeBuckets)
+      const localResults = includeBuckets.length === 0
+        ? [...recipeResults, ...customResults]
+        : []
+
+      if (typeof options.onPartial === 'function') {
+        try {
+          options.onPartial(orderSearchResults(localResults, query))
+        } catch {
+          // Ein UI-Callback darf die Suche nie abbrechen.
+        }
+      }
+
       const index = await nutritionCatalogService.loadIndex()
-      const foodResults = searchNutritionFoods(index.foods, query, {
+      const foodResults = await searchCatalogFoods(index.foods, query, {
         pins: pins.value,
         recent: recent.value,
         includeBuckets,
@@ -260,11 +470,20 @@ export const useStoreNutrition = defineStore(
       })
 
       return includeBuckets.length === 0
-        ? orderSearchResults(
-            [...recipeResults, ...customResults, ...foodResults],
-            query
-          )
+        ? orderSearchResults([...localResults, ...foodResults], query)
         : orderSearchResults(foodResults, query)
+    }
+
+    /**
+     * Stößt Index-Laden + Worker-Prewarm an (idle, ohne die Seite zu blockieren).
+     */
+    async function prepareSearch() {
+      try {
+        const index = await nutritionCatalogService.loadIndex()
+        return await prepareNutritionSearch(index.foods)
+      } catch {
+        return false
+      }
     }
 
     /**
@@ -315,7 +534,13 @@ export const useStoreNutrition = defineStore(
         return customFoods.value[id] ?? null
       }
 
-      return await nutritionCatalogService.loadFood(id)
+      const food = await nutritionCatalogService.loadFood(id)
+
+      if (food) {
+        foodCatalogRevision.value++
+      }
+
+      return food
     }
 
     // endregion CATALOG
@@ -470,6 +695,7 @@ export const useStoreNutrition = defineStore(
         grams: amount
       }
 
+      refreshEntryNutritionSnapshot(entry)
       touch(entry)
       days.value[dateKey].push(entry)
       recordRecent(recipeSearchId(recipe.id))
@@ -525,6 +751,7 @@ export const useStoreNutrition = defineStore(
 
       touch(food)
       customFoods.value[id] = food
+      foodCatalogRevision.value++
       saveStore()
 
       return food
@@ -549,6 +776,7 @@ export const useStoreNutrition = defineStore(
 
       Object.assign(food, input)
       touch(food)
+      foodCatalogRevision.value++
       saveStore()
 
       return food
@@ -568,6 +796,7 @@ export const useStoreNutrition = defineStore(
 
       food.archived = Boolean(archived)
       touch(food)
+      foodCatalogRevision.value++
       saveStore()
 
       return food
@@ -667,6 +896,7 @@ export const useStoreNutrition = defineStore(
         entry.edibleShare = edibleShare
       }
 
+      refreshEntryNutritionSnapshot(entry)
       touch(entry)
 
       days.value[dateKey].push(entry)
@@ -701,6 +931,7 @@ export const useStoreNutrition = defineStore(
       delete entry.weighedGrams
       delete entry.edibleShare
 
+      refreshEntryNutritionSnapshot(entry)
       touch(entry)
 
       saveStore()
@@ -745,6 +976,7 @@ export const useStoreNutrition = defineStore(
       entry.recipeGrams = total
       entry.grams = total
 
+      refreshEntryNutritionSnapshot(entry)
       touch(entry)
       saveStore()
 
@@ -805,37 +1037,64 @@ export const useStoreNutrition = defineStore(
     // region TOTALS
 
     /**
-     * Summiert die vier angezeigten Werte für ein Datum.
-     * Braucht die vollen Nährwertdaten (loadCatalog vorher aufrufen).
+     * Summiert die vier angezeigten Werte eines Datums nur aus bereits
+     * geladenen Shards/Custom-Foods (synchron, z. B. für Diary-first).
+     * Fehlende Foods bleiben außen vor; die UI markiert Lade-/Fehlerzustände.
+     */
+    function getLoadedTotals(dateKey = getLocalDateKey()) {
+      return sumDay(getEntries(dateKey))
+    }
+
+    /** Wirft den ersten Shard-/Manifest-Fehler, statt stille 0-Werte zu liefern. */
+    function throwIfFoodsFailed(result) {
+      if (result?.failedIds?.length) {
+        throw result.errors?.[0] ??
+          new Error('Nutrition food data could not be loaded')
+      }
+    }
+
+    /**
+     * Summiert die vier angezeigten Werte für ein Datum. Lädt vorher nur die
+     * Shards der in diesem Tag verwendeten Lebensmittel.
      *
      * Fehlende Nährwerte (Marker oder nicht erfasst) zählen als 0.
      * Das ist bewusst so: die Summe ist eine Untergrenze, kein Messwert.
      */
     async function getTotals(dateKey = getLocalDateKey()) {
-      const foods = await nutritionCatalogService.loadFoods()
+      const entries = getEntries(dateKey)
+      const result = await ensureFoods(collectNutritionFoodIds(entries))
 
-      return sumDay(getEntries(dateKey), foods)
+      throwIfFoodsFailed(result)
+
+      return sumDay(entries)
     }
 
     /**
      * Tageswerte für eine Liste von Datums-Schlüsseln – Grundlage für
-     * Diagramme. Liefert einen Eintrag pro Tag, auch wenn nichts
-     * eingetragen ist (dann alles 0), damit ein Zeitraum lückenlos ist.
+     * Diagramme. Lädt die benötigten Shards einmal gebündelt für alle Tage.
+     * Liefert einen Eintrag pro Tag, auch wenn nichts eingetragen ist
+     * (dann alles 0), damit ein Zeitraum lückenlos ist.
      *
      * @param {string[]} dateKeys
      * @returns {Promise<Array<{date: string, calories: number, carbs: number, protein: number, fat: number}>>}
      */
     async function getDailyTotals(dateKeys) {
-      const foods = await nutritionCatalogService.loadFoods()
+      const entriesByDay = dateKeys.map(dateKey => getEntries(dateKey))
+      const result = await ensureFoods(
+        collectNutritionFoodIds(entriesByDay.flat())
+      )
 
-      return dateKeys.map(dateKey => ({
+      throwIfFoodsFailed(result)
+
+      return dateKeys.map((dateKey, index) => ({
         date: dateKey,
-        ...sumDay(getEntries(dateKey), foods)
+        ...sumDay(entriesByDay[index])
       }))
     }
 
     /**
      * Mikronährstoff-Tageswerte für eine Liste von Datums-Schlüsseln.
+     * Lädt Nährstoff-Dictionary + benötigte Shards einmalig für alle Tage.
      * Liefert pro Tag ein Objekt `{date, <code>: number|null}` – `null`
      * bleibt erhalten (keine Angabe), damit die Statistik es von einer
      * echten 0 unterscheiden kann.
@@ -844,25 +1103,33 @@ export const useStoreNutrition = defineStore(
      * @returns {Promise<Array<{date: string} & Object<string, number|null>>>}
      */
     async function getDailyMicronutrientTotals(dateKeys) {
-      const days = []
+      const entriesByDay = dateKeys.map(dateKey => getEntries(dateKey))
+      const [definitions, ensureResult] = await Promise.all([
+        nutritionCatalogService.loadNutrients(),
+        ensureFoods(collectNutritionFoodIds(entriesByDay.flat()))
+      ])
 
-      for (const dateKey of dateKeys) {
-        const nutrients = await getMicronutrientTotals(dateKey)
+      throwIfFoodsFailed(ensureResult)
 
-        days.push({
+      return dateKeys.map((dateKey, index) => {
+        const nutrients = computeMicronutrients(
+          entriesByDay[index],
+          definitions
+        )
+
+        return {
           date: dateKey,
           ...Object.fromEntries(
             nutrients.map(nutrient => [nutrient.code, nutrient.value])
           )
-        })
-      }
-
-      return days
+        }
+      })
     }
 
     /**
      * Summiert die Mikronährstoffe des Tages für die Anzeige unter den
-     * Makro-Karten.
+     * Makro-Karten. Lädt die Shards des Tages bei Bedarf (die Seite ruft
+     * das erst beim Aufklappen der Mikro-Liste auf).
      *
      * Fehlende Angaben zählen nicht als 0: `value` bleibt `null`, wenn
      * kein Eintrag einen Zahlenwert hat. `missing` zählt die Einträge,
@@ -873,15 +1140,21 @@ export const useStoreNutrition = defineStore(
      *   value: number|null, missing: number}>>}
      */
     async function getMicronutrientTotals(dateKey = getLocalDateKey()) {
-      const [foods, definitions] = await Promise.all([
-        nutritionCatalogService.loadFoods(),
-        nutritionCatalogService.loadNutrients()
+      const entries = getEntries(dateKey)
+      const [definitions, ensureResult] = await Promise.all([
+        nutritionCatalogService.loadNutrients(),
+        ensureFoods(collectNutritionFoodIds(entries))
       ])
 
+      throwIfFoodsFailed(ensureResult)
+
+      return computeMicronutrients(entries, definitions)
+    }
+
+    function computeMicronutrients(entries, definitions) {
       const definitionsByCode = new Map(
         (definitions ?? []).map(definition => [definition.code, definition])
       )
-      const entries = getEntries(dateKey)
       const sums = new Map()
       let componentCount = 0
 
@@ -889,7 +1162,7 @@ export const useStoreNutrition = defineStore(
         forEachEntryComponent(entry, (component, entryScale) => {
           componentCount++
 
-          const food = resolveFood(component.foodId, foods)
+          const food = resolveSnapshotFood(component.foodId)
           const factor = entryScale * toPositiveNumber(component.grams) / 100
 
           for (const { code } of MICRONUTRIENT_DEFINITIONS) {
@@ -923,12 +1196,12 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
-     * Summiert die Einträge eines Tages in die vier Werte.
+     * Summiert die Einträge eines Tages in die vier Werte (nur geladene
+     * Foods; fehlende Shards werfen beim aufrufenden Totals-Aufrufer).
      *
      * @param {Array<{id: string, grams: number}>} entries
-     * @param {Map<string, object>} foods
      */
-    function sumDay(entries, foods) {
+    function sumDay(entries) {
       const totals = {
         calories: 0,
         carbs: 0,
@@ -938,7 +1211,7 @@ export const useStoreNutrition = defineStore(
 
       for (const entry of entries) {
         forEachEntryComponent(entry, (component, entryScale) => {
-          const food = resolveFood(component.foodId, foods)
+          const food = resolveSnapshotFood(component.foodId)
 
           if (!food) {
             return
@@ -1144,8 +1417,15 @@ export const useStoreNutrition = defineStore(
      * @param {Object} entry
      * @param {(component: Object, entryScale: number) => void} callback
      */
-    function resolveFood(foodId, foods) {
-      return customFoods.value[foodId] ?? foods.get(foodId) ?? null
+    /** Auflösung aus Custom-Foods + bereits geladenen Shards (Cache). */
+    function resolveSnapshotFood(foodId) {
+      return customFoods.value[foodId] ??
+        nutritionCatalogService.getCachedFood(foodId) ??
+        null
+    }
+
+    function refreshEntryNutritionSnapshot(entry) {
+      return applyEntryNutritionRewards(entry, resolveSnapshotFood)
     }
 
     function forEachEntryComponent(entry, callback) {
@@ -1182,11 +1462,16 @@ export const useStoreNutrition = defineStore(
       catalogReady,
       catalogLoading,
       catalogError,
+      foodCatalogRevision,
 
       // CATALOG
       loadCatalog,
+      ensureFoods,
+      getLoadedFood,
       searchFoods,
       searchAll,
+      searchEmpty,
+      prepareSearch,
       getFood,
       getRecipes,
       getRecipe,
@@ -1219,6 +1504,7 @@ export const useStoreNutrition = defineStore(
       resetDay,
 
       // TOTALS
+      getLoadedTotals,
       getTotals,
       getDailyTotals,
       getDailyMicronutrientTotals,

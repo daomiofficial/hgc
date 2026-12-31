@@ -74,6 +74,11 @@
       <!-- TABS + Listen-Aktionen (rechts, auf Tab-Höhe) -->
       <LibraryToolbar v-model="activeTab" :tabs="musicTabs">
         <template #actions>
+          <LibraryPlayerModeToggle
+            v-model="multiPlayerMode"
+            mode="audio"
+          />
+
           <LibraryMoreActionsMenu
             show-import
             @import="openYouTubePlaylistImport"
@@ -1055,6 +1060,7 @@ import {Notify, useQuasar} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 import {VueDraggable} from 'vue-draggable-plus'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useAudioPlayerLayers} from '@/composables/useAudioPlayerLayers'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
@@ -1109,6 +1115,7 @@ import LibraryListWrapper from '@/components/library/LibraryListWrapper.vue'
 import LibraryRowWrapper from '@/components/library/LibraryRowWrapper.vue'
 import FileRatingBadge from '@/components/library/FileRatingBadge.vue'
 import LibraryMoreActionsMenu from '@/components/library/LibraryMoreActionsMenu.vue'
+import LibraryPlayerModeToggle from '@/components/library/LibraryPlayerModeToggle.vue'
 import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
 import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
 import LibraryViewMenu from '@/components/library/LibraryViewMenu.vue'
@@ -1136,6 +1143,22 @@ const t = i18n.global.t
 const router = useRouter()
 const route = useRoute()
 const configStore = useStoreConfig()
+
+// Player-Verhalten der Musikbibliothek: false = ein Player (ersetzt),
+// true = jeder Start öffnet einen zusätzlichen Audio-Layer (Stapel unten).
+const multiPlayerMode = computed({
+  get: () => configStore.settings.musicLibraryMultiPlayer === true,
+  set: value => {
+    configStore.settings.musicLibraryMultiPlayer = value === true
+    configStore.saveStore?.()
+  }
+})
+
+const {
+  spawnAudioLayer,
+  layers: audioPlayerLayers,
+  maxLayers: maxAudioLayers
+} = useAudioPlayerLayers()
 
 // Listen-Ansicht (Standard = mit Tag-Zeile, Kompakt = ohne), pro Gerät.
 const listView = computed(
@@ -3336,8 +3359,76 @@ watch(
 
 // region FUNCTIONS
 
+// Aktive Tracks in allen sichtbaren/laufenden Audio-Playern (Main + Extra-
+// Layer). Wird ein Player per X beendet, verschwindet seine Markierung; bei
+// mehreren Playern bleiben die Tracks der übrigen Player markiert.
+const activeTrackList = computed(() => {
+  const list = []
+
+  if ((isPlayerVisible.value || isPlaying.value) && currentTrack.value) {
+    list.push(currentTrack.value)
+  }
+
+  for (const layer of audioPlayerLayers.value) {
+    const controller = layer.controller
+
+    if (
+      (controller?.isPlayerVisible?.value || controller?.isPlaying?.value) &&
+      controller?.currentTrack?.value
+    ) {
+      list.push(controller.currentTrack.value)
+    }
+  }
+
+  return list
+})
+
 function isCurrent(track) {
-  return currentTrack.value?.id === track.id
+  if (!track) {
+    return false
+  }
+
+  return activeTrackList.value.some(item => (
+    item === track ||
+    (item.id && item.id === track.id) ||
+    (item.path && track.path && item.path === track.path)
+  ))
+}
+
+/**
+ * Startet eine Library-Queue im Einzelmodus (Haupt-Player ersetzt) oder im
+ * Multi-Modus als neuen, zusätzlichen Audio-Layer.
+ */
+function startLibraryQueue(playable, index, label, origin) {
+  if (multiPlayerMode.value) {
+    // Der erste Main-Player bleibt unangetastet und läuft weiter. Neue Titel
+    // starten als eigene Layer darüber; nur wenn noch kein sichtbarer Main
+    // existiert, übernimmt ihn der erste Start.
+    if (!currentTrack.value || !isPlayerVisible.value) {
+      playQueue(playable, index, label, origin)
+      focusPlayer()
+      return
+    }
+
+    const spawned = spawnAudioLayer({
+      tracks: playable,
+      startIndex: index,
+      label,
+      origin
+    })
+
+    if (!spawned) {
+      Notify.create({
+        type: 'warning',
+        message: t('libraryPlayerMode.maxPlayers', {count: maxAudioLayers})
+      })
+    }
+
+    return
+  }
+
+  playQueue(playable, index, label, origin)
+  focusPlayer()
 }
 
 function playTrack(track) {
@@ -3352,8 +3443,7 @@ function playTrack(track) {
     return
   }
 
-  playQueue(playable, index, folderQueueLabel.value, 'tracks')
-  focusPlayer()
+  startLibraryQueue(playable, index, folderQueueLabel.value, 'tracks')
 }
 
 function openPlaylist(id) {
@@ -3688,8 +3778,7 @@ function playSelectedPlaylist() {
     return
   }
 
-  playQueue(playable, 0, selectedPlaylist.value.name, 'playlists')
-  focusPlayer()
+  startLibraryQueue(playable, 0, selectedPlaylist.value.name, 'playlists')
 }
 
 function shuffledCopy(items) {
@@ -3721,8 +3810,7 @@ function playSelectedPlaylistShuffled() {
     return
   }
 
-  playQueue(playable, 0, selectedPlaylist.value.name, 'playlists')
-  focusPlayer()
+  startLibraryQueue(playable, 0, selectedPlaylist.value.name, 'playlists')
 }
 
 // Tab-Leiste: spielt die aktive Liste (Playlist-Detail oder sichtbare Titel).
@@ -3738,8 +3826,7 @@ function playActiveList() {
     return
   }
 
-  playQueue(playable, 0, folderQueueLabel.value, 'tracks')
-  focusPlayer()
+  startLibraryQueue(playable, 0, folderQueueLabel.value, 'tracks')
 }
 
 function playActiveListShuffled() {
@@ -3754,8 +3841,7 @@ function playActiveListShuffled() {
     return
   }
 
-  playQueue(playable, 0, folderQueueLabel.value, 'tracks')
-  focusPlayer()
+  startLibraryQueue(playable, 0, folderQueueLabel.value, 'tracks')
 }
 
 function playPlaylistTrack(track) {
@@ -3770,8 +3856,7 @@ function playPlaylistTrack(track) {
     return
   }
 
-  playQueue(playable, index, selectedPlaylist.value.name, 'playlists')
-  focusPlayer()
+  startLibraryQueue(playable, index, selectedPlaylist.value.name, 'playlists')
 }
 
 function onPlaylistDragEnd(event) {

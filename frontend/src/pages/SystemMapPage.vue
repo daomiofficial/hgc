@@ -235,14 +235,16 @@ const breakdown = computed(() => isGerman.value ? [
   {id: 'sessions', label: 'Trainings-Sessions', count: stats.value.trainingSessions, points: stats.value.trainingSessions * 10},
   {id: 'days', label: 'Aktive Tage', count: stats.value.activeDays, points: stats.value.activeDays * 20},
   {id: 'mastered', label: 'Gemeisterte Skills', count: stats.value.masteredSkills, points: stats.value.masteredSkills * 150},
-  {id: 'nutrition', label: 'Nutrition-Tage', count: stats.value.nutritionDays, points: stats.value.nutritionDays * 10}
+  {id: 'nutrition', label: 'Nutrition-Tage', count: stats.value.nutritionDays, points: stats.value.nutritionDays * 10},
+  {id: 'nutritionCalories', label: 'Ernährung (Kalorien-XP)', count: stats.value.nutritionCaloriesXp, points: stats.value.nutritionCaloriesXp}
 ] : [
   {id: 'quests', label: 'Quests', count: stats.value.quests, points: stats.value.quests * 25},
   {id: 'reps', label: 'Reps', count: stats.value.reps, points: stats.value.reps},
   {id: 'sessions', label: 'Training sessions', count: stats.value.trainingSessions, points: stats.value.trainingSessions * 10},
   {id: 'days', label: 'Active days', count: stats.value.activeDays, points: stats.value.activeDays * 20},
   {id: 'mastered', label: 'Mastered skills', count: stats.value.masteredSkills, points: stats.value.masteredSkills * 150},
-  {id: 'nutrition', label: 'Nutrition days', count: stats.value.nutritionDays, points: stats.value.nutritionDays * 10}
+  {id: 'nutrition', label: 'Nutrition days', count: stats.value.nutritionDays, points: stats.value.nutritionDays * 10},
+  {id: 'nutritionCalories', label: 'Nutrition (calorie XP)', count: stats.value.nutritionCaloriesXp, points: stats.value.nutritionCaloriesXp}
 ])
 
 // endregion
@@ -332,15 +334,16 @@ const germanTexts = {
   characterXp: {
     label: 'Charakter-XP',
     intro:
-      'Wird nicht gespeichert, sondern bei jedem Blick neu aus deiner ' +
-      'Aktivität berechnet — aus allen Tools zusammen.',
+      'Wird bei jedem Blick aus deinen Tools berechnet — aus allen Tools ' +
+      'zusammen (Nutrition-XP als Snapshot am Tagebuch-Eintrag).',
     parts: [
       'Quest × 25',
       'Rep × 1',
       'Session × 10',
       'Aktiver Tag × 20',
       'Gemeisterter Skill × 150',
-      'Nutrition-Tag × 10'
+      'Nutrition-Tag × 10',
+      'Ernährung: 1 XP je 10 kcal'
     ],
     formula: 'Level = Charakter-XP ÷ 750 (abgerundet) + 1',
     mineLabel: 'Deine Charakter-XP',
@@ -367,7 +370,7 @@ const germanTexts = {
     items: [
       'Gesperrte Skills — sie bekommen weder XP noch Mastery.',
       '„Track video" in der Video Library: zählt nur in der Statistik, ohne Skill-Bezug.',
-      'Nutrition-Einträge: sie zählen nur als aktiver Tag für Charakter-XP, nicht als Skillpunkte.',
+      'Nutrition-Einträge: geben Charakter-XP nach Kalorien (1 XP je 10 kcal), aber keine Skillpunkte.',
       'Sätze und Reps, die du nach dem Check änderst: sie werden neu gebucht, nicht doppelt gezählt.'
     ]
   },
@@ -423,15 +426,16 @@ const englishTexts = {
   characterXp: {
     label: 'Character XP',
     intro:
-      'Not stored — recalculated on every view from your activity across ' +
-      'all tools.',
+      'Calculated on every view from your tools across all tools ' +
+      '(nutrition XP is snapshotted on the diary entry).',
     parts: [
       'Quest × 25',
       'Rep × 1',
       'Session × 10',
       'Active day × 20',
       'Mastered skill × 150',
-      'Nutrition day × 10'
+      'Nutrition day × 10',
+      'Nutrition: 1 XP per 10 kcal'
     ],
     formula: 'Level = character XP ÷ 750 (rounded down) + 1',
     mineLabel: 'Your character XP',
@@ -457,7 +461,7 @@ const englishTexts = {
     items: [
       'Locked skills — they receive neither XP nor mastery.',
       '"Track video" in the video library: counts only in statistics, without a skill reference.',
-      'Nutrition entries: they only count as an active day for character XP, not as skill points.',
+      'Nutrition entries: grant character XP by calories (1 XP per 10 kcal), not skill points.',
       'Changing sets or reps after a check re-books them instead of counting twice.'
     ]
   },

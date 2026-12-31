@@ -6,11 +6,14 @@
       {
         'audio-player-overlay--compact': !isInline && ($q.platform.is.android || $q.screen.lt.sm),
         'audio-player-overlay--inline': isInline,
-        'audio-player-overlay--docked': docked && !isInline
+        'audio-player-overlay--docked': docked && !isInline,
+        'audio-player-overlay--stacked': stacked,
+        'audio-player-overlay--multi-accent': showMultiAccent,
+        'audio-player-overlay--mini-mode': compactBar
       },
       edgeClass
     ]"
-    :active="showPlayer && !isInline"
+    :active="showPlayer && !isInline && !stacked"
     :style="{'--audio-lift': `${narratorPeekLift}px`}"
   >
     <transition name="audio-player-fade" appear>
@@ -21,13 +24,17 @@
         class="wrapper"
         :class="{
           'wrapper--compact-bar': compactBar,
-          'wrapper--full-view': !isInline && view === 'full'
+          'wrapper--full-view': !isInline && view === 'full',
+          'wrapper--mini-idle': miniIdle
         }"
         tabindex="0"
         :style="isInline || docked ? undefined : 'max-width: 900px; margin: auto'"
         @keydown="handlePlayerKeydown"
-        @focusin="setActiveMedia('audio')"
-        @pointerdown="setActiveMedia('audio')"
+        @pointerenter="noteMiniInteraction"
+        @pointermove="noteMiniInteraction"
+        @focusin="onPlayerFocusIn"
+        @pointerdown="onPlayerPointerDown"
+        @touchstart="noteMiniInteraction"
       >
         <!-- MINI / DOCKED: nur Chevron (auf-/einklappen) und X -->
         <q-card-section
@@ -63,7 +70,10 @@
             <q-tooltip>{{ $t('audioPlayer.expandPlayer') }}</q-tooltip>
           </q-btn>
 
-          <AudioPlayerCloseButton class="audio-player__btn-dim" />
+          <AudioPlayerCloseButton
+            class="audio-player__btn-dim"
+            :player="playerApi"
+          />
           </div>
         </q-card-section>
 
@@ -536,6 +546,7 @@
                       :step="0.01"
                       :format-value="formatVolume"
                       :aria-label="$t('audioPlayer.volume')"
+                      @dblclick="resetVolume"
                     />
 
                     <span class="audio-volume-menu__value">{{ formatVolume(volume) }}</span>
@@ -568,6 +579,7 @@
                 :max="1"
                 :step="0.01"
                 :format-value="formatVolume"
+                @dblclick="resetVolume"
               />
             </template>
           </div>
@@ -577,6 +589,24 @@
             class="audio-player__group audio-player__group--timeline"
             :class="{'audio-player__control-dim': !queue.length}"
           >
+            <!-- DJ-Button: nur im DJ-Mode, links der Timeline (rechts vom Next-Button) -->
+            <q-btn
+              v-if="djMode"
+              dense
+              round
+              flat
+              :ripple="false"
+              class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__btn-dj"
+              :class="{'audio-player__btn-dj--active': timelineTuneOpen}"
+              :color="timelineTuneOpen ? 'primary' : undefined"
+              :disable="!canTimelineTune"
+              icon="mdi-disc-player"
+              :aria-label="$t('audioPlayer.djPanelToggle')"
+              @click="toggleTimelineTunePinned"
+            >
+              <q-tooltip>{{ timelineTuneOpen ? $t('audioPlayer.djPanelHide') : $t('audioPlayer.djPanelShow') }}</q-tooltip>
+            </q-btn>
+
             <div
               v-if="$q.screen.gt.sm && view === 'full'"
               class="audio-player__time"
@@ -584,17 +614,192 @@
               {{ elapsed }}
             </div>
 
-            <QSliderWrapper
-              v-model="time"
-              class="audio-player__timeline"
-              :min="0"
-              :max="duration"
-              :step="1"
-              :format-value="formatTime"
-              @pan="onPan"
-              @change="onChange"
-            />
+            <div
+              ref="timelineHostEl"
+              class="audio-player__timeline-host"
+              @pointermove="positionTimelineTune"
+              @pointerdown="resumeWaveform"
+            >
+              <QSliderWrapper
+                v-model="time"
+                class="audio-player__timeline"
+                :min="0"
+                :max="duration"
+                :step="1"
+                :format-value="formatTime"
+                @pan="onPan"
+                @change="onChange"
+              />
+            </div>
           </div>
+
+          <Teleport to="body">
+            <div
+              v-if="timelineTuneOpen && canTimelineTune && $q.screen.gt.sm"
+              ref="timelineTuneEl"
+              class="audio-player__timeline-tune"
+              :class="{
+                'audio-player__timeline-tune--edge': Boolean(overlayResizeCursor),
+                'audio-player__timeline-tune--resizing': overlayResizing
+              }"
+              :style="timelineTuneStyle"
+              role="group"
+              :aria-label="$t('audioPlayer.timelineTune')"
+              @pointerdown="resumeWaveform"
+              @pointerdown.capture="onTimelineTunePointerDown"
+              @pointermove="onTimelineTunePointerMove"
+              @pointerup="finishTimelineTuneResize"
+              @pointercancel="finishTimelineTuneResize"
+              @pointerleave="onTimelineTunePointerLeave"
+              @dblclick="onTimelineTuneDoubleClick"
+            >
+              <!-- Zeile 1: Live / Verlauf / 3D-Perspektive (Klick wechselt) -->
+              <canvas
+                ref="waveformCanvasEl"
+                class="audio-player__timeline-waveform"
+                width="280"
+                height="48"
+                role="button"
+                tabindex="0"
+                :title="waveformCanvasHint"
+                :aria-label="waveformCanvasHint"
+                @click="cycleWaveformViewMode"
+                @keydown.enter.prevent="cycleWaveformViewMode"
+                @keydown.space.prevent="cycleWaveformViewMode"
+              />
+
+              <!-- Zeile 2: Modell-Tabs je Ansichtsmodus -->
+              <BtnTabs
+                v-if="waveformViewMode === 'live'"
+                v-model="waveformModel"
+                class="audio-player__timeline-waveform-tabs"
+                :options="waveformModelOptions"
+                design="b"
+              />
+              <div
+                v-else-if="waveformViewMode === 'history'"
+                class="audio-player__timeline-history-row"
+              >
+                <BtnTabs
+                  v-model="waveformHistoryModel"
+                  class="audio-player__timeline-waveform-tabs"
+                  :options="waveformHistoryOptions"
+                  design="b"
+                />
+                <q-btn
+                  dense
+                  round
+                  flat
+                  :ripple="false"
+                  class="btn--no-hover toolbar-btn audio-player__timeline-resolution-btn"
+                  :class="{'audio-player__btn-menu-open': resolutionMenuOpen}"
+                  icon="mdi-tune-vertical"
+                  :aria-label="$t('audioPlayer.waveformResolutionSettings')"
+                  @click.stop="resolutionMenuOpen = !resolutionMenuOpen"
+                >
+                  <QMenuWrapper
+                    :model-value="resolutionMenuOpen"
+                    no-parent-event
+                    :show-header="false"
+                    anchor="bottom right"
+                    self="top right"
+                    @update:model-value="value => resolutionMenuOpen = value"
+                  >
+                    <q-list dense style="min-width: 170px">
+                      <q-item-label header>{{ $t('audioPlayer.waveformResolution') }}</q-item-label>
+                      <q-item
+                        v-for="option in historyResolutionOptions"
+                        :key="option.value"
+                        clickable
+                        :active="historyResolution === option.value"
+                        active-class="text-primary"
+                        @click.stop="selectHistoryResolution(option.value)"
+                      >
+                        <q-item-section side>
+                          <q-icon
+                            :name="historyResolution === option.value ? 'mdi-check' : 'mdi-circle-outline'"
+                            size="18px"
+                          />
+                        </q-item-section>
+                        <q-item-section>
+                          <q-item-label>{{ option.label }}</q-item-label>
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+                  </QMenuWrapper>
+                  <q-tooltip>{{ $t('audioPlayer.waveformResolutionSettings') }}</q-tooltip>
+                </q-btn>
+              </div>
+              <div
+                v-else
+                class="audio-player__timeline-perspective-row"
+              >
+                <BtnTabs
+                  v-model="perspectiveModel"
+                  class="audio-player__timeline-waveform-tabs"
+                  :options="perspectiveModelOptions"
+                  design="b"
+                />
+                <BtnTabs
+                  v-model="perspectiveColor"
+                  class="audio-player__timeline-waveform-tabs"
+                  :options="perspectiveColorOptions"
+                  design="b"
+                />
+              </div>
+
+              <!-- Zeile 3: Fine-Tuner (±-Nudge-Buttons + Pitch-Bend-Slider) -->
+              <div class="audio-player__timeline-tune-row">
+                <q-btn
+                  dense
+                  round
+                  flat
+                  :ripple="false"
+                  class="toolbar-btn audio-player__timeline-tune-btn"
+                  icon="mdi-minus"
+                  :aria-label="$t('audioPlayer.timelineNudgeBack')"
+                  @click.stop="nudgeTimeline(-1)"
+                >
+                  <q-tooltip :delay="300">{{ $t('audioPlayer.timelineNudgeBack') }}</q-tooltip>
+                </q-btn>
+
+                <div
+                  class="audio-player__timeline-pitch"
+                  @pointerdown="beginPitchDrag"
+                >
+                  <span
+                    class="audio-player__timeline-pitch-mark"
+                    aria-hidden="true"
+                  />
+                  <QSliderWrapper
+                    :model-value="pitchBend"
+                    class="audio-player__timeline-pitch-slider"
+                    :min="-1"
+                    :max="1"
+                    :step="0.01"
+                    :format-value="formatPitchBend"
+                    :aria-label="$t('audioPlayer.timelinePitch')"
+                    @update:model-value="onPitchBendChange"
+                    @pan="onPitchPan"
+                    @change="onPitchChange"
+                  />
+                </div>
+
+                <q-btn
+                  dense
+                  round
+                  flat
+                  :ripple="false"
+                  class="toolbar-btn audio-player__timeline-tune-btn"
+                  icon="mdi-plus"
+                  :aria-label="$t('audioPlayer.timelineNudgeForward')"
+                  @click.stop="nudgeTimeline(1)"
+                >
+                  <q-tooltip :delay="300">{{ $t('audioPlayer.timelineNudgeForward') }}</q-tooltip>
+                </q-btn>
+              </div>
+            </div>
+          </Teleport>
 
           <!-- Loop direkt rechts der Timeline, links vom Volume (nur Groß-Ansicht) -->
           <div
@@ -672,6 +877,19 @@
                 <template v-if="!isInline">
                   <q-separator class="q-my-sm" />
 
+                  <!-- DJ-Mode: schaltet Fine-Tune-Overlay + Live-Waveform frei -->
+                  <div class="row items-center justify-between no-wrap q-mb-sm">
+                    <div class="row items-center no-wrap q-gutter-sm">
+                      <q-icon name="mdi-disc-player" size="22px" />
+                      <span class="text-body2">{{ $t('audioPlayer.djMode') }}</span>
+                    </div>
+                    <q-toggle
+                      v-model="djMode"
+                      dense
+                      color="primary"
+                    />
+                  </div>
+
                   <QSelectWrapper
                     v-model="view"
                     :options="viewOptions"
@@ -745,7 +963,10 @@
           </q-btn>
 
           <!-- Close: nur Leiste ausblenden oder Player stoppen -->
-          <AudioPlayerCloseButton class="audio-player__btn-dim" />
+          <AudioPlayerCloseButton
+            class="audio-player__btn-dim"
+            :player="playerApi"
+          />
           </div>
           </div>
           </div>
@@ -767,6 +988,7 @@ import {
 } from '@/composables/useMediaFocus'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useMusicSeek} from '@/composables/useMusicSeek'
+import {useAudioPlayerLayers} from '@/composables/useAudioPlayerLayers'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
@@ -818,10 +1040,24 @@ const props = defineProps({
     type: String,
     default: 'overlay',
     validator: value => ['overlay', 'inline'].includes(value)
+  },
+
+  // Optionaler eigener Player-Controller (Layer-Instanzen aus
+  // `useAudioPlayerLayers`); ohne Angabe läuft der globale Haupt-Player.
+  player: {
+    type: Object,
+    default: null
+  },
+
+  // true = in einem gestapelten Layer-Container statt eigenem Fixed-Overlay.
+  stacked: {
+    type: Boolean,
+    default: false
   }
 })
 
 const isInline = computed(() => props.variant === 'inline')
+const isLayerPlayer = computed(() => Boolean(props.player))
 
 /*
  * Kleine Screens/Android: Der Toolbar-Button öffnet das Quer-Popover
@@ -833,6 +1069,9 @@ const isCompactVolume = computed(
 
 const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 
+const primaryPlayerApi = isLayerPlayer.value ? null : useMusicPlayer()
+const playerApi = props.player ?? primaryPlayerApi
+
 const {
   isPlayerVisible,
   isPlaying,
@@ -843,6 +1082,7 @@ const {
   volume,
   error,
   isLooping,
+  playbackRate,
   hasTrack,
   hasNext,
   hasPrevious,
@@ -859,8 +1099,9 @@ const {
   openPlayer,
   focusPlayerRequest,
   requestQueueFocus,
-  isCurrentQueueIndex
-} = useMusicPlayer()
+  isCurrentQueueIndex,
+  getAudioElement
+} = playerApi
 
 const {
   time,
@@ -868,13 +1109,1892 @@ const {
   onPan,
   onChange,
   elapsed
-} = useMusicSeek()
+} = useMusicSeek(playerApi)
 
 const musicStore = useStoreMusicLibrary()
 
 // Tooltip-Formatierung der beiden Slider (QSliderWrapper).
 const formatTime = value => formatTimestamp(Number(value) || 0)
 const formatVolume = value => `${Math.round((Number(value) || 0) * 100)} %`
+
+/** Doppelklick auf den Volume-Slider: auf Default 50 % zurücksetzen. */
+function resetVolume() {
+  volume.value = 0.5
+}
+
+/*
+ * Timeline-Fine-Tune: Hover-/Fokus-Overlay über der Timeline mit ±-Buttons
+ * (Seek-Nudge, 50 ms) und Pitch-Bend-Slider (±5 %, mittig 0, federt zurück).
+ */
+const TIMELINE_NUDGE_SECONDS = 0.05
+const PITCH_BEND_RANGE = 0.05
+const timelineHostEl = ref(null)
+const timelineTuneEl = ref(null)
+const timelineTuneOpen = ref(false)
+// Im DJ-Mode bleibt das Overlay dauerhaft eingeblendet (DJ-Button toggelt es).
+const timelineTunePinned = ref(false)
+const timelineTunePosition = ref({left: 0, top: 0})
+const pitchBend = ref(0)
+const waveformCanvasEl = ref(null)
+const WAVEFORM_VIEW_MODES = ['live', 'history', 'perspective']
+const waveformViewMode = ref('live')
+const resolutionMenuOpen = ref(false)
+let timelineTuneCloseTimer = null
+let pitchReturnFrame = null
+let pitchDragging = false
+let positionRefreshTimer = null
+
+// Live-Waveform: eigenes AnalyserNode-Paar pro Player-Instanz. Der
+// MediaElementSource darf pro <audio> nur einmal erzeugt werden und wird
+// erst verbunden, wenn der AudioContext wirklich läuft (sonst würde das
+// Element stummgeschaltet).
+let waveformAudioContext = null
+let waveformSource = null
+let waveformAnalyser = null
+let waveformSourceAudio = null
+let waveformFrame = null
+let waveformColor = ''
+let waveformRgb = null
+
+// Spektrogramm-Verlauf (nur solange der Verlauf angezeigt wird im RAM):
+// Offscreen-Puffer in Display-Auflösung (wächst beim Resize mit), pro
+// Intervall rutscht eine Frequenzspalte hinein.
+const WAVEFORM_HISTORY_SECONDS = 7
+const WAVEFORM_HISTORY_MIN_WIDTH = 64
+const WAVEFORM_HISTORY_MIN_HEIGHT = 32
+const WAVEFORM_AXIS_MIN_WIDTH = 380
+const WAVEFORM_AXIS_MIN_HEIGHT = 150
+
+// Auflösungsstufen für Wasserfall/Spektrogramm (Default = bisheriges Low).
+const WAVEFORM_RESOLUTIONS = {
+  low: {
+    scale: 1,
+    maxWidth: 1000,
+    maxHeight: 500,
+    fftSize: 256,
+    smoothing: true
+  },
+  high: {
+    scale: 2,
+    maxWidth: 1400,
+    maxHeight: 700,
+    fftSize: 1024,
+    smoothing: false
+  },
+  ultra: {
+    scale: 3,
+    maxWidth: 1600,
+    maxHeight: 800,
+    fftSize: 2048,
+    smoothing: false
+  }
+}
+let waveformHistoryCanvas = null
+let waveformHistoryCtx = null
+let waveformHistoryImage = null
+let waveformHistoryFrequency = null
+let waveformHistoryLastSample = 0
+let waveformHistoryIntervalMs = 40
+
+// 3D-Perspektive (dritter Canvas-Ansichtsmodus): Frequenzslices wandern von
+// vorne nach hinten, der neueste bleibt vorne fixiert.
+const WAVEFORM_PERSPECTIVE_INTERVAL = 30
+const WAVEFORM_PERSPECTIVE_SLICES = 64
+const WAVEFORM_PERSPECTIVE_BANDS = 48
+let perspectiveSlices = []
+let perspectiveLastSample = 0
+let perspectiveFrequency = null
+let perspectiveLeftFrequency = null
+let perspectiveRightFrequency = null
+let perspectiveResolvedRgb = null
+let waveformLeftAnalyser = null
+let waveformRightAnalyser = null
+let waveformStereoGain = null
+
+const waveformCanvasHint = computed(() => {
+  if (waveformViewMode.value === 'history') {
+    return t('audioPlayer.waveformCanvasPerspectiveHint')
+  }
+
+  if (waveformViewMode.value === 'perspective') {
+    return t('audioPlayer.waveformCanvasLiveHint')
+  }
+
+  return t('audioPlayer.waveformCanvasHistoryHint')
+})
+
+// Fine-Tune-Overlay nur im DJ-Mode (Default aus).
+const canTimelineTune = computed(
+  () => djMode.value &&
+    hasTrack.value &&
+    Number(duration.value) > 0
+)
+
+/*
+ * Overlay-Resize: unsichtbare Zonen an Kanten/Ecken (keine Handles),
+ * Doppelklick auf Kante/Ecke setzt auf Default-Größe/Position zurück.
+ */
+const RESIZE_CURSORS = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize'
+}
+const OVERLAY_MIN_WIDTH = 220
+const OVERLAY_MIN_HEIGHT = 84
+const overlayResizeHover = ref('')
+const overlayResizeDirection = ref('')
+const overlayResizing = ref(false)
+let overlayResize = null
+let lastOverlayEdgeTap = null
+
+const overlayResizeCursor = computed(
+  () => RESIZE_CURSORS[overlayResizeDirection.value || overlayResizeHover.value] || ''
+)
+
+const timelineTuneStyle = computed(() => {
+  const settings = configStore.settings
+  const offsetX = Number(settings.audioPlayerDjOverlayOffsetX) || 0
+  const offsetY = Number(settings.audioPlayerDjOverlayOffsetY) || 0
+  const width = Number(settings.audioPlayerDjOverlayWidth) || 0
+  const height = Number(settings.audioPlayerDjOverlayHeight) || 0
+  const style = {
+    left: `${timelineTunePosition.value.left + offsetX}px`,
+    top: `${timelineTunePosition.value.top + offsetY}px`
+  }
+
+  if (width > 0) {
+    style.width = `${width}px`
+  }
+
+  if (height > 0) {
+    style.height = `${height}px`
+  }
+
+  if (overlayResizeCursor.value) {
+    style['--dj-overlay-cursor'] = overlayResizeCursor.value
+  }
+
+  return style
+})
+
+function resolveTimelineTuneEdge(event) {
+  const el = timelineTuneEl.value
+
+  if (!el) {
+    return ''
+  }
+
+  const rect = el.getBoundingClientRect()
+
+  if (rect.width <= 0 || rect.height <= 0) {
+    return ''
+  }
+
+  const threshold = 8
+  const x = event.clientX - rect.left
+  const y = event.clientY - rect.top
+  const nearLeft = x <= threshold
+  const nearRight = x >= rect.width - threshold
+  const nearTop = y <= threshold
+  const nearBottom = y >= rect.height - threshold
+
+  let direction = ''
+
+  if (nearTop) {
+    direction += 'n'
+  } else if (nearBottom) {
+    direction += 's'
+  }
+
+  if (nearLeft) {
+    direction += 'w'
+  } else if (nearRight) {
+    direction += 'e'
+  }
+
+  return direction
+}
+
+function resetTimelineTuneGeometry() {
+  const settings = configStore.settings
+
+  settings.audioPlayerDjOverlayWidth = 0
+  settings.audioPlayerDjOverlayHeight = 0
+  settings.audioPlayerDjOverlayOffsetX = 0
+  settings.audioPlayerDjOverlayOffsetY = 0
+  overlayResizeHover.value = ''
+  configStore.saveStore()
+  nextTick(positionTimelineTune)
+}
+
+function onTimelineTunePointerDown(event) {
+  if (event.pointerType === 'mouse' && event.button !== 0) {
+    return
+  }
+
+  const direction = resolveTimelineTuneEdge(event)
+
+  if (!direction) {
+    lastOverlayEdgeTap = null
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  const now = performance.now()
+
+  // Doppelklick auf Kante/Ecke → zurücksetzen (eigene Erkennung, da
+  // pointerdown der Resize-Geste sonst den nativen dblclick schluckt).
+  if (
+    lastOverlayEdgeTap &&
+    now - lastOverlayEdgeTap.time < 360 &&
+    lastOverlayEdgeTap.direction === direction &&
+    Math.abs(lastOverlayEdgeTap.x - event.clientX) <= 6 &&
+    Math.abs(lastOverlayEdgeTap.y - event.clientY) <= 6
+  ) {
+    lastOverlayEdgeTap = null
+    resetTimelineTuneGeometry()
+    return
+  }
+
+  lastOverlayEdgeTap = {
+    time: now,
+    x: event.clientX,
+    y: event.clientY,
+    direction
+  }
+
+  const el = timelineTuneEl.value
+  const rect = el.getBoundingClientRect()
+
+  overlayResize = {
+    pointerId: event.pointerId,
+    direction,
+    startX: event.clientX,
+    startY: event.clientY,
+    startLeft: rect.left,
+    startTop: rect.top,
+    startWidth: rect.width,
+    startHeight: rect.height,
+    el
+  }
+  overlayResizeDirection.value = direction
+  overlayResizeHover.value = direction
+  overlayResizing.value = true
+
+  try {
+    el.setPointerCapture(event.pointerId)
+  } catch {
+    // Pointer-Capture nicht verfügbar: Events kommen trotzdem am Element an.
+  }
+}
+
+function updateTimelineTuneResize(event) {
+  const resize = overlayResize
+
+  if (!resize) {
+    return
+  }
+
+  const dx = event.clientX - resize.startX
+  const dy = event.clientY - resize.startY
+  const {direction} = resize
+
+  if (!resize.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+    resize.moved = true
+    // Echter Drag, kein Doppelklick-Kandidat mehr.
+    lastOverlayEdgeTap = null
+  }
+
+  let left = resize.startLeft
+  let top = resize.startTop
+  let width = resize.startWidth
+  let height = resize.startHeight
+
+  if (direction.includes('e')) {
+    width = resize.startWidth + dx
+  }
+
+  if (direction.includes('w')) {
+    width = resize.startWidth - dx
+  }
+
+  if (direction.includes('s')) {
+    height = resize.startHeight + dy
+  }
+
+  if (direction.includes('n')) {
+    height = resize.startHeight - dy
+  }
+
+  width = Math.max(OVERLAY_MIN_WIDTH, width)
+  height = Math.max(OVERLAY_MIN_HEIGHT, height)
+
+  if (direction.includes('w')) {
+    left = resize.startLeft + (resize.startWidth - width)
+  }
+
+  if (direction.includes('n')) {
+    top = resize.startTop + (resize.startHeight - height)
+  }
+
+  const anchor = timelineTunePosition.value
+  const settings = configStore.settings
+
+  settings.audioPlayerDjOverlayWidth = Math.round(width)
+  settings.audioPlayerDjOverlayHeight = Math.round(height)
+  settings.audioPlayerDjOverlayOffsetX = Math.round(
+    left + width / 2 - anchor.left
+  )
+  settings.audioPlayerDjOverlayOffsetY = Math.round(
+    top + height - anchor.top
+  )
+}
+
+function onTimelineTunePointerMove(event) {
+  if (overlayResize) {
+    if (event.pointerId !== overlayResize.pointerId) {
+      return
+    }
+
+    event.preventDefault()
+    updateTimelineTuneResize(event)
+    return
+  }
+
+  overlayResizeHover.value = resolveTimelineTuneEdge(event)
+}
+
+function finishTimelineTuneResize(event) {
+  if (!overlayResize) {
+    return
+  }
+
+  if (event && event.pointerId !== overlayResize.pointerId) {
+    return
+  }
+
+  const {pointerId, el} = overlayResize
+
+  try {
+    el.releasePointerCapture(pointerId)
+  } catch {
+    // Pointer war bereits freigegeben.
+  }
+
+  overlayResize = null
+  overlayResizeDirection.value = ''
+  overlayResizeHover.value = ''
+  overlayResizing.value = false
+  configStore.saveStore()
+  positionTimelineTune()
+}
+
+function onTimelineTunePointerLeave() {
+  if (!overlayResize) {
+    overlayResizeHover.value = ''
+  }
+}
+
+function onTimelineTuneDoubleClick(event) {
+  if (!resolveTimelineTuneEdge(event)) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+  resetTimelineTuneGeometry()
+}
+
+function formatPitchBend(value) {
+  const percent = Math.round((Number(value) || 0) * PITCH_BEND_RANGE * 100)
+  return `${percent > 0 ? '+' : ''}${percent} %`
+}
+
+function positionTimelineTune() {
+  const host = timelineHostEl.value
+
+  if (!host) {
+    return
+  }
+
+  const rect = host.getBoundingClientRect()
+
+  if (rect.width <= 0 || rect.height <= 0) {
+    return
+  }
+
+  const left = Math.round(rect.left + rect.width / 2)
+  const top = Math.round(rect.top - 10)
+  const current = timelineTunePosition.value
+
+  // Nur bei echter Änderung schreiben (wird im rAF-Takt aufgerufen).
+  if (current.left === left && current.top === top) {
+    return
+  }
+
+  timelineTunePosition.value = {left, top}
+}
+
+function toggleTimelineTunePinned() {
+  timelineTunePinned.value = !timelineTunePinned.value
+}
+
+function cancelCloseTimelineTune() {
+  if (timelineTuneCloseTimer !== null) {
+    clearTimeout(timelineTuneCloseTimer)
+    timelineTuneCloseTimer = null
+  }
+}
+
+function scheduleCloseTimelineTune() {
+  cancelCloseTimelineTune()
+
+  // Im DJ-Mode ist das Overlay dauerhaft eingeblendet; nur der DJ-Button
+  // blendet es aus.
+  if (timelineTunePinned.value || djMode.value) {
+    return
+  }
+
+  // Während des Pitch-Drags (Pointer kann den Slider verlassen) bleibt das
+  // Overlay offen.
+  if (pitchDragging) {
+    return
+  }
+
+  timelineTuneCloseTimer = setTimeout(() => {
+    timelineTuneCloseTimer = null
+    timelineTuneOpen.value = false
+    resetPitchImmediate()
+  }, 160)
+}
+
+function timelinePointerInside() {
+  return Boolean(
+    timelineHostEl.value?.matches(':hover') ||
+    timelineTuneEl.value?.matches(':hover')
+  )
+}
+
+function beginPitchDrag() {
+  pitchDragging = true
+  cancelCloseTimelineTune()
+}
+
+function nudgeTimeline(direction) {
+  const max = Number(duration.value) || 0
+
+  if (max <= 0) {
+    return
+  }
+
+  const current = Number(currentTime.value) || 0
+  const next = Math.min(
+    max,
+    Math.max(0, current + direction * TIMELINE_NUDGE_SECONDS)
+  )
+
+  seek(next)
+  positionTimelineTune()
+}
+
+function applyPitchBend(value) {
+  const bend = Math.min(1, Math.max(-1, Number(value) || 0))
+  pitchBend.value = bend
+
+  if (playbackRate) {
+    playbackRate.value = Math.min(
+      4,
+      Math.max(0.25, 1 + bend * PITCH_BEND_RANGE)
+    )
+  }
+}
+
+function stopPitchReturn() {
+  if (pitchReturnFrame !== null) {
+    cancelAnimationFrame(pitchReturnFrame)
+    pitchReturnFrame = null
+  }
+}
+
+function onPitchBendChange(value) {
+  stopPitchReturn()
+  applyPitchBend(value)
+}
+
+function springBackPitch() {
+  stopPitchReturn()
+
+  const start = pitchBend.value
+
+  if (Math.abs(start) < 0.001) {
+    applyPitchBend(0)
+    return
+  }
+
+  const startedAt = performance.now()
+  const duration = 420
+
+  const tick = now => {
+    const progress = Math.min(1, (now - startedAt) / duration)
+    const decay = 1 - progress
+    // Gedämpfte Feder: schwingt kurz über die Mitte und rastet bei 0 ein.
+    const value = start * decay * Math.cos(progress * Math.PI * 1.5)
+
+    applyPitchBend(value)
+
+    if (progress < 1) {
+      pitchReturnFrame = requestAnimationFrame(tick)
+    } else {
+      pitchReturnFrame = null
+      applyPitchBend(0)
+    }
+  }
+
+  pitchReturnFrame = requestAnimationFrame(tick)
+}
+
+function onPitchChange() {
+  pitchDragging = false
+  springBackPitch()
+
+  if (!timelinePointerInside()) {
+    scheduleCloseTimelineTune()
+  }
+}
+
+function onPitchPan(phase) {
+  if (phase === 'start') {
+    beginPitchDrag()
+    return
+  }
+
+  if (phase === 'end') {
+    pitchDragging = false
+    springBackPitch()
+
+    if (!timelinePointerInside()) {
+      scheduleCloseTimelineTune()
+    }
+  }
+}
+
+function resetPitchImmediate() {
+  stopPitchReturn()
+  applyPitchBend(0)
+}
+
+function stopWaveformDrawing() {
+  if (waveformFrame !== null) {
+    cancelAnimationFrame(waveformFrame)
+    waveformFrame = null
+  }
+
+  // Verlaufspuffer nur vorhalten, solange das Overlay sichtbar ist.
+  releaseWaveformHistory()
+  releasePerspectiveHistory()
+}
+
+function getHistoryResolutionConfig() {
+  return WAVEFORM_RESOLUTIONS[historyResolution.value] || WAVEFORM_RESOLUTIONS.low
+}
+
+function releaseWaveformHistory() {
+  waveformHistoryCanvas = null
+  waveformHistoryCtx = null
+  waveformHistoryImage = null
+  waveformHistoryFrequency = null
+  waveformHistoryLastSample = 0
+  waveformHistoryIntervalMs = 40
+}
+
+function releasePerspectiveHistory() {
+  perspectiveSlices = []
+  perspectiveLastSample = 0
+  perspectiveFrequency = null
+  perspectiveLeftFrequency = null
+  perspectiveRightFrequency = null
+  perspectiveResolvedRgb = null
+}
+
+function resetPerspectiveHistory() {
+  perspectiveSlices = []
+  perspectiveLastSample = 0
+}
+
+function resetWaveformHistory() {
+  if (waveformHistoryImage) {
+    waveformHistoryImage.data.fill(0)
+  }
+
+  if (waveformHistoryCanvas && waveformHistoryCtx) {
+    waveformHistoryCtx.clearRect(
+      0,
+      0,
+      waveformHistoryCanvas.width,
+      waveformHistoryCanvas.height
+    )
+  }
+
+  waveformHistoryLastSample = 0
+}
+
+function ensureWaveformHistory(targetWidth, targetHeight, resolutionConfig) {
+  if (typeof document === 'undefined') {
+    return false
+  }
+
+  const config = resolutionConfig || getHistoryResolutionConfig()
+
+  // Auflösung folgt der Anzeigegröße (inkl. DPR und Auflösungsstufe), auf
+  // 4 px gerundet gegen ständiges Neuallokieren während des Resize-Drags.
+  const width = Math.min(
+    config.maxWidth,
+    Math.max(
+      WAVEFORM_HISTORY_MIN_WIDTH,
+      Math.round(targetWidth / 4) * 4
+    )
+  )
+  const height = Math.min(
+    config.maxHeight,
+    Math.max(
+      WAVEFORM_HISTORY_MIN_HEIGHT,
+      Math.round(targetHeight / 4) * 4
+    )
+  )
+
+  if (
+    waveformHistoryCanvas &&
+    waveformHistoryImage &&
+    Math.abs(waveformHistoryCanvas.width - width) < 8 &&
+    Math.abs(waveformHistoryCanvas.height - height) < 8
+  ) {
+    return true
+  }
+
+  const previousCanvas = waveformHistoryCanvas
+  const canvas = document.createElement('canvas')
+
+  canvas.width = width
+  canvas.height = height
+
+  const ctx = canvas.getContext('2d')
+
+  if (!ctx) {
+    return false
+  }
+
+  // Beim Resize den bisherigen Verlauf in den neuen Puffer skalieren statt
+  // ihn zu verwerfen – das Diagramm läuft ohne Unterbrechung weiter.
+  if (previousCanvas && previousCanvas.width > 0 && previousCanvas.height > 0) {
+    ctx.imageSmoothingEnabled = true
+    ctx.drawImage(previousCanvas, 0, 0, width, height)
+  }
+
+  let imageData = null
+
+  if (previousCanvas) {
+    try {
+      imageData = ctx.getImageData(0, 0, width, height)
+    } catch {
+      imageData = null
+    }
+  }
+
+  if (!imageData) {
+    imageData = ctx.createImageData(width, height)
+  }
+
+  waveformHistoryCanvas = canvas
+  waveformHistoryCtx = ctx
+  waveformHistoryImage = imageData
+  waveformHistoryIntervalMs = Math.max(
+    16,
+    (WAVEFORM_HISTORY_SECONDS * 1000) / width
+  )
+  // Sampling-Takt beibehalten, damit die laufende Historie lückenlos bleibt.
+  waveformHistoryLastSample = 0
+
+  return true
+}
+
+function resolveWaveformRgb(color) {
+  const match = /rgba?\(([^)]+)\)/.exec(color || '')
+
+  if (match) {
+    const parts = match[1]
+      .split(/[,\s/]+/)
+      .map(value => Number(value))
+
+    if (
+      parts.length >= 3 &&
+      parts.slice(0, 3).every(value => Number.isFinite(value))
+    ) {
+      return parts.slice(0, 3).map(value => Math.min(255, Math.max(0, Math.round(value))))
+    }
+  }
+
+  return [255, 255, 255]
+}
+
+// Farbverlauf für das gespiegelte Spektrogramm (ähnlich DAW-Heatmap).
+const WAVEFORM_HEAT_STOPS = [
+  {at: 0, color: [12, 18, 48]},
+  {at: 0.22, color: [24, 88, 180]},
+  {at: 0.45, color: [130, 60, 190]},
+  {at: 0.68, color: [240, 96, 54]},
+  {at: 0.86, color: [250, 200, 70]},
+  {at: 1, color: [255, 250, 225]}
+]
+
+function resolveHeatColor(level) {
+  const t = Math.min(1, Math.max(0, level))
+
+  for (let i = 1; i < WAVEFORM_HEAT_STOPS.length; i++) {
+    const from = WAVEFORM_HEAT_STOPS[i - 1]
+    const to = WAVEFORM_HEAT_STOPS[i]
+
+    if (t <= to.at) {
+      const span = to.at - from.at || 1
+      const mix = (t - from.at) / span
+
+      return [
+        Math.round(from.color[0] + (to.color[0] - from.color[0]) * mix),
+        Math.round(from.color[1] + (to.color[1] - from.color[1]) * mix),
+        Math.round(from.color[2] + (to.color[2] - from.color[2]) * mix)
+      ]
+    }
+  }
+
+  return WAVEFORM_HEAT_STOPS[WAVEFORM_HEAT_STOPS.length - 1].color
+}
+
+function getHistoryLayout(model, width, height) {
+  const spectrogram = model !== 'waterfall'
+  const showDbLegend = model === 'spectrogram'
+  const labels = (
+    width >= WAVEFORM_AXIS_MIN_WIDTH ||
+    height >= WAVEFORM_AXIS_MIN_HEIGHT
+  )
+
+  if (!labels) {
+    return {
+      labels: false,
+      spectrogram,
+      showDbLegend,
+      plotLeft: 0,
+      plotTop: 0,
+      plotWidth: width,
+      plotHeight: height
+    }
+  }
+
+  const left = 34
+  const right = showDbLegend ? 40 : 4
+  const top = 8
+  const bottom = 16
+
+  return {
+    labels: true,
+    spectrogram,
+    showDbLegend,
+    plotLeft: left,
+    plotTop: top,
+    plotWidth: Math.max(16, width - left - right),
+    plotHeight: Math.max(16, height - top - bottom)
+  }
+}
+
+function formatFrequencyLabel(hz) {
+  if (hz <= 0) {
+    return '0'
+  }
+
+  if (hz >= 1000) {
+    const kilo = hz / 1000
+    const rounded = Math.round(kilo * 10) / 10
+
+    return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}k`
+  }
+
+  return `${Math.round(hz)}`
+}
+
+function drawHistoryAxes(ctx, layout, spanSeconds) {
+  const {
+    spectrogram,
+    plotLeft,
+    plotTop,
+    plotWidth,
+    plotHeight
+  } = layout
+  const nyquist = (waveformAudioContext?.sampleRate || 48000) / 2
+  const frequencyPower = 1 / 1.8
+  const candidates = [0, 1000, 2000, 4000, 8000, 12000, 16000, 20000, 24000]
+    .filter(freq => freq < nyquist * 0.97)
+
+  candidates.push(nyquist)
+
+  const centerY = plotTop + plotHeight / 2
+  const labelColor = 'rgba(255, 255, 255, 0.55)'
+  const gridColor = 'rgba(255, 255, 255, 0.08)'
+  const axisColor = 'rgba(255, 255, 255, 0.22)'
+
+  ctx.save()
+  ctx.font = '500 9px system-ui, -apple-system, "Segoe UI", sans-serif'
+  ctx.lineWidth = 1
+
+  // Achsen (links + unten).
+  ctx.strokeStyle = axisColor
+  ctx.beginPath()
+  ctx.moveTo(plotLeft + 0.5, plotTop)
+  ctx.lineTo(plotLeft + 0.5, plotTop + plotHeight)
+  ctx.lineTo(plotLeft + plotWidth, plotTop + plotHeight + 0.5)
+  ctx.stroke()
+
+  // Frequenz-Ticks (Hz/kHz).
+  const drawnPositions = []
+
+  for (const freq of candidates) {
+    const normalized = Math.min(1, freq / nyquist)
+    const position = Math.pow(normalized, frequencyPower)
+
+    if (spectrogram) {
+      const offset = position * (plotHeight / 2)
+      const yTop = centerY - offset
+      const yBottom = centerY + offset
+      const samePoint = offset < 1
+
+      if (
+        !samePoint &&
+        drawnPositions.some(y => Math.abs(y - yTop) < 12)
+      ) {
+        continue
+      }
+
+      drawnPositions.push(yTop)
+
+      ctx.strokeStyle = gridColor
+      ctx.beginPath()
+      ctx.moveTo(plotLeft, yTop)
+      ctx.lineTo(plotLeft + plotWidth, yTop)
+
+      if (!samePoint) {
+        ctx.moveTo(plotLeft, yBottom)
+        ctx.lineTo(plotLeft + plotWidth, yBottom)
+      }
+
+      ctx.stroke()
+
+      const label = formatFrequencyLabel(freq)
+
+      ctx.strokeStyle = axisColor
+      ctx.fillStyle = labelColor
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'middle'
+
+      ctx.beginPath()
+      ctx.moveTo(plotLeft - 3, yTop)
+      ctx.lineTo(plotLeft, yTop)
+
+      if (!samePoint) {
+        ctx.moveTo(plotLeft - 3, yBottom)
+        ctx.lineTo(plotLeft, yBottom)
+      }
+
+      ctx.stroke()
+
+      ctx.fillText(label, plotLeft - 5, yTop)
+
+      if (!samePoint) {
+        ctx.fillText(label, plotLeft - 5, yBottom)
+      }
+    } else {
+      const y = plotTop + plotHeight * (1 - position)
+
+      if (drawnPositions.some(previousY => Math.abs(previousY - y) < 12)) {
+        continue
+      }
+
+      drawnPositions.push(y)
+
+      ctx.strokeStyle = gridColor
+      ctx.beginPath()
+      ctx.moveTo(plotLeft, y)
+      ctx.lineTo(plotLeft + plotWidth, y)
+      ctx.stroke()
+
+      ctx.strokeStyle = axisColor
+      ctx.fillStyle = labelColor
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'middle'
+      ctx.beginPath()
+      ctx.moveTo(plotLeft - 3, y)
+      ctx.lineTo(plotLeft, y)
+      ctx.stroke()
+      ctx.fillText(formatFrequencyLabel(freq), plotLeft - 5, y)
+    }
+  }
+
+  // Zeit-Ticks (links älter, rechts jetzt).
+  const timeTicks = 4
+
+  ctx.strokeStyle = axisColor
+  ctx.fillStyle = labelColor
+  ctx.textBaseline = 'top'
+
+  for (let i = 0; i <= timeTicks; i++) {
+    const fraction = i / timeTicks
+    const x = plotLeft + fraction * plotWidth
+    const secondsAgo = Math.max(0, Math.round(spanSeconds * (1 - fraction)))
+    const label = i === timeTicks ? '0 s' : `-${secondsAgo} s`
+
+    ctx.beginPath()
+    ctx.moveTo(x + 0.5, plotTop + plotHeight)
+    ctx.lineTo(x + 0.5, plotTop + plotHeight + 3)
+    ctx.stroke()
+
+    ctx.textAlign = i === 0 ? 'left' : i === timeTicks ? 'right' : 'center'
+    ctx.fillText(label, x, plotTop + plotHeight + 4)
+  }
+
+  // dB-Farblegende rechts (nur Spektrogramm mit Default-Farben).
+  if (layout.showDbLegend) {
+    const legendX = plotLeft + plotWidth + 6
+    const legendWidth = 5
+    const legendHeight = Math.max(32, plotHeight * 0.72)
+    const legendY = plotTop + (plotHeight - legendHeight) / 2
+    const gradient = ctx.createLinearGradient(0, legendY, 0, legendY + legendHeight)
+
+    for (const stop of WAVEFORM_HEAT_STOPS) {
+      const [red, green, blue] = stop.color
+
+      gradient.addColorStop(
+        1 - stop.at,
+        `rgb(${red}, ${green}, ${blue})`
+      )
+    }
+
+    ctx.fillStyle = gradient
+    ctx.fillRect(legendX, legendY, legendWidth, legendHeight)
+    ctx.strokeStyle = axisColor
+    ctx.strokeRect(legendX + 0.5, legendY + 0.5, legendWidth - 1, legendHeight - 1)
+
+    const textX = legendX + legendWidth + 4
+
+    ctx.fillStyle = labelColor
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.fillText('0 dB', textX, legendY - 1)
+    ctx.textBaseline = 'middle'
+    ctx.fillText('-30', textX, legendY + legendHeight / 2)
+    ctx.textBaseline = 'bottom'
+    ctx.fillText('-60', textX, legendY + legendHeight + 1)
+  }
+
+  ctx.restore()
+}
+
+function drawHistoryWaveform(ctx, analyser, width, height, color) {
+  const model = waveformHistoryModel.value
+  const spectrogram = model !== 'waterfall'
+  const primarySpectrogram = model === 'spectrogram-primary'
+  const layout = getHistoryLayout(model, width, height)
+  const dpr = window.devicePixelRatio || 1
+  const resolutionConfig = getHistoryResolutionConfig()
+  const desiredFftSize = resolutionConfig.fftSize
+
+  if (analyser.fftSize !== desiredFftSize) {
+    try {
+      analyser.fftSize = desiredFftSize
+    } catch {
+      // Nicht unterstützte FFT-Größe ignorieren.
+    }
+  }
+
+  if (
+    !ensureWaveformHistory(
+      layout.plotWidth * dpr * resolutionConfig.scale,
+      layout.plotHeight * dpr * resolutionConfig.scale,
+      resolutionConfig
+    )
+  ) {
+    return
+  }
+
+  const bufferWidth = waveformHistoryCanvas.width
+  const bufferHeight = waveformHistoryCanvas.height
+  const now = performance.now()
+
+  // Neue Frequenzspalte nur im festen Intervall (Frame-unabhängig).
+  if (
+    waveformHistoryLastSample === 0 ||
+    now - waveformHistoryLastSample >= waveformHistoryIntervalMs
+  ) {
+    waveformHistoryLastSample = now
+
+    if (
+      !waveformHistoryFrequency ||
+      waveformHistoryFrequency.length !== analyser.frequencyBinCount
+    ) {
+      waveformHistoryFrequency = new Uint8Array(analyser.frequencyBinCount)
+    }
+
+    analyser.getByteFrequencyData(waveformHistoryFrequency)
+
+    if (!waveformRgb) {
+      waveformRgb = resolveWaveformRgb(color)
+    }
+
+    const [red, green, blue] = waveformRgb
+    const data = waveformHistoryImage.data
+    const bins = waveformHistoryFrequency.length
+    const center = (bufferHeight - 1) / 2
+
+    data.copyWithin(0, 4)
+
+    for (let row = 0; row < bufferHeight; row++) {
+      // Wasserfall: tiefe Frequenzen unten, hohe oben.
+      // Spektrogramm: tiefe Frequenzen mittig, hohe nach oben/unten gespiegelt.
+      const position = spectrogram
+        ? Math.abs(row - center) / center
+        : (bufferHeight - 1 - row) / (bufferHeight - 1)
+      const bin = Math.min(
+        bins - 1,
+        Math.floor(Math.pow(position, 1.8) * (bins - 1))
+      )
+      const value = waveformHistoryFrequency[bin]
+      const index = (row * bufferWidth + bufferWidth - 1) * 4
+
+      if (spectrogram && !primarySpectrogram) {
+        const normalized = Math.pow(value / 255, 0.8)
+        const [heatRed, heatGreen, heatBlue] = resolveHeatColor(normalized)
+
+        data[index] = heatRed
+        data[index + 1] = heatGreen
+        data[index + 2] = heatBlue
+        data[index + 3] = Math.min(255, Math.round(normalized * 300))
+      } else {
+        // Wasserfall und Primary-Spektrogramm nutzen dieselbe Primary-Farbe.
+        data[index] = red
+        data[index + 1] = green
+        data[index + 2] = blue
+        data[index + 3] = Math.min(255, Math.round(Math.pow(value / 255, 0.9) * 255))
+      }
+    }
+
+    waveformHistoryCtx.putImageData(waveformHistoryImage, 0, 0)
+  }
+
+  const {
+    plotLeft,
+    plotTop,
+    plotWidth,
+    plotHeight
+  } = layout
+
+  ctx.save()
+  ctx.imageSmoothingEnabled = resolutionConfig.smoothing
+  ctx.drawImage(
+    waveformHistoryCanvas,
+    plotLeft,
+    plotTop,
+    plotWidth,
+    plotHeight
+  )
+
+  if (spectrogram) {
+    // Mittellinie als Frequenz-Faltung (Audacity-/DAW-Look).
+    const centerY = Math.round(plotTop + plotHeight / 2) + 0.5
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(plotLeft, centerY)
+    ctx.lineTo(plotLeft + plotWidth, centerY)
+    ctx.stroke()
+  }
+
+  ctx.restore()
+
+  if (layout.labels) {
+    const spanSeconds = (bufferWidth * waveformHistoryIntervalMs) / 1000
+
+    drawHistoryAxes(ctx, layout, spanSeconds)
+  }
+}
+
+function clearWaveformCanvas() {
+  const canvas = waveformCanvasEl.value
+  const ctx = canvas?.getContext('2d')
+
+  if (!canvas || !ctx) {
+    return
+  }
+
+  // Alten Frame verwerfen; der rAF-Loop zeichnet sofort neu.
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.restore()
+}
+
+function cycleWaveformViewMode() {
+  const index = WAVEFORM_VIEW_MODES.indexOf(waveformViewMode.value)
+  const next = WAVEFORM_VIEW_MODES[(index + 1) % WAVEFORM_VIEW_MODES.length]
+
+  waveformViewMode.value = next
+  resolutionMenuOpen.value = false
+  resetWaveformHistory()
+  resetPerspectiveHistory()
+  clearWaveformCanvas()
+}
+
+function aggregatePerspectiveBands(frequency, target) {
+  const bins = frequency.length
+  let previousBin = 0
+
+  for (let i = 0; i < target.length; i++) {
+    const nextBin = Math.max(
+      previousBin + 1,
+      Math.floor(Math.pow((i + 1) / target.length, 1.8) * bins)
+    )
+    let peak = 0
+
+    for (let bin = previousBin; bin < nextBin && bin < bins; bin++) {
+      if (frequency[bin] > peak) {
+        peak = frequency[bin]
+      }
+    }
+
+    previousBin = Math.min(bins, nextBin)
+    target[i] = peak
+  }
+
+  return target
+}
+
+function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
+  const stereo = (
+    perspectiveModel.value === 'stereo' &&
+    Boolean(waveformLeftAnalyser) &&
+    Boolean(waveformRightAnalyser)
+  )
+  const now = performance.now()
+
+  if (
+    perspectiveLastSample === 0 ||
+    now - perspectiveLastSample >= WAVEFORM_PERSPECTIVE_INTERVAL
+  ) {
+    perspectiveLastSample = now
+
+    if (stereo) {
+      const left = waveformLeftAnalyser
+      const right = waveformRightAnalyser
+
+      if (
+        !perspectiveLeftFrequency ||
+        perspectiveLeftFrequency.length !== left.frequencyBinCount
+      ) {
+        perspectiveLeftFrequency = new Uint8Array(left.frequencyBinCount)
+      }
+
+      if (
+        !perspectiveRightFrequency ||
+        perspectiveRightFrequency.length !== right.frequencyBinCount
+      ) {
+        perspectiveRightFrequency = new Uint8Array(right.frequencyBinCount)
+      }
+
+      left.getByteFrequencyData(perspectiveLeftFrequency)
+      right.getByteFrequencyData(perspectiveRightFrequency)
+
+      const leftBands = new Uint8Array(WAVEFORM_PERSPECTIVE_BANDS)
+      const rightBands = new Uint8Array(WAVEFORM_PERSPECTIVE_BANDS)
+
+      aggregatePerspectiveBands(perspectiveLeftFrequency, leftBands)
+      aggregatePerspectiveBands(perspectiveRightFrequency, rightBands)
+
+      perspectiveSlices.unshift({left: leftBands, right: rightBands})
+    } else {
+      if (
+        !perspectiveFrequency ||
+        perspectiveFrequency.length !== analyser.frequencyBinCount
+      ) {
+        perspectiveFrequency = new Uint8Array(analyser.frequencyBinCount)
+      }
+
+      analyser.getByteFrequencyData(perspectiveFrequency)
+
+      const bands = aggregatePerspectiveBands(
+        perspectiveFrequency,
+        new Uint8Array(WAVEFORM_PERSPECTIVE_BANDS)
+      )
+
+      perspectiveSlices.unshift(bands)
+    }
+
+    if (perspectiveSlices.length > WAVEFORM_PERSPECTIVE_SLICES) {
+      perspectiveSlices.length = WAVEFORM_PERSPECTIVE_SLICES
+    }
+  }
+
+  if (!perspectiveResolvedRgb) {
+    perspectiveResolvedRgb = resolveWaveformRgb(color)
+  }
+
+  const [red, green, blue] = perspectiveResolvedRgb
+  const rgb = `${red}, ${green}, ${blue}`
+  const heatColors = perspectiveColor.value === 'spectrogram'
+  const centerX = width / 2
+  const frontHalf = Math.max(20, width / 2 - Math.min(24, width * 0.05))
+  const backHalf = frontHalf * 0.34
+  const frontY = height * 0.86
+  const backY = height * 0.2
+  const amplitudeFront = height * 0.62
+
+  const createRidgeStyle = (baseY, amplitude) => {
+    if (!heatColors) {
+      return `rgb(${rgb})`
+    }
+
+    const gradient = ctx.createLinearGradient(
+      0,
+      baseY,
+      0,
+      baseY - amplitude
+    )
+
+    for (const stop of WAVEFORM_HEAT_STOPS) {
+      const [stopRed, stopGreen, stopBlue] = stop.color
+
+      gradient.addColorStop(
+        stop.at,
+        `rgb(${stopRed}, ${stopGreen}, ${stopBlue})`
+      )
+    }
+
+    return gradient
+  }
+
+  ctx.save()
+
+  // Dezente Perspektiv-Fläche (Seitenlinien + Tiefenlinien).
+  ctx.strokeStyle = `rgba(${rgb}, 0.14)`
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(centerX - frontHalf, frontY)
+  ctx.lineTo(centerX - backHalf, backY)
+  ctx.moveTo(centerX + frontHalf, frontY)
+  ctx.lineTo(centerX + backHalf, backY)
+
+  if (stereo) {
+    // Mittellinie trennt linken und rechten Kanal.
+    ctx.moveTo(centerX, frontY)
+    ctx.lineTo(centerX, backY)
+  }
+
+  for (let line = 1; line <= 3; line++) {
+    const depth = line / 4
+    const y = frontY + (backY - frontY) * depth
+    const half = frontHalf + (backHalf - frontHalf) * depth
+
+    ctx.moveTo(centerX - half, y)
+    ctx.lineTo(centerX + half, y)
+  }
+
+  ctx.stroke()
+
+  const paintRidge = (
+    bands,
+    startX,
+    endX,
+    baseY,
+    amplitude,
+    style,
+    alphaFill,
+    alphaStroke,
+    lineWidth,
+    glow
+  ) => {
+    const last = bands.length - 1
+
+    ctx.beginPath()
+    ctx.moveTo(startX, baseY)
+
+    for (let i = 0; i < bands.length; i++) {
+      const x = startX + (endX - startX) * (i / last)
+      const value = Math.pow(bands[i] / 255, 1.15)
+      const y = baseY - value * amplitude
+
+      ctx.lineTo(x, y)
+    }
+
+    ctx.lineTo(endX, baseY)
+    ctx.closePath()
+    ctx.fillStyle = style
+    ctx.globalAlpha = alphaFill
+    ctx.fill()
+
+    ctx.beginPath()
+
+    for (let i = 0; i < bands.length; i++) {
+      const x = startX + (endX - startX) * (i / last)
+      const value = Math.pow(bands[i] / 255, 1.15)
+      const y = baseY - value * amplitude
+
+      if (i === 0) {
+        ctx.moveTo(x, y)
+      } else {
+        ctx.lineTo(x, y)
+      }
+    }
+
+    ctx.strokeStyle = style
+    ctx.globalAlpha = alphaStroke
+    ctx.lineWidth = lineWidth
+
+    if (glow) {
+      ctx.shadowColor = `rgba(${rgb}, 0.55)`
+      ctx.shadowBlur = 8
+    } else {
+      ctx.shadowBlur = 0
+    }
+
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+
+  // Von hinten nach vorne zeichnen (neueste Schicht liegt vorne fest).
+  for (let index = perspectiveSlices.length - 1; index >= 0; index--) {
+    const slice = perspectiveSlices[index]
+    const depth = index / (WAVEFORM_PERSPECTIVE_SLICES - 1)
+    const baseY = frontY + (backY - frontY) * depth
+    const half = frontHalf + (backHalf - frontHalf) * depth
+    const amplitude = amplitudeFront * (1 - 0.45 * depth)
+    const fade = Math.pow(1 - depth * 0.92, 1.35)
+    const alphaStroke = Math.min(1, fade * 0.95)
+    const alphaFill = Math.min(1, fade * 0.26)
+    const glow = index === 0
+
+    if (alphaStroke < 0.02) {
+      continue
+    }
+
+    const style = createRidgeStyle(baseY, amplitude)
+
+    if (stereo && slice && slice.left && slice.right) {
+      // Links/rechts = linker/rechter Kanal, tiefe Frequenzen mittig nach
+      // außen gespiegelt (analog zum gespiegelten Spektrogramm).
+      paintRidge(
+        slice.left,
+        centerX,
+        centerX - half,
+        baseY,
+        amplitude,
+        style,
+        alphaFill,
+        alphaStroke,
+        glow ? 1.8 : 1.1,
+        glow
+      )
+      paintRidge(
+        slice.right,
+        centerX,
+        centerX + half,
+        baseY,
+        amplitude,
+        style,
+        alphaFill,
+        alphaStroke,
+        glow ? 1.8 : 1.1,
+        glow
+      )
+    } else {
+      paintRidge(
+        slice,
+        centerX - half,
+        centerX + half,
+        baseY,
+        amplitude,
+        style,
+        alphaFill,
+        alphaStroke,
+        glow ? 1.8 : 1.1,
+        glow
+      )
+    }
+  }
+
+  ctx.restore()
+}
+
+function drawLineWaveform(ctx, analyser, width, height, color) {
+  const buffer = new Uint8Array(analyser.fftSize)
+
+  analyser.getByteTimeDomainData(buffer)
+
+  const half = height / 2
+
+  ctx.save()
+  ctx.lineWidth = 1.6
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = color
+  ctx.shadowColor = color
+  ctx.shadowBlur = 6
+  ctx.beginPath()
+
+  for (let i = 0; i < buffer.length; i++) {
+    const x = (i / (buffer.length - 1)) * width
+    const y = half - ((buffer[i] - 128) / 128) * half * 0.88
+
+    if (i === 0) {
+      ctx.moveTo(x, y)
+    } else {
+      ctx.lineTo(x, y)
+    }
+  }
+
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawMirrorWaveform(ctx, analyser, width, height, color) {
+  const buffer = new Uint8Array(analyser.fftSize)
+
+  analyser.getByteTimeDomainData(buffer)
+
+  const half = height / 2
+  const amplitude = i => ((buffer[i] - 128) / 128) * half * 0.9
+
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 1.2
+
+  // Gefüllte, um die Mittellinie gespiegelte Fläche.
+  ctx.fillStyle = color
+  ctx.globalAlpha = 0.22
+  ctx.beginPath()
+
+  for (let i = 0; i < buffer.length; i++) {
+    const x = (i / (buffer.length - 1)) * width
+    const y = half - amplitude(i)
+
+    if (i === 0) {
+      ctx.moveTo(x, y)
+    } else {
+      ctx.lineTo(x, y)
+    }
+  }
+
+  for (let i = buffer.length - 1; i >= 0; i--) {
+    const x = (i / (buffer.length - 1)) * width
+    ctx.lineTo(x, half + amplitude(i))
+  }
+
+  ctx.closePath()
+  ctx.fill()
+
+  // Ober- und Unterkante als klare Linien.
+  ctx.globalAlpha = 0.9
+  ctx.strokeStyle = color
+
+  for (const direction of [-1, 1]) {
+    ctx.beginPath()
+
+    for (let i = 0; i < buffer.length; i++) {
+      const x = (i / (buffer.length - 1)) * width
+      const y = half + direction * amplitude(i)
+
+      if (i === 0) {
+        ctx.moveTo(x, y)
+      } else {
+        ctx.lineTo(x, y)
+      }
+    }
+
+    ctx.stroke()
+  }
+
+  ctx.restore()
+}
+
+function drawBarsWaveform(ctx, analyser, width, height, color) {
+  const data = new Uint8Array(analyser.frequencyBinCount)
+
+  analyser.getByteFrequencyData(data)
+
+  const bars = 32
+  const gap = 2
+  const barWidth = Math.max(1, (width - gap * (bars - 1)) / bars)
+
+  ctx.save()
+  ctx.fillStyle = color
+  ctx.globalAlpha = 0.9
+
+  let previousBin = 0
+
+  for (let i = 0; i < bars; i++) {
+    const nextBin = Math.max(
+      previousBin + 1,
+      Math.floor(Math.pow((i + 1) / bars, 1.8) * data.length)
+    )
+    let peak = 0
+
+    for (let bin = previousBin; bin < nextBin && bin < data.length; bin++) {
+      if (data[bin] > peak) {
+        peak = data[bin]
+      }
+    }
+
+    previousBin = Math.min(data.length, nextBin)
+
+    const ratio = Math.pow(peak / 255, 1.2)
+    const barHeight = Math.max(2, ratio * (height - 4))
+    const x = i * (barWidth + gap)
+    const y = height - barHeight
+
+    ctx.beginPath()
+    ctx.moveTo(x, height)
+    ctx.lineTo(x, y + 2)
+    ctx.quadraticCurveTo(x, y, x + 2, y)
+    ctx.lineTo(x + barWidth - 2, y)
+    ctx.quadraticCurveTo(x + barWidth, y, x + barWidth, y + 2)
+    ctx.lineTo(x + barWidth, height)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  ctx.restore()
+}
+
+function drawPulseWaveform(ctx, analyser, width, height, color) {
+  const buffer = new Uint8Array(analyser.fftSize)
+
+  analyser.getByteTimeDomainData(buffer)
+
+  const half = height / 2
+  const step = Math.max(1, Math.floor(buffer.length / 64))
+
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.fillStyle = color
+  ctx.lineWidth = 1
+  ctx.globalAlpha = 0.28
+  ctx.beginPath()
+
+  for (let i = 0; i < buffer.length; i += step) {
+    const x = (i / (buffer.length - 1)) * width
+    const y = half - ((buffer[i] - 128) / 128) * half * 0.85
+
+    if (i === 0) {
+      ctx.moveTo(x, y)
+    } else {
+      ctx.lineTo(x, y)
+    }
+  }
+
+  ctx.stroke()
+
+  ctx.globalAlpha = 0.95
+
+  for (let i = 0; i < buffer.length; i += step) {
+    const x = (i / (buffer.length - 1)) * width
+    const amplitude = (buffer[i] - 128) / 128
+    const y = half - amplitude * half * 0.85
+    const radius = 1 + Math.abs(amplitude) * 2.2
+
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  ctx.restore()
+}
+
+function drawWaveformFrame() {
+  const canvas = waveformCanvasEl.value
+  const analyser = waveformAnalyser
+
+  if (!canvas || !analyser) {
+    return
+  }
+
+  const ctx = canvas.getContext('2d')
+
+  if (!ctx) {
+    return
+  }
+
+  const dpr = window.devicePixelRatio || 1
+  const width = canvas.clientWidth || 280
+  const height = canvas.clientHeight || 48
+  const pixelWidth = Math.max(1, Math.round(width * dpr))
+  const pixelHeight = Math.max(1, Math.round(height * dpr))
+
+  if (canvas.width !== pixelWidth) {
+    canvas.width = pixelWidth
+  }
+
+  if (canvas.height !== pixelHeight) {
+    canvas.height = pixelHeight
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, width, height)
+
+  if (!waveformColor) {
+    waveformColor = getComputedStyle(canvas).color || '#ffffff'
+  }
+
+  if (waveformViewMode.value === 'history') {
+    drawHistoryWaveform(ctx, analyser, width, height, waveformColor)
+    return
+  }
+
+  if (waveformViewMode.value === 'perspective') {
+    drawPerspectiveWaveform(ctx, analyser, width, height, waveformColor)
+    return
+  }
+
+  switch (waveformModel.value) {
+    case 'mirror':
+      drawMirrorWaveform(ctx, analyser, width, height, waveformColor)
+      break
+    case 'bars':
+      drawBarsWaveform(ctx, analyser, width, height, waveformColor)
+      break
+    case 'pulse':
+      drawPulseWaveform(ctx, analyser, width, height, waveformColor)
+      break
+    default:
+      drawLineWaveform(ctx, analyser, width, height, waveformColor)
+  }
+}
+
+function startWaveformDrawing() {
+  if (waveformFrame !== null || !timelineTuneOpen.value || !djMode.value) {
+    return
+  }
+
+  const tick = () => {
+    waveformFrame = null
+
+    if (!timelineTuneOpen.value || !djMode.value) {
+      return
+    }
+
+    positionTimelineTune()
+    drawWaveformFrame()
+    waveformFrame = requestAnimationFrame(tick)
+  }
+
+  waveformFrame = requestAnimationFrame(tick)
+}
+
+function ensureWaveformAnalyser() {
+  if (!timelineTuneOpen.value || !djMode.value) {
+    return false
+  }
+
+  const audio = getAudioElement?.()
+
+  if (!audio) {
+    return false
+  }
+
+  if (waveformAnalyser && waveformSourceAudio === audio) {
+    if (waveformAudioContext?.state === 'running') {
+      return true
+    }
+
+    waveformAudioContext?.resume?.().catch(() => {})
+    return false
+  }
+
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext
+
+  if (!AudioContextCtor) {
+    return false
+  }
+
+  if (!waveformAudioContext) {
+    try {
+      waveformAudioContext = new AudioContextCtor()
+      waveformAudioContext.addEventListener(
+        'statechange',
+        handleWaveformContextStateChange
+      )
+    } catch {
+      waveformAudioContext = null
+      return false
+    }
+  }
+
+  if (waveformAudioContext.state !== 'running') {
+    waveformAudioContext.resume?.().catch(() => {})
+    return false
+  }
+
+  try {
+    waveformSource = waveformAudioContext.createMediaElementSource(audio)
+    waveformAnalyser = waveformAudioContext.createAnalyser()
+    waveformAnalyser.fftSize = 256
+    waveformAnalyser.smoothingTimeConstant = 0.75
+    waveformSource.connect(waveformAnalyser)
+    waveformAnalyser.connect(waveformAudioContext.destination)
+
+    // Zusätzlicher Stereo-Zweig (L/R getrennt) für die Perspektive-Ansicht.
+    // Über einen Null-Gain-Knoten an den Destination gehängt, damit der
+    // Graph verarbeitet wird, ohne das Signal hörbar zu verdoppeln.
+    const splitter = waveformAudioContext.createChannelSplitter(2)
+
+    waveformLeftAnalyser = waveformAudioContext.createAnalyser()
+    waveformRightAnalyser = waveformAudioContext.createAnalyser()
+    waveformStereoGain = waveformAudioContext.createGain()
+    waveformStereoGain.gain.value = 0
+
+    for (const analyser of [waveformLeftAnalyser, waveformRightAnalyser]) {
+      analyser.fftSize = 512
+      analyser.smoothingTimeConstant = 0.72
+    }
+
+    waveformSource.connect(splitter)
+    splitter.connect(waveformLeftAnalyser, 0)
+    splitter.connect(waveformRightAnalyser, 1)
+    waveformLeftAnalyser.connect(waveformStereoGain)
+    waveformRightAnalyser.connect(waveformStereoGain)
+    waveformStereoGain.connect(waveformAudioContext.destination)
+    waveformSourceAudio = audio
+  } catch {
+    // Element bereits anderweitig verbunden oder API-Fehler: Waveform
+    // bleibt aus, Audio läuft unverändert weiter.
+    waveformSource = null
+    waveformAnalyser = null
+    waveformLeftAnalyser = null
+    waveformRightAnalyser = null
+    waveformStereoGain = null
+    waveformSourceAudio = null
+    return false
+  }
+
+  return true
+}
+
+function handleWaveformContextStateChange() {
+  const context = waveformAudioContext
+
+  if (!context) {
+    return
+  }
+
+  if (context.state !== 'running') {
+    // Hängt der <audio> bereits am Kontext, darf er nicht stumm bleiben.
+    if (waveformSourceAudio && !waveformSourceAudio.paused) {
+      context.resume?.().catch(() => {})
+    }
+
+    return
+  }
+
+  if (!timelineTuneOpen.value || !djMode.value) {
+    return
+  }
+
+  if (ensureWaveformAnalyser()) {
+    startWaveformDrawing()
+  }
+}
+
+function startWaveform() {
+  waveformColor = ''
+  waveformRgb = null
+
+  if (ensureWaveformAnalyser()) {
+    startWaveformDrawing()
+  }
+}
+
+function resumeWaveform() {
+  if (!timelineTuneOpen.value || !djMode.value) {
+    return
+  }
+
+  if (waveformAudioContext?.state === 'running') {
+    startWaveformDrawing()
+    return
+  }
+
+  startWaveform()
+}
+
+function destroyWaveform() {
+  stopWaveformDrawing()
+
+  if (waveformAudioContext) {
+    waveformAudioContext.removeEventListener(
+      'statechange',
+      handleWaveformContextStateChange
+    )
+
+    try {
+      waveformAudioContext.close?.()
+    } catch {
+      // Kontext bereits geschlossen.
+    }
+  }
+
+  waveformAudioContext = null
+  waveformSource = null
+  waveformAnalyser = null
+  waveformLeftAnalyser = null
+  waveformRightAnalyser = null
+  waveformStereoGain = null
+  waveformSourceAudio = null
+  waveformColor = ''
+  waveformRgb = null
+  releaseWaveformHistory()
+  releasePerspectiveHistory()
+}
+
+watch(currentTrack, () => {
+  resetPitchImmediate()
+  resetWaveformHistory()
+  resetPerspectiveHistory()
+})
+
+watch(timelineTuneOpen, open => {
+  if (open) {
+    window.addEventListener('resize', positionTimelineTune)
+    window.addEventListener('scroll', positionTimelineTune, true)
+  } else {
+    window.removeEventListener('resize', positionTimelineTune)
+    window.removeEventListener('scroll', positionTimelineTune, true)
+    resolutionMenuOpen.value = false
+    stopWaveformDrawing()
+  }
+})
+
+onBeforeUnmount(() => {
+  cancelCloseTimelineTune()
+  pitchDragging = false
+  resetPitchImmediate()
+  destroyWaveform()
+  window.removeEventListener('resize', positionTimelineTune)
+  window.removeEventListener('scroll', positionTimelineTune, true)
+
+  if (positionRefreshTimer !== null) {
+    clearTimeout(positionRefreshTimer)
+    positionRefreshTimer = null
+  }
+})
 
 const playlistSearch = ref('')
 const playlistMenuOpen = ref(false)
@@ -1059,6 +3179,10 @@ function handleGlobalMediaKeys(event) {
 }
 
 onMounted(() => {
+  if (isLayerPlayer.value) {
+    return
+  }
+
   window.addEventListener('keydown', handleGlobalMediaKeys, true)
 })
 
@@ -1094,7 +3218,169 @@ const docked = ref(false)
  */
 const configStore = useStoreConfig()
 
+// DJ-Mode (gerätespezifisch in `hgc-config`): schaltet das Fine-Tune-Overlay
+// über der Timeline inkl. Live-Waveform frei. Default aus.
+const djMode = computed({
+  get: () => configStore.settings.audioPlayerDjMode === true,
+  set: value => {
+    configStore.settings.audioPlayerDjMode = value === true
+    configStore.saveStore()
+  }
+})
+
+// Canvas-Modell im DJ-Overlay (gerätespezifisch in `hgc-config`).
+const WAVEFORM_MODELS = ['line', 'mirror', 'bars', 'pulse']
+
+const waveformModelOptions = computed(() => [
+  {value: 'line', label: t('audioPlayer.waveformLine')},
+  {value: 'mirror', label: t('audioPlayer.waveformMirror')},
+  {value: 'bars', label: t('audioPlayer.waveformBars')},
+  {value: 'pulse', label: t('audioPlayer.waveformPulse')}
+])
+
+const waveformModel = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjCanvas
+
+    return WAVEFORM_MODELS.includes(stored) ? stored : 'line'
+  },
+  set: value => {
+    if (!WAVEFORM_MODELS.includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjCanvas = value
+    configStore.saveStore()
+  }
+})
+
+// Verlaufs-Modell (nur im Canvas-Verlauf-Modus, gerätespezifisch).
+const WAVEFORM_HISTORY_MODELS = ['waterfall', 'spectrogram', 'spectrogram-primary']
+
+const waveformHistoryOptions = computed(() => [
+  {value: 'waterfall', label: t('audioPlayer.waveformWaterfall')},
+  {value: 'spectrogram', label: t('audioPlayer.waveformSpectrogram')},
+  {value: 'spectrogram-primary', label: t('audioPlayer.waveformSpectrogramPrimary')}
+])
+
+const waveformHistoryModel = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjHistoryModel
+
+    return WAVEFORM_HISTORY_MODELS.includes(stored) ? stored : 'waterfall'
+  },
+  set: value => {
+    if (!WAVEFORM_HISTORY_MODELS.includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjHistoryModel = value
+    configStore.saveStore()
+  }
+})
+
+watch(waveformHistoryModel, () => {
+  resetWaveformHistory()
+  clearWaveformCanvas()
+})
+
+// Auflösungsstufe für Wasserfall/Spektrogramm (Default 'low' = bisherig).
+const historyResolutionOptions = computed(() => [
+  {value: 'low', label: t('audioPlayer.waveformResLow')},
+  {value: 'high', label: t('audioPlayer.waveformResHigh')},
+  {value: 'ultra', label: t('audioPlayer.waveformResUltra')}
+])
+
+const historyResolution = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjHistoryResolution
+
+    return ['low', 'high', 'ultra'].includes(stored) ? stored : 'low'
+  },
+  set: value => {
+    if (!['low', 'high', 'ultra'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjHistoryResolution = value
+    configStore.saveStore()
+  }
+})
+
+function selectHistoryResolution(value) {
+  historyResolution.value = value
+  resolutionMenuOpen.value = false
+}
+
+// 3D-Perspektive: Frequenz-Modus (links→rechts) oder Stereo (L/R gespiegelt).
+const perspectiveModelOptions = computed(() => [
+  {value: 'mono', label: t('audioPlayer.waveformPerspectiveMono')},
+  {value: 'stereo', label: t('audioPlayer.waveformPerspectiveStereo')}
+])
+
+const perspectiveModel = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjPerspectiveModel
+
+    return stored === 'stereo' ? 'stereo' : 'mono'
+  },
+  set: value => {
+    if (!['mono', 'stereo'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveModel = value
+    configStore.saveStore()
+  }
+})
+
+watch(perspectiveModel, () => {
+  resetPerspectiveHistory()
+  clearWaveformCanvas()
+})
+
+// Farben der 3D-Perspektive: Primary (wie Wasserfall) oder Spektrogramm-Heatmap.
+const perspectiveColorOptions = computed(() => [
+  {value: 'primary', label: t('audioPlayer.waveformPerspectivePrimary')},
+  {value: 'spectrogram', label: t('audioPlayer.waveformPerspectiveColors')}
+])
+
+const perspectiveColor = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjPerspectiveColor
+
+    return stored === 'spectrogram' ? 'spectrogram' : 'primary'
+  },
+  set: value => {
+    if (!['primary', 'spectrogram'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveColor = value
+    configStore.saveStore()
+  }
+})
+
+// Multi-Modus: nur der Haupt-Player (nicht Extra-Layer/Inline) bekommt einen
+// sanften goldenen Rand, aber erst wenn mehrere Audio-Player aktiv sind.
+const {layers: audioPlayerLayers} = useAudioPlayerLayers()
+const showMultiAccent = computed(
+  () => !isLayerPlayer.value &&
+    !isInline.value &&
+    configStore.settings.musicLibraryMultiPlayer === true &&
+    isPlayerVisible.value &&
+    audioPlayerLayers.value.length >= 1
+)
+
+// Layer-Player haben eine eigene, lokale Ansicht (Einklappen wirkt nur auf
+// diese Instanz, nicht auf den Haupt-Player/andere Layer), starten aber im
+// selben Modus wie der Haupt-Player (z. B. Mini, wenn global Mini gewählt ist).
 const VIEW_VALUES = ['full', 'small', 'mini']
+const layerView = ref(
+  VIEW_VALUES.includes(configStore.settings.audioPlayerView)
+    ? configStore.settings.audioPlayerView
+    : 'full'
+)
 
 const viewOptions = computed(() => [
   {value: 'full', label: t('audioPlayer.viewFull')},
@@ -1108,6 +3394,10 @@ const view = computed({
       return 'full'
     }
 
+    if (isLayerPlayer.value) {
+      return layerView.value
+    }
+
     const stored = configStore.settings.audioPlayerView
 
     return VIEW_VALUES.includes(stored) ? stored : 'full'
@@ -1117,8 +3407,12 @@ const view = computed({
       return
     }
 
-    configStore.settings.audioPlayerView = value
-    configStore.saveStore()
+    if (isLayerPlayer.value) {
+      layerView.value = value
+    } else {
+      configStore.settings.audioPlayerView = value
+      configStore.saveStore()
+    }
 
     if (value === 'mini') {
       docked.value = false
@@ -1154,6 +3448,68 @@ function toggleExpandedView() {
 function toggleDocked() {
   docked.value = !docked.value
 }
+
+/*
+ * DJ-Mode: Overlay dauerhaft eingeblendet (DJ-Button kann es ein-/ausblenden),
+ * sobald ein Track mit Dauer geladen und nicht im Mini-Modus ist.
+ */
+watch(djMode, enabled => {
+  timelineTunePinned.value = enabled
+
+  if (!enabled) {
+    cancelCloseTimelineTune()
+    resetPitchImmediate()
+  }
+}, {immediate: true})
+
+watch(
+  [
+    timelineTunePinned,
+    djMode,
+    canTimelineTune,
+    () => view.value !== 'mini',
+    () => $q.screen.gt.sm
+  ],
+  ([pinned, enabled, can, notMini, desktop]) => {
+    const show = pinned && enabled && can && notMini && desktop
+
+    if (show === timelineTuneOpen.value) {
+      return
+    }
+
+    timelineTuneOpen.value = show
+
+    if (show) {
+      nextTick(() => {
+        positionTimelineTune()
+        startWaveform()
+      })
+    } else {
+      stopWaveformDrawing()
+      resetPitchImmediate()
+    }
+  },
+  {immediate: true}
+)
+
+watch(view, async () => {
+  if (!timelineTuneOpen.value) {
+    return
+  }
+
+  await nextTick()
+  positionTimelineTune()
+
+  if (positionRefreshTimer !== null) {
+    clearTimeout(positionRefreshTimer)
+  }
+
+  // Nach dem Ansichts-Morph (FLIP) sitzt die Timeline final an neuer Stelle.
+  positionRefreshTimer = setTimeout(() => {
+    positionRefreshTimer = null
+    positionTimelineTune()
+  }, 320)
+})
 
 // Animation: 'a' = Karte skaliert per FLIP inkl. Inhalt; 'b' = nur die
 // Section-Hülle/der Rahmen morphe, die Toolbar schaltet sofort um;
@@ -1984,6 +4340,10 @@ let wasOnMusicPage = onMusicPage.value
 watch(
   () => route.fullPath,
   () => {
+    if (isLayerPlayer.value) {
+      return
+    }
+
     if (!onMusicPage.value) {
       remember(route.fullPath)
     }
@@ -2125,7 +4485,49 @@ const stageSelection = computed({
  * Lokale Tasten auf der fokussierten Player-Karte nutzen dieselbe Keymap wie
  * der globale Handler (inkl. aktivem Medium, Menü-/Dialog-Schutz).
  */
+// Mini-Modus: nach 3 s ohne Interaktion auf 50 % abdunkeln; Interaktion zeigt
+// sofort wieder voll (Fade-out 0.5 s linear, Fade-in direkt).
+const MINI_IDLE_MS = 3000
+const miniIdle = ref(false)
+let miniIdleTimer = null
+
+function clearMiniIdleTimer() {
+  if (miniIdleTimer !== null) {
+    clearTimeout(miniIdleTimer)
+    miniIdleTimer = null
+  }
+}
+
+function noteMiniInteraction() {
+  miniIdle.value = false
+  clearMiniIdleTimer()
+
+  if (!compactBar.value || !showPlayer.value) {
+    return
+  }
+
+  miniIdleTimer = setTimeout(() => {
+    miniIdleTimer = null
+
+    if (compactBar.value && showPlayer.value) {
+      miniIdle.value = true
+    }
+  }, MINI_IDLE_MS)
+}
+
+function onPlayerFocusIn() {
+  setActiveMedia('audio')
+  noteMiniInteraction()
+}
+
+function onPlayerPointerDown() {
+  setActiveMedia('audio')
+  noteMiniInteraction()
+}
+
 function handlePlayerKeydown(event) {
+  noteMiniInteraction()
+
   if (!handleAudioShortcut(event)) {
     return
   }
@@ -2134,7 +4536,27 @@ function handlePlayerKeydown(event) {
   event.stopPropagation()
 }
 
+watch(
+  [compactBar, showPlayer],
+  ([compact, visible]) => {
+    if (compact && visible) {
+      noteMiniInteraction()
+      return
+    }
+
+    clearMiniIdleTimer()
+    miniIdle.value = false
+  },
+  {flush: 'post'}
+)
+
+onBeforeUnmount(clearMiniIdleTimer)
+
 onMounted(async () => {
+  if (isLayerPlayer.value) {
+    return
+  }
+
   // Erst den gespeicherten Stand laden, dann die Ordnerberechtigung prüfen.
   await musicStore.loadStore()
   await musicStore.restoreFolder()
@@ -2325,6 +4747,48 @@ body.body--dark .audio-player-overlay .wrapper {
     0 0 30px color-mix(in srgb, var(--q-primary) 32%, transparent);
 }
 
+/* Multi-Modus mit >1 Player: nur im minimierten Mini-Modus bekommt der
+   Haupt-Player 16 px mehr Einzug nach rechts; Small/Big behalten Default. */
+.audio-player-overlay--multi-accent.audio-player-overlay--mini-mode:not(.audio-player-overlay--inline):not(.audio-player-overlay--stacked) {
+  padding-right: 32px;
+}
+
+.audio-player-overlay--multi-accent.audio-player-overlay--mini-mode.audio-player-overlay--compact:not(.audio-player-overlay--inline):not(.audio-player-overlay--stacked) {
+  padding-right: 24px;
+}
+
+/* Multi-Audio-Player-Modus: sanfter goldener Rand nur am Haupt-Player. */
+.audio-player-overlay--multi-accent .wrapper {
+  box-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.32),
+    0 4px 12px rgba(0, 0, 0, 0.22),
+    0 0 22px rgba(245, 200, 100, 0.28),
+    0 0 0 1px rgba(245, 200, 100, 0.45);
+}
+
+body.body--dark .audio-player-overlay--multi-accent .wrapper {
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.4),
+    0 0 24px rgba(245, 200, 100, 0.3),
+    0 0 0 1px rgba(245, 200, 100, 0.45);
+}
+
+.audio-player-overlay--multi-accent .wrapper::before {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(245, 200, 100, 0.55),
+    inset 0 0 18px rgba(245, 200, 100, 0.16);
+
+  pointer-events: none;
+}
+
 /*
  * Rand-Designs (nur Overlay, `hgc-config.audioPlayerEdge`):
  *   fade    Bloom + Blur + weicher Verlauf (Default)
@@ -2508,6 +4972,47 @@ body.body--dark .audio-player-overlay .wrapper {
   justify-content: flex-end;
 }
 
+/* Layer-Modus: kein eigenes Fixed-Overlay; die Stack-Hülle positioniert. */
+.audio-player-overlay .wrapper.wrapper--mini-idle {
+  opacity: 0.5;
+
+  transition:
+    max-width 0.42s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.42s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.5s linear;
+}
+
+.audio-player-overlay--stacked {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+
+  box-sizing: border-box;
+  width: 100%;
+
+  /* Gleiche seitliche Gutter wie der Haupt-Player; die Stack-Hülle selbst
+     hat kein Padding mehr (sonst doppelter Einzug für Extra-Layer). */
+  padding: 0 16px;
+
+  pointer-events: none;
+}
+
+.audio-player-overlay--stacked.audio-player-overlay--compact {
+  padding: 0 8px;
+}
+
+.audio-player-overlay--stacked .wrapper {
+  pointer-events: auto;
+}
+
+.audio-player-overlay--stacked.audio-player-overlay--docked {
+  /* `container-type: inline-size` würde bei width:auto die Breite auf 0
+     kollabieren – volle Breite behalten und die Mini-Leiste rechts ausrichten. */
+  width: 100%;
+  padding: 0 16px;
+  justify-content: flex-end;
+}
+
 .audio-player-overlay .wrapper.wrapper--compact-bar {
   width: auto;
   max-width: none;
@@ -2637,6 +5142,147 @@ body.body--dark .audio-player-overlay .wrapper {
   width: 100%;
   min-width: 0;
   margin: 0 auto;
+}
+
+.audio-player__timeline-host {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+
+  min-width: 0;
+}
+
+/* DJ-Overlay über der Timeline (per Teleport im Body, daher eigene
+   Theme-Fläche): Waveform-Canvas, Canvas-Modell-Tabs, Fine-Tuner. */
+.audio-player__timeline-tune {
+  position: fixed;
+  z-index: 3600;
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px 6px;
+
+  border: 1px solid color-mix(in srgb, var(--q-primary) 32%, transparent);
+  border-radius: 16px;
+
+  background: color-mix(in srgb, #14121b 92%, var(--q-primary) 8%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.45),
+    0 0 18px color-mix(in srgb, var(--q-primary) 18%, transparent);
+
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+}
+
+.audio-player__timeline-tune--edge,
+.audio-player__timeline-tune--edge * {
+  cursor: var(--dj-overlay-cursor) !important;
+}
+
+.audio-player__timeline-tune--resizing {
+  user-select: none;
+}
+
+.audio-player__timeline-tune-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.audio-player__timeline-tune-btn {
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 3px !important;
+
+  color: var(--q-primary);
+}
+
+.audio-player__btn-dim.audio-player__btn-dj--active {
+  opacity: 1 !important;
+}
+
+.audio-player__timeline-pitch {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  width: 132px;
+  height: 26px;
+  padding: 0 4px;
+}
+
+.audio-player__timeline-pitch-slider {
+  width: 100%;
+}
+
+.audio-player__timeline-waveform {
+  display: block;
+  flex: 1 1 48px;
+
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+
+  border-radius: 10px;
+
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--q-primary);
+
+  cursor: pointer;
+}
+
+.audio-player__timeline-waveform:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--q-primary) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.audio-player__timeline-history-row,
+.audio-player__timeline-perspective-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.audio-player__timeline-waveform-tabs {
+  align-self: center;
+}
+
+.audio-player__timeline-waveform-tabs :deep(.q-btn) {
+  min-height: 22px;
+  padding: 0 5px;
+
+  font-size: 9.5px;
+}
+
+.audio-player__timeline-resolution-btn {
+  flex: 0 0 auto;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  padding: 2px !important;
+
+  color: var(--q-primary);
+}
+
+.audio-player__timeline-pitch-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+
+  width: 1px;
+  height: 12px;
+
+  background: rgba(255, 255, 255, 0.35);
+
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .audio-player__time {

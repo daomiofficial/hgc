@@ -63,15 +63,41 @@
       :delay="350"
       anchor="top right"
       self="bottom right"
+      click-to-persist
     >
-      <div class="buff-window-tip__title">{{ title }}</div>
-      <div class="buff-window-tip__meta">{{ category }} · {{ remainingLabel }}</div>
       <div
-        v-if="effectLabel"
-        class="buff-window-tip__effect"
-      >{{ effectLabel }}</div>
-      <div class="buff-window-tip__desc">{{ description }}</div>
-      <div class="buff-window-tip__hint">{{ removeHint }}</div>
+        class="buff-window-tip"
+        :style="{'--buff-tip-accent': buff.accent || 'var(--q-primary)'}"
+      >
+        <div class="buff-window-tip__head">
+          <div class="buff-window-tip__title">{{ title }}</div>
+          <span class="buff-window-tip__tier">
+            <span
+              class="buff-window-tip__tier-label"
+              :class="`buff-window-tip__tier-num--${tier}`"
+            >{{ tierPrefix }}</span>
+            <span
+              class="buff-window-tip__tier-num"
+              :class="`buff-window-tip__tier-num--${tier}`"
+            >{{ tier }}</span>
+            <span class="buff-window-tip__tier-num buff-window-tip__tier-num--max">/</span>
+            <span class="buff-window-tip__tier-num buff-window-tip__tier-num--max">{{ tierMax }}</span>
+          </span>
+        </div>
+        <div class="buff-window-tip__meta">
+          <span
+            class="buff-window-tip__tier-num buff-window-tip__meta-category"
+            :class="`buff-window-tip__tier-num--${tier}`"
+          >{{ category }}</span>
+          <span class="buff-window-tip__meta-rest"> · {{ remainingLabel }}</span>
+        </div>
+        <div
+          v-if="effectLabel"
+          class="buff-window-tip__effect"
+        >{{ effectLabel }}</div>
+        <div class="buff-window-tip__desc">{{ description }}</div>
+        <div class="buff-window-tip__hint">{{ removeHint }}</div>
+      </div>
     </QTooltipWrapper>
   </div>
 </template>
@@ -163,6 +189,22 @@ const description = computed(() => text(props.buff.description))
 const effectLabel = computed(() => (
   props.buff.effect ? text(props.buff.effect) : ''
 ))
+const BUFF_TIER_MAX = 3
+
+const tier = computed(() => Math.max(
+  1,
+  Math.min(
+    BUFF_TIER_MAX,
+    Math.round(Number(props.buff?.tier ?? props.entry?.tier) || 1)
+  )
+))
+
+const tierMax = BUFF_TIER_MAX
+
+const tierPrefix = computed(() => text({
+  de: 'Stufe',
+  en: 'Tier'
+}))
 
 const remainingClock = computed(() => {
   const totalSeconds = Math.max(0, Math.ceil(remainingMs.value / 1000))
@@ -463,14 +505,72 @@ function deactivateBuff() {
   }
 }
 
+.buff-window-tip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .buff-window-tip__title {
+  min-width: 0;
+
   font-size: 12px;
   font-weight: 600;
+}
+
+.buff-window-tip__tier {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  flex: 0 0 auto;
+
+  padding: 1px 6px;
+
+  border: 1px solid color-mix(in srgb, var(--buff-tip-accent) 45%, transparent);
+  border-radius: 999px;
+
+  background: color-mix(in srgb, var(--buff-tip-accent) 14%, transparent);
+  color: inherit;
+
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.buff-window-tip__tier-label {
+  color: var(--buff-tip-accent);
+}
+
+.buff-window-tip__tier-num {
+  color: var(--buff-tip-accent);
+}
+
+/* Stufe 1 → 3 wie auf der Tools-Test-Konzeptseite: schwach → stark. */
+.buff-window-tip__tier-num--1 {
+  opacity: 0.5;
+  font-weight: 500;
+}
+
+.buff-window-tip__tier-num--2 {
+  opacity: 0.75;
+  font-weight: 600;
+}
+
+.buff-window-tip__tier-num--3,
+.buff-window-tip__tier-num--max {
+  opacity: 1;
+  font-weight: 700;
 }
 
 .buff-window-tip__meta {
   margin-top: 2px;
   font-size: 10px;
+}
+
+.buff-window-tip__meta-rest {
   opacity: 0.7;
 }
 

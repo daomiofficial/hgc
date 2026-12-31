@@ -23,8 +23,13 @@ import {CHARACTER_POINT_STAT_IDS} from '@/data/profile/characterPoints'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {getDateKeyRange, getLocalDateKey} from '@/utils/dateUtils'
 import {entryCharacterXpBonus} from '@/utils/workout/characterXpBonus'
+import {
+  entrySnapshotXp,
+  foodPortionReps
+} from '@/services/nutrition/nutritionRewards'
 import {
   MASTERY_MAX,
   masteryLevelFromValue,
@@ -116,6 +121,17 @@ export function useCharacterHistory() {
   const workoutStore = useStoreWorkoutStatistics()
   const questStore = useStoreQuestStatistics()
   const nutritionStore = useStoreNutrition()
+  const skillSettingsStore = useSkillTreeSettingsStore()
+  const legacyRatePerMinute = Number.isFinite(
+    Number(skillSettingsStore.trackingPointsPerMinute)
+  )
+    ? Math.max(0, Number(skillSettingsStore.trackingPointsPerMinute))
+    : 4
+  const legacyRatePerRep = Number.isFinite(
+    Number(skillSettingsStore.trackingPointsPerRep)
+  )
+    ? Math.max(0, Number(skillSettingsStore.trackingPointsPerRep))
+    : 1
 
   const days = computed(() => {
     const today = getLocalDateKey()
@@ -155,6 +171,7 @@ export function useCharacterHistory() {
     let cumulativeReps = 0
     let cumulativeSessions = 0
     let cumulativeWorkoutBonusXp = 0
+    let cumulativeNutritionXp = 0
     let activeDays = 0
     let nutritionDays = 0
 
@@ -177,9 +194,27 @@ export function useCharacterHistory() {
       let dailyReps = 0
       let dailySessions = 0
       let dailyWorkoutBonusXp = 0
+      let dailyNutritionXp = 0
       const skillRows = new Map()
 
       cumulativeQuests += dailyQuests
+
+      nutritionEntries.forEach(entry => {
+        const snapshotXp = entrySnapshotXp(entry)
+
+        if (snapshotXp !== null) {
+          dailyNutritionXp += snapshotXp
+          return
+        }
+
+        // Altbestand ohne Snapshot: bisherige Portions-/Rezept-Formel.
+        if (entry?.type === 'recipe') {
+          dailyNutritionXp += legacyRatePerMinute
+        } else if (entry?.type === 'food') {
+          dailyNutritionXp += foodPortionReps(entry) * legacyRatePerRep
+        }
+      })
+      cumulativeNutritionXp += dailyNutritionXp
 
       workoutEntries.forEach(entry => {
         const activity = activityFromEntry(entry)
@@ -296,6 +331,7 @@ export function useCharacterHistory() {
         dailyReps,
         dailySessions,
         dailyWorkoutBonusXp,
+        dailyNutritionXp,
         hasActivity,
         isNutritionDay,
         skillRows: [...skillRows.values()]
@@ -355,6 +391,14 @@ export function useCharacterHistory() {
         })
       }
 
+      if (day.dailyNutritionXp > 0) {
+        sources.push({
+          label: 'Ernährung (Kalorien-XP)',
+          count: day.dailyNutritionXp,
+          xp: day.dailyNutritionXp
+        })
+      }
+
       if (day.dailySessions > 0) {
         sources.push({
           label: 'Sessions',
@@ -384,6 +428,7 @@ export function useCharacterHistory() {
         day.cumulativeReps +
         day.cumulativeSessions * 10 +
         cumulativeWorkoutBonusXp +
+        cumulativeNutritionXp +
         day.activeDays * 20 +
         masteredSkills * 150 +
         day.nutritionDays * 10

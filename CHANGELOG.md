@@ -4,6 +4,10 @@ Die letzten 15 Commits – jeweils mit Commit-Nachricht und optionaler Kurz-Erkl
 
 ## Letzte 15 Commits
 
+<!-- hgc-commit:ad50c9c1d1ce44d7a1ad7490237b0c7d45a83c51 -->
+### V0.8.0.144 · 29.12.2026
+Workout Builder & Videos triggering "Fire"-Buff, Workout Summary Overlay // changelog overhaul*
+
 <!-- hgc-commit:c15b58b6570f59a2fb9e800909ee17479734e0ec -->
 ### V0.8.0.143 · 28.12.2026
 extension of MiniInfoIcon.vue new designs: warning & error // animations overhaul, /buffs page overhaul, added buffs HUD
@@ -115,13 +119,4 @@ skilltrees overhaul v0.5
 <!-- hgc-explain:start -->
 - Skilltree-Overhaul v0.5: Layout-Ebenen, Hauptpfad, Fokus-Layout und Lern-Tour gefestigt.
 - Player-/Bibliotheksdetails und Darstellungsoptionen weiter vereinheitlicht.
-<!-- hgc-explain:end -->
-
-<!-- hgc-commit:7b9face05c0330d1f4894210e98a5a1f74726d2c -->
-### V0.8.0.129 · 12.12.2026
-skilltrees overhaul v0.4
-
-<!-- hgc-explain:start -->
-- Skilltree-Overhaul v0.4: Node-Größen, Ein-/Ausklappen, Layout-Strategien und Verbindungsstile.
-- Canvas-, Menü- und Performance-Feinschliff für große Trees.
 <!-- hgc-explain:end -->
