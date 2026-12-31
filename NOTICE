@@ -1,0 +1,17 @@
+Human Growth Club (HGC)
+Copyright (C) 2026 Nicolas Müller / Human Growth Club
+
+This project is licensed under the GNU Affero General Public License v3.0
+(AGPL-3.0-only). See LICENSE for the full license text.
+
+Name, logo and branding of the Human Growth Club are not part of the code
+license.
+
+Third-party data, services and libraries remain under their own licenses and
+terms:
+
+- BLS 4.0 food data: CC BY 4.0 (blsdb.de)
+- OpenStreetMap data: ODbL (openstreetmap.org/copyright); map tiles from the
+  respective providers (OpenStreetMap, OpenTopoMap, CARTO)
+- Frontend/backend libraries and tools: see package manifests and lockfiles
+  for the respective licenses (e.g. Vue, Quasar, Leaflet, Spring Boot)

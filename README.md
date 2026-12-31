@@ -93,3 +93,59 @@ git rebase -i HEAD~X
 ```
 git push --force-with-lease
 ```
+
+---
+
+# Lizenz & Gemeinschaft
+
+**Free for all. Not free to steal. Free to extend upon.**
+
+## Leitbild
+
+Wir bauen als globale Gemeinschaft freie, sichere und mit Liebe gemachte Werkzeuge. Sie sollen untereinander frei sein und allen zum Segen dienen.
+
+Nimm es, nutze es, baue darauf auf, erschaffe mehr daraus.
+
+- **Gemeinnützig verankert** – der Human Growth Club ist als gemeinnütziger Verein ausgerichtet.
+- **Gemeinwohl statt Gewinn** – der Human Growth Club dient dem Gemeinwohl, nicht dem Profit.
+- **Kostendeckung (gemeinnütziger Verein)** – Einnahmen decken nur Kosten wie Server, Domains und Betrieb.
+
+## Nutzung, Quellcode und Herkunft
+
+Dieses Projekt ist Open Source unter der **GNU Affero General Public License v3.0 (AGPL-3.0-only)** – siehe [LICENSE](LICENSE). Du darfst es frei nutzen, verändern und weitergeben.
+
+- **Quellcode bleibt offen.** Wer das Projekt oder eine veränderte Version weitergibt oder eine veränderte Version als Netzwerkdienst (z. B. Website/SaaS) anbietet, muss den vollständigen entsprechenden Quellcode unter der AGPL-3.0 bereitstellen.
+- **Lizenz und Herkunft bleiben.** Behalte Lizenz- und Copyright-Vermerke sowie die Datei [`NOTICE`](NOTICE) bei.
+- **Gib nichts Fremdes als dein Eigenes aus.** Kennzeichne, was du geändert hast.
+- **Marke:** Name, Logo und Branding des Human Growth Club sind nicht Teil der Code-Lizenz.
+
+**Hinweis zum Leitbild:** Die gemeinnützige Ausrichtung – **Gemeinwohl statt Gewinn** und **Kostendeckung (gemeinnütziger Verein)** – ist im Leitbild verankert und Selbstverpflichtung des Human Growth Club, aber keine zusätzliche Lizenzbeschränkung. Die AGPL-3.0 erlaubt auch kommerzielle Nutzung; Pflicht sind Lizenz-/Copyright-Vermerke und die Kennzeichnung eigener Änderungen.
+
+**Unsere Bitte an alle, die darauf aufbauen:** Verweist in eurem README auf dieses Projekt und auf alle, auf deren Arbeit ihr aufbaut (freiwillig, keine Lizenzpflicht). So bleibt die Kette sichtbar.
+
+> Basiert auf Human Growth Club (HGC) von Nicolas Müller (@Daomi): https://github.com/DaomiOfficial
+
+---
+
+## English
+
+As a global community we build free, safe tools made with love, free among one another and a blessing to all.
+
+Take it, use it, build upon it, create something more from it.
+
+- **Anchored in the common good (gemeinnützig verankert)** – the Human Growth Club is aligned as a non-profit association.
+- **Common good over profit** – the Human Growth Club serves the common good, not profit.
+- **Cost coverage (non-profit association / gemeinnütziger Verein)** – revenue only covers costs such as servers, domains and operations.
+
+This project is open source under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)** – see [LICENSE](LICENSE). You may use, modify and share it freely.
+
+- **Keep source open.** If you distribute the project or a modified version, or offer a modified version as a network service (e.g. a website/SaaS), you must provide the corresponding source code of the modified version under AGPL-3.0.
+- **Keep license and notices.** Retain license and copyright notices as well as the [`NOTICE`](NOTICE) file.
+- **Don't pass off others' work as your own.** Mark your changes.
+- **Trademark:** The Human Growth Club name, logo and branding are not part of the code license.
+
+**Note on the ethos:** The non-profit anchoring (**gemeinnützig verankert**) – **common good over profit** and **cost coverage (non-profit association / gemeinnütziger Verein)** – is part of the mission statement and a self-commitment of the Human Growth Club, not an additional license restriction. AGPL-3.0 also permits commercial use; keeping license/copyright notices and marking your changes is mandatory.
+
+**Our request:** credit this project and the work it builds on in your README (voluntary, not a license requirement). That keeps the chain visible.
+
+> Based on Human Growth Club (HGC) by Nicolas Müller (@Daomi): https://github.com/DaomiOfficial
