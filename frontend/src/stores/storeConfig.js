@@ -317,6 +317,14 @@ export const useStoreConfig = defineStore(
       // Audio-Player: DJ-Mode (Fine-Tune-Overlay + Live-Waveform). Default aus.
       audioPlayerDjMode: false,
 
+      // Audio-Player: Live-Mode (Surfer/EQ verändert aktiv lokales Audio). Default aus.
+      // Clipping-Schutz deckelt den Max-Boost (Default 50 %), Overdrive ist
+      // die Sättigungsstufe, Output der Live-Ausgangspegel.
+      audioPlayerDjLiveMode: false,
+      audioPlayerDjLiveClipLimit: 50,
+      audioPlayerDjLiveOverdrive: 0,
+      audioPlayerDjLiveOutput: 100,
+
       // Audio-Player: DJ-Overlay-Waveformmodell
       // ('line' = Linie, 'mirror' = gespiegelt, 'bars' = Frequenzbalken,
       // 'pulse' = Punkte).
@@ -331,6 +339,70 @@ export const useStoreConfig = defineStore(
       // ('low' = Default, 'high', 'ultra').
       audioPlayerDjHistoryResolution: 'low',
 
+      // Audio-Player: Scroll-/Verlaufsgeschwindigkeit als Faktor (Waterfall/
+      // Spektrogramm und Perspektive), 0,5–3,0; alte Strings werden migriert.
+      audioPlayerDjHistorySpeed: 1,
+
+      // Audio-Player: HUD-Modus (Grid-Linien + Zahlen/Labels auch unterhalb
+      // der Statistik-Größe). Default aus.
+      audioPlayerDjHud: false,
+
+      // Audio-Player: Spektrograph-Frequenzskala
+      // ('log' = logarithmisch, 'linear').
+      audioPlayerDjHistoryScale: 'log',
+
+      // Audio-Player: Spektrograph-Verstärkung (0,5–2,0) und Glättung.
+      audioPlayerDjHistoryGain: 1,
+      audioPlayerDjHistorySmoothing: true,
+
+      // Audio-Player: Spektrograph-Glättung X (Zeit) / Y (Frequenz), 0–100 %.
+      audioPlayerDjHistorySmoothX: 30,
+      audioPlayerDjHistorySmoothY: 40,
+
+      // Audio-Player: Abbildungen/Etappen pro Sekunde (1–120), die der Graph
+      // aussendet (Verlauf = Spalten/s, Perspektive = Slices/s, Live =
+      // Daten-Snapshots/s); das Canvas selbst zeichnet weiter in rAF.
+      audioPlayerDjCanvasFps: 60,
+
+      // Audio-Player: Farbmodus + Gradient-Endfarben für alle DJ-Graphen.
+      // 'default' = Modell-Standard, 'spectro' = Heatmap-Palette,
+      // 'primary'/'secondary' = Theme-Farben,
+      // 'primary-secondary' = Theme-Gradient, 'custom' = eigener Gradient.
+      audioPlayerDjColorMode: 'default',
+      audioPlayerDjColorStart: '#7c3aed',
+      audioPlayerDjColorEnd: '#ec4899',
+
+      // Audio-Player: Canvas-Filter für alle DJ-Graphen (Blur/Kontrast/
+      // Sättigung); Default = neutral.
+      audioPlayerDjFilterBlur: 0,
+      audioPlayerDjFilterContrast: 1,
+      audioPlayerDjFilterSaturation: 1,
+
+      // Audio-Player: rein visuelle Effekte für die Graphen (Glow, Sparkles).
+      audioPlayerDjEffectGlow: false,
+      audioPlayerDjEffectSparkles: false,
+      audioPlayerDjEffectIntensity: 50,
+
+      // Audio-Player: Live-Charts (Linie/Spiegel/Balken/Punkte): Verstärkung
+      // (0,5–2,0), Linienstärke (0,8–3,0), Glättung und Glow.
+      audioPlayerDjLiveGain: 1,
+      audioPlayerDjLiveLineWidth: 1.6,
+      audioPlayerDjLiveGlow: true,
+      audioPlayerDjLiveSmoothing: true,
+
+      // Audio-Player: 3D-Perspektive: Verstärkung, Glättung, Tiefe
+      // (Anzahl Slices, 24–96), Perspektive/Fluchtbreite (0,15–0,8) und
+      // Flächenfüllung.
+      audioPlayerDjPerspectiveGain: 1,
+      audioPlayerDjPerspectiveSmoothing: true,
+      audioPlayerDjPerspectiveDepth: 64,
+      audioPlayerDjPerspectiveSpread: 0.34,
+      audioPlayerDjPerspectiveHeight: 0.66,
+      audioPlayerDjPerspectiveArc: 0,
+      audioPlayerDjPerspectiveAngle: 0,
+      audioPlayerDjPerspectiveFade: 1,
+      audioPlayerDjPerspectiveFill: true,
+
       // Audio-Player: 3D-Perspektive-Modell
       // ('mono' = Frequenz links→rechts, 'stereo' = links/rechts Kanal,
       // tiefe Frequenzen mittig nach außen gespiegelt).
@@ -340,12 +412,79 @@ export const useStoreConfig = defineStore(
       // ('primary' = Primary-Farbe wie Wasserfall, 'spectrogram' = Heatmap).
       audioPlayerDjPerspectiveColor: 'primary',
 
+      // Audio-Player: Wave-Surfer-Ansicht D (3D-Perspektive + Surfer-Spieler).
+      audioPlayerDjSurferShow: true,
+      audioPlayerDjSurferGameMode: 'surfer',
+      audioPlayerDjSurferSpeed: 1,
+      audioPlayerDjSurferSmoothing: 65,
+      audioPlayerDjSurferStyle: 'board',
+      audioPlayerDjSurferPosition: 'auto',
+      audioPlayerDjSurferSize: 1,
+      audioPlayerDjSurferTrail: 60,
+      audioPlayerDjSurferTerrainSmoothX: 35,
+      audioPlayerDjSurferTerrainSmoothY: 45,
+      audioPlayerDjSurferFade: 1,
+      audioPlayerDjSurferJumpStrength: 100,
+      audioPlayerDjSurferJumpWidth: 11,
+      audioPlayerDjSurferJumpAttack: 55,
+      audioPlayerDjSurferJumpDuration: 1500,
+      audioPlayerDjSurferJumpFalloff: 1.7,
+      audioPlayerDjSurferJumpStacks: 4,
+      audioPlayerDjSurferJumpForm: 'peak',
+      audioPlayerDjSurferJumpRing: true,
+      audioPlayerDjSurferJumpHop: 100,
+      audioPlayerDjSurferHoldStrength: 35,
+      audioPlayerDjSurferHoldDelay: 0,
+      audioPlayerDjSurferHoldFade: 450,
+      audioPlayerDjSurferHoldPull: 100,
+      audioPlayerDjSurferBounceBack: 1,
+      audioPlayerDjReverbMode: false,
+      audioPlayerDjReverbMix: 30,
+      audioPlayerDjReverbRoom: 50,
+      audioPlayerDjReverbDelay: 40,
+      audioPlayerDjReverbDecay: 2.5,
+      audioPlayerDjReverbDamping: 50,
+      audioPlayerDjReverbBandOnly: true,
+      audioPlayerDjSurferLayerLive: true,
+      audioPlayerDjSurferLayerBase: true,
+      audioPlayerDjSurferLayerDifference: false,
+      audioPlayerDjSurferLayerOpacity: 100,
+      audioPlayerDjSurferKeybindFocus: false,
+      audioPlayerDjKeybindTempoUp: true,
+      audioPlayerDjKeybindTempoDown: true,
+      audioPlayerDjKeybindLowBoost: true,
+      audioPlayerDjKeybindHighBoost: true,
+      audioPlayerDjKeybindSurferLeft: true,
+      audioPlayerDjKeybindSurferRight: true,
+      audioPlayerDjKeybindEqLowUp: true,
+      audioPlayerDjKeybindEqLowDown: true,
+      audioPlayerDjKeybindEqMidUp: true,
+      audioPlayerDjKeybindEqMidDown: true,
+      audioPlayerDjKeybindEqHighUp: true,
+      audioPlayerDjKeybindEqHighDown: true,
+      audioPlayerDjKeybindJump: true,
+      audioPlayerDjKeybindFullscreen: true,
+      audioPlayerDjKeybindReverb: true,
+      audioPlayerDjKeybindReset: true,
+
+      // Audio-Player: Test-Landschaft (3D-Ansichten C/D) – FFT-Abtastung,
+      // Paint-Rate, Verschwimmen, Overlap (Tiefenstauchung), Overlay (Deckkraft).
+      audioPlayerDjLandscapeFftExp: 8,
+      audioPlayerDjLandscapePaintRate: 60,
+      audioPlayerDjLandscapeBlur: 0,
+      audioPlayerDjLandscapeOverlap: 50,
+      audioPlayerDjLandscapeOverlay: 100,
+
       // Audio-Player: DJ-Overlay-Größe/Position (0 = Default/auto, Reset per
       // Doppelklick auf Ecke/Kante setzt alle vier auf 0).
       audioPlayerDjOverlayWidth: 0,
       audioPlayerDjOverlayHeight: 0,
       audioPlayerDjOverlayOffsetX: 0,
       audioPlayerDjOverlayOffsetY: 0,
+
+      // Audio-Player: gespeicherte Visualizer-Vorlagen (sortierbar; Einstellungen
+      // + Ansichtsmodus pro Vorlage, gerätespezifisch).
+      audioPlayerDjTemplates: [],
 
       // Musikbibliothek/Player: Quelle für Titel und Interpret.
       // 'title'/'artist' = Metadaten, fileName* = Teile des Dateinamens.
@@ -818,6 +957,21 @@ export const useStoreConfig = defineStore(
       }
 
       settings.audioPlayerDjMode = settings.audioPlayerDjMode === true
+      settings.audioPlayerDjLiveMode = settings.audioPlayerDjLiveMode === true
+
+      const liveClipLimit = Number(settings.audioPlayerDjLiveClipLimit)
+      const liveOverdrive = Number(settings.audioPlayerDjLiveOverdrive)
+      const liveOutput = Number(settings.audioPlayerDjLiveOutput)
+
+      settings.audioPlayerDjLiveClipLimit = Number.isFinite(liveClipLimit)
+        ? Math.round(Math.min(100, Math.max(0, liveClipLimit)))
+        : 50
+      settings.audioPlayerDjLiveOverdrive = Number.isFinite(liveOverdrive)
+        ? Math.round(Math.min(100, Math.max(0, liveOverdrive)))
+        : 0
+      settings.audioPlayerDjLiveOutput = Number.isFinite(liveOutput)
+        ? Math.round(Math.min(150, Math.max(50, liveOutput)))
+        : 100
 
       if (!['line', 'mirror', 'bars', 'pulse'].includes(settings.audioPlayerDjCanvas)) {
         settings.audioPlayerDjCanvas = 'line'
@@ -831,6 +985,159 @@ export const useStoreConfig = defineStore(
         settings.audioPlayerDjHistoryResolution = 'low'
       }
 
+      if (typeof settings.audioPlayerDjHistorySpeed === 'string') {
+        const speedMap = {slow: 0.5, normal: 1, fast: 2}
+
+        settings.audioPlayerDjHistorySpeed = speedMap[settings.audioPlayerDjHistorySpeed] ?? 1
+      }
+
+      const historySpeed = Number(settings.audioPlayerDjHistorySpeed)
+
+      settings.audioPlayerDjHistorySpeed = Number.isFinite(historySpeed)
+        ? Math.round(Math.min(3, Math.max(0.5, historySpeed)) * 100) / 100
+        : 1
+
+      settings.audioPlayerDjHud = settings.audioPlayerDjHud === true
+
+      if (!['log', 'linear'].includes(settings.audioPlayerDjHistoryScale)) {
+        settings.audioPlayerDjHistoryScale = 'log'
+      }
+
+      const historyGain = Number(settings.audioPlayerDjHistoryGain)
+
+      settings.audioPlayerDjHistoryGain = Number.isFinite(historyGain)
+        ? Math.round(Math.min(2, Math.max(0.5, historyGain)) * 100) / 100
+        : 1
+      settings.audioPlayerDjHistorySmoothing =
+        settings.audioPlayerDjHistorySmoothing !== false
+
+      const smoothX = Number(settings.audioPlayerDjHistorySmoothX)
+      const smoothY = Number(settings.audioPlayerDjHistorySmoothY)
+
+      settings.audioPlayerDjHistorySmoothX = Number.isFinite(smoothX)
+        ? Math.round(Math.min(100, Math.max(0, smoothX)))
+        : 30
+      settings.audioPlayerDjHistorySmoothY = Number.isFinite(smoothY)
+        ? Math.round(Math.min(100, Math.max(0, smoothY)))
+        : 40
+
+      const clampGain = value => {
+        const numeric = Number(value)
+
+        return Number.isFinite(numeric)
+          ? Math.round(Math.min(2, Math.max(0.5, numeric)) * 100) / 100
+          : 1
+      }
+
+      const canvasFps = Number(settings.audioPlayerDjCanvasFps)
+
+      settings.audioPlayerDjCanvasFps = Number.isFinite(canvasFps)
+        ? Math.round(Math.min(120, Math.max(1, canvasFps)))
+        : 60
+
+      if (![
+        'default',
+        'spectro',
+        'primary',
+        'secondary',
+        'primary-secondary',
+        'custom'
+      ].includes(settings.audioPlayerDjColorMode)) {
+        settings.audioPlayerDjColorMode = 'default'
+      }
+
+      const hexPattern = /^#[0-9a-f]{6}$/i
+
+      if (!hexPattern.test(settings.audioPlayerDjColorStart || '')) {
+        settings.audioPlayerDjColorStart = '#7c3aed'
+      }
+
+      if (!hexPattern.test(settings.audioPlayerDjColorEnd || '')) {
+        settings.audioPlayerDjColorEnd = '#ec4899'
+      }
+
+      const filterBlur = Number(settings.audioPlayerDjFilterBlur)
+
+      settings.audioPlayerDjFilterBlur = Number.isFinite(filterBlur)
+        ? Math.round(Math.min(16, Math.max(0, filterBlur)) * 10) / 10
+        : 0
+
+      const filterContrast = Number(settings.audioPlayerDjFilterContrast)
+
+      settings.audioPlayerDjFilterContrast = Number.isFinite(filterContrast)
+        ? Math.round(Math.min(1.5, Math.max(0.5, filterContrast)) * 100) / 100
+        : 1
+
+      const filterSaturation = Number(settings.audioPlayerDjFilterSaturation)
+
+      settings.audioPlayerDjFilterSaturation = Number.isFinite(filterSaturation)
+        ? Math.round(Math.min(2, Math.max(0, filterSaturation)) * 100) / 100
+        : 1
+
+      settings.audioPlayerDjEffectGlow = settings.audioPlayerDjEffectGlow === true
+      settings.audioPlayerDjEffectSparkles =
+        settings.audioPlayerDjEffectSparkles === true
+
+      const effectIntensity = Number(settings.audioPlayerDjEffectIntensity)
+
+      settings.audioPlayerDjEffectIntensity = Number.isFinite(effectIntensity)
+        ? Math.round(Math.min(100, Math.max(0, effectIntensity)))
+        : 50
+
+      settings.audioPlayerDjLiveGain = clampGain(settings.audioPlayerDjLiveGain)
+      settings.audioPlayerDjLiveSmoothing =
+        settings.audioPlayerDjLiveSmoothing !== false
+      settings.audioPlayerDjLiveGlow = settings.audioPlayerDjLiveGlow !== false
+
+      const liveLineWidth = Number(settings.audioPlayerDjLiveLineWidth)
+
+      settings.audioPlayerDjLiveLineWidth = Number.isFinite(liveLineWidth)
+        ? Math.round(Math.min(3, Math.max(0.8, liveLineWidth)) * 10) / 10
+        : 1.6
+
+      settings.audioPlayerDjPerspectiveGain =
+        clampGain(settings.audioPlayerDjPerspectiveGain)
+      settings.audioPlayerDjPerspectiveSmoothing =
+        settings.audioPlayerDjPerspectiveSmoothing !== false
+      settings.audioPlayerDjPerspectiveFill =
+        settings.audioPlayerDjPerspectiveFill !== false
+
+      const perspectiveDepth = Number(settings.audioPlayerDjPerspectiveDepth)
+
+      settings.audioPlayerDjPerspectiveDepth = Number.isFinite(perspectiveDepth)
+        ? Math.round(Math.min(96, Math.max(24, perspectiveDepth)))
+        : 64
+
+      const perspectiveSpread = Number(settings.audioPlayerDjPerspectiveSpread)
+
+      settings.audioPlayerDjPerspectiveSpread = Number.isFinite(perspectiveSpread)
+        ? Math.round(Math.min(0.8, Math.max(0.15, perspectiveSpread)) * 100) / 100
+        : 0.34
+
+      const perspectiveHeight = Number(settings.audioPlayerDjPerspectiveHeight)
+
+      settings.audioPlayerDjPerspectiveHeight = Number.isFinite(perspectiveHeight)
+        ? Math.round(Math.min(0.9, Math.max(0.15, perspectiveHeight)) * 100) / 100
+        : 0.66
+
+      const perspectiveArc = Number(settings.audioPlayerDjPerspectiveArc)
+
+      settings.audioPlayerDjPerspectiveArc = Number.isFinite(perspectiveArc)
+        ? Math.round(Math.min(1, Math.max(-1, perspectiveArc)) * 100) / 100
+        : 0
+
+      const perspectiveAngle = Number(settings.audioPlayerDjPerspectiveAngle)
+
+      settings.audioPlayerDjPerspectiveAngle = Number.isFinite(perspectiveAngle)
+        ? Math.round(Math.min(45, Math.max(-45, perspectiveAngle)) * 10) / 10
+        : 0
+
+      const perspectiveFade = Number(settings.audioPlayerDjPerspectiveFade)
+
+      settings.audioPlayerDjPerspectiveFade = Number.isFinite(perspectiveFade)
+        ? Math.round(Math.min(2.5, Math.max(0.2, perspectiveFade)) * 100) / 100
+        : 1
+
       if (!['mono', 'stereo'].includes(settings.audioPlayerDjPerspectiveModel)) {
         settings.audioPlayerDjPerspectiveModel = 'mono'
       }
@@ -838,6 +1145,204 @@ export const useStoreConfig = defineStore(
       if (!['primary', 'spectrogram'].includes(settings.audioPlayerDjPerspectiveColor)) {
         settings.audioPlayerDjPerspectiveColor = 'primary'
       }
+
+      settings.audioPlayerDjSurferShow = settings.audioPlayerDjSurferShow !== false
+
+      if (!['surfer', 'eq', 'eq-fixed'].includes(settings.audioPlayerDjSurferGameMode)) {
+        settings.audioPlayerDjSurferGameMode = 'surfer'
+      }
+
+      const surferSpeed = Number(settings.audioPlayerDjSurferSpeed)
+
+      settings.audioPlayerDjSurferSpeed = Number.isFinite(surferSpeed)
+        ? Math.round(Math.min(4, Math.max(0.2, surferSpeed)) * 100) / 100
+        : 1
+
+      const surferSmoothing = Number(settings.audioPlayerDjSurferSmoothing)
+
+      settings.audioPlayerDjSurferSmoothing = Number.isFinite(surferSmoothing)
+        ? Math.round(Math.min(100, Math.max(0, surferSmoothing)))
+        : 65
+
+      if (!['board', 'comet', 'dart'].includes(settings.audioPlayerDjSurferStyle)) {
+        settings.audioPlayerDjSurferStyle = 'board'
+      }
+
+      if (!['auto', 'left', 'center', 'right'].includes(settings.audioPlayerDjSurferPosition)) {
+        settings.audioPlayerDjSurferPosition = 'auto'
+      }
+
+      const surferSize = Number(settings.audioPlayerDjSurferSize)
+
+      settings.audioPlayerDjSurferSize = Number.isFinite(surferSize)
+        ? Math.round(Math.min(1.6, Math.max(0.6, surferSize)) * 100) / 100
+        : 1
+
+      const surferTrail = Number(settings.audioPlayerDjSurferTrail)
+
+      settings.audioPlayerDjSurferTrail = Number.isFinite(surferTrail)
+        ? Math.round(Math.min(100, Math.max(0, surferTrail)))
+        : 60
+
+      const surferTerrainX = Number(settings.audioPlayerDjSurferTerrainSmoothX)
+      const surferTerrainY = Number(settings.audioPlayerDjSurferTerrainSmoothY)
+
+      settings.audioPlayerDjSurferTerrainSmoothX = Number.isFinite(surferTerrainX)
+        ? Math.round(Math.min(100, Math.max(0, surferTerrainX)))
+        : 35
+      settings.audioPlayerDjSurferTerrainSmoothY = Number.isFinite(surferTerrainY)
+        ? Math.round(Math.min(100, Math.max(0, surferTerrainY)))
+        : 45
+
+      const surferFade = Number(settings.audioPlayerDjSurferFade)
+
+      settings.audioPlayerDjSurferFade = Number.isFinite(surferFade)
+        ? Math.round(Math.min(2.5, Math.max(0.2, surferFade)) * 100) / 100
+        : 1
+
+      const jumpStrength = Number(settings.audioPlayerDjSurferJumpStrength)
+      const jumpWidth = Number(settings.audioPlayerDjSurferJumpWidth)
+      const jumpAttack = Number(settings.audioPlayerDjSurferJumpAttack)
+      const jumpDuration = Number(settings.audioPlayerDjSurferJumpDuration)
+      const jumpFalloff = Number(settings.audioPlayerDjSurferJumpFalloff)
+      const jumpStacks = Number(settings.audioPlayerDjSurferJumpStacks)
+      const jumpHop = Number(settings.audioPlayerDjSurferJumpHop)
+
+      settings.audioPlayerDjSurferJumpStrength = Number.isFinite(jumpStrength)
+        ? Math.round(Math.min(300, Math.max(20, jumpStrength)))
+        : 100
+      settings.audioPlayerDjSurferJumpWidth = Number.isFinite(jumpWidth)
+        ? Math.round(Math.min(50, Math.max(3, jumpWidth)))
+        : 11
+      settings.audioPlayerDjSurferJumpAttack = Number.isFinite(jumpAttack)
+        ? Math.round(Math.min(1000, Math.max(10, jumpAttack)) / 5) * 5
+        : 55
+      settings.audioPlayerDjSurferJumpDuration = Number.isFinite(jumpDuration)
+        ? Math.round(Math.min(12000, Math.max(400, jumpDuration)) / 50) * 50
+        : 1500
+      settings.audioPlayerDjSurferJumpFalloff = Number.isFinite(jumpFalloff)
+        ? Math.round(Math.min(6, Math.max(0.5, jumpFalloff)) * 100) / 100
+        : 1.7
+      settings.audioPlayerDjSurferJumpStacks = Number.isFinite(jumpStacks)
+        ? Math.round(Math.min(8, Math.max(1, jumpStacks)))
+        : 4
+
+      if (!['peak', 'ripple', 'comb'].includes(settings.audioPlayerDjSurferJumpForm)) {
+        settings.audioPlayerDjSurferJumpForm = 'peak'
+      }
+
+      settings.audioPlayerDjSurferJumpRing =
+        settings.audioPlayerDjSurferJumpRing !== false
+      settings.audioPlayerDjSurferKeybindFocus =
+        settings.audioPlayerDjSurferKeybindFocus === true
+
+      for (const key of [
+        'audioPlayerDjKeybindTempoUp',
+        'audioPlayerDjKeybindTempoDown',
+        'audioPlayerDjKeybindLowBoost',
+        'audioPlayerDjKeybindHighBoost',
+        'audioPlayerDjKeybindSurferLeft',
+        'audioPlayerDjKeybindSurferRight',
+        'audioPlayerDjKeybindEqLowUp',
+        'audioPlayerDjKeybindEqLowDown',
+        'audioPlayerDjKeybindEqMidUp',
+        'audioPlayerDjKeybindEqMidDown',
+        'audioPlayerDjKeybindEqHighUp',
+        'audioPlayerDjKeybindEqHighDown',
+        'audioPlayerDjKeybindJump',
+        'audioPlayerDjKeybindFullscreen',
+        'audioPlayerDjKeybindReverb',
+        'audioPlayerDjKeybindReset'
+      ]) {
+        settings[key] = settings[key] !== false
+      }
+      settings.audioPlayerDjSurferJumpHop = Number.isFinite(jumpHop)
+        ? Math.round(Math.min(200, Math.max(0, jumpHop)))
+        : 100
+
+      const holdStrength = Number(settings.audioPlayerDjSurferHoldStrength)
+      const holdDelay = Number(settings.audioPlayerDjSurferHoldDelay)
+      const holdFade = Number(settings.audioPlayerDjSurferHoldFade)
+      const holdPull = Number(settings.audioPlayerDjSurferHoldPull)
+      const bounceBack = Number(settings.audioPlayerDjSurferBounceBack)
+
+      settings.audioPlayerDjSurferHoldStrength = Number.isFinite(holdStrength)
+        ? Math.round(Math.min(300, Math.max(0, holdStrength)))
+        : 35
+      settings.audioPlayerDjSurferHoldDelay = Number.isFinite(holdDelay)
+        ? Math.round(Math.min(12000, Math.max(0, holdDelay)) / 50) * 50
+        : 0
+      settings.audioPlayerDjSurferHoldFade = Number.isFinite(holdFade)
+        ? Math.round(Math.min(12000, Math.max(50, holdFade)) / 50) * 50
+        : 450
+      settings.audioPlayerDjSurferHoldPull = Number.isFinite(holdPull)
+        ? Math.round(Math.min(300, Math.max(10, holdPull)))
+        : 100
+      settings.audioPlayerDjSurferBounceBack = Number.isFinite(bounceBack)
+        ? Math.round(Math.min(8, Math.max(0.1, bounceBack)) * 100) / 100
+        : 1
+
+      settings.audioPlayerDjReverbMode = settings.audioPlayerDjReverbMode === true
+      settings.audioPlayerDjReverbBandOnly =
+        settings.audioPlayerDjReverbBandOnly !== false
+
+      const reverbMix = Number(settings.audioPlayerDjReverbMix)
+      const reverbRoom = Number(settings.audioPlayerDjReverbRoom)
+      const reverbDelay = Number(settings.audioPlayerDjReverbDelay)
+      const reverbDecay = Number(settings.audioPlayerDjReverbDecay)
+      const reverbDamping = Number(settings.audioPlayerDjReverbDamping)
+
+      settings.audioPlayerDjReverbMix = Number.isFinite(reverbMix)
+        ? Math.round(Math.min(100, Math.max(0, reverbMix)))
+        : 30
+      settings.audioPlayerDjReverbRoom = Number.isFinite(reverbRoom)
+        ? Math.round(Math.min(100, Math.max(0, reverbRoom)))
+        : 50
+      settings.audioPlayerDjReverbDelay = Number.isFinite(reverbDelay)
+        ? Math.round(Math.min(250, Math.max(0, reverbDelay)) / 5) * 5
+        : 40
+      settings.audioPlayerDjReverbDecay = Number.isFinite(reverbDecay)
+        ? Math.round(Math.min(12, Math.max(0.2, reverbDecay)) * 10) / 10
+        : 2.5
+      settings.audioPlayerDjReverbDamping = Number.isFinite(reverbDamping)
+        ? Math.round(Math.min(100, Math.max(0, reverbDamping)))
+        : 50
+
+      settings.audioPlayerDjSurferLayerLive =
+        settings.audioPlayerDjSurferLayerLive !== false
+      settings.audioPlayerDjSurferLayerBase =
+        settings.audioPlayerDjSurferLayerBase !== false
+      settings.audioPlayerDjSurferLayerDifference =
+        settings.audioPlayerDjSurferLayerDifference === true
+
+      const layerOpacity = Number(settings.audioPlayerDjSurferLayerOpacity)
+
+      settings.audioPlayerDjSurferLayerOpacity = Number.isFinite(layerOpacity)
+        ? Math.round(Math.min(100, Math.max(10, layerOpacity)))
+        : 100
+
+      const landscapeFftExp = Number(settings.audioPlayerDjLandscapeFftExp)
+      const landscapePaintRate = Number(settings.audioPlayerDjLandscapePaintRate)
+      const landscapeBlur = Number(settings.audioPlayerDjLandscapeBlur)
+      const landscapeOverlap = Number(settings.audioPlayerDjLandscapeOverlap)
+      const landscapeOverlay = Number(settings.audioPlayerDjLandscapeOverlay)
+
+      settings.audioPlayerDjLandscapeFftExp = Number.isFinite(landscapeFftExp)
+        ? Math.round(Math.min(11, Math.max(7, landscapeFftExp)))
+        : 8
+      settings.audioPlayerDjLandscapePaintRate =
+        Number.isFinite(landscapePaintRate)
+          ? Math.round(Math.min(60, Math.max(1, landscapePaintRate)))
+          : 60
+      settings.audioPlayerDjLandscapeBlur = Number.isFinite(landscapeBlur)
+        ? Math.round(Math.min(12, Math.max(0, landscapeBlur)) * 10) / 10
+        : 0
+      settings.audioPlayerDjLandscapeOverlap = Number.isFinite(landscapeOverlap)
+        ? Math.round(Math.min(100, Math.max(0, landscapeOverlap)))
+        : 50
+      settings.audioPlayerDjLandscapeOverlay = Number.isFinite(landscapeOverlay)
+        ? Math.round(Math.min(200, Math.max(0, landscapeOverlay)))
+        : 100
 
       for (const key of [
         'audioPlayerDjOverlayWidth',
@@ -862,6 +1367,44 @@ export const useStoreConfig = defineStore(
           700,
           Math.max(84, settings.audioPlayerDjOverlayHeight)
         )
+      }
+
+      if (!Array.isArray(settings.audioPlayerDjTemplates)) {
+        settings.audioPlayerDjTemplates = []
+      } else {
+        const validViews = ['live', 'history', 'perspective', 'surfer']
+
+        settings.audioPlayerDjTemplates = settings.audioPlayerDjTemplates
+          .filter(template => template && typeof template === 'object')
+          .slice(0, 50)
+          .map((template, index) => {
+            const source = (
+              template.settings &&
+              typeof template.settings === 'object' &&
+              !Array.isArray(template.settings)
+            )
+              ? template.settings
+              : {}
+            const storedSettings = {}
+
+            for (const [key, value] of Object.entries(source)) {
+              if (
+                key.startsWith('audioPlayerDj') &&
+                ['string', 'number', 'boolean'].includes(typeof value)
+              ) {
+                storedSettings[key] = value
+              }
+            }
+
+            return {
+              id: String(template.id || `template-${index + 1}`),
+              name: String(template.name || `Vorlage ${index + 1}`).slice(0, 80),
+              viewMode: validViews.includes(template.viewMode)
+                ? template.viewMode
+                : 'live',
+              settings: storedSettings
+            }
+          })
       }
 
       // Workout-Builder-UI-Toggles: Altbestand kann null/undefined sein,

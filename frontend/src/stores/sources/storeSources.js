@@ -22,6 +22,7 @@ import {ref} from 'vue'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {ensureOnlineLibraryMigration} from '@/services/sources/onlineLibraryMigration'
+import {LIBRARY_SEED_SOURCES} from '@/data/sources/seedLibrarySources'
 import {
   SOURCE_KIND_VALUES,
   SOURCE_PROVIDER_VALUES,
@@ -74,21 +75,30 @@ export const useStoreSources = defineStore(
 
           const stored = await storageService.load(STORAGE_KEYS.sources)
 
-          if (!Array.isArray(stored)) {
+          // Defekte, nicht-arrayförmige Bestände nicht überschreiben.
+          if (stored != null && !Array.isArray(stored)) {
             return
           }
 
-          const normalized = stored.map(normalizeSource)
+          const storedList = Array.isArray(stored) ? stored : []
+          const normalized = storedList.map(normalizeSource)
 
           sources.value = normalized
 
+          // Auslieferungs-Seeds (u. a. Testvideo) immer ergänzen, wenn sie
+          // fehlen; bestehende Titel und Bearbeitungen bleiben unverändert.
+          const seedsChanged = appendMissingLibrarySources(LIBRARY_SEED_SOURCES)
+
           // Altbestände/Importe einmal im neuen Schema persistieren, damit
           // ein späterer Sync-Push keine unnormalisierten Daten hochlädt.
-          if (JSON.stringify(normalized) !== JSON.stringify(stored)) {
+          if (
+            seedsChanged ||
+            JSON.stringify(normalized) !== JSON.stringify(storedList)
+          ) {
             try {
               await storageService.save(
                 STORAGE_KEYS.sources,
-                normalized,
+                sources.value,
                 null,
                 {silent: true}
               )
@@ -252,7 +262,7 @@ export const useStoreSources = defineStore(
      * Bestehende Quellen bleiben unverändert; eine ID aus den Seeds bleibt
      * erhalten, damit Workouts/Statistik-Referenzen stabil bleiben.
      */
-    function addLibrarySources(entries) {
+    function appendMissingLibrarySources(entries) {
       let changed = false
 
       for (const raw of Array.isArray(entries) ? entries : []) {
@@ -281,6 +291,12 @@ export const useStoreSources = defineStore(
         sources.value.push(probe)
         changed = true
       }
+
+      return changed
+    }
+
+    function addLibrarySources(entries) {
+      const changed = appendMissingLibrarySources(entries)
 
       if (changed) {
         saveStore()

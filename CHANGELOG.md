@@ -4,6 +4,14 @@ Die letzten 15 Commits – jeweils mit Commit-Nachricht und optionaler Kurz-Erkl
 
 ## Letzte 15 Commits
 
+<!-- hgc-commit:ff86dd9b91514a9354f6f3b88e80d33e21a7747d -->
+### V0.8.0.146 · 01.01.2027
+PUBLIC LICENCE - PRE RELEASE ALPHA 01.01.2027 00:42
+
+<!-- hgc-commit:05997edd9a4952b2f1b562ee6457d57aa8414ab5 -->
+### V0.8.0.145 · 01.01.2027
+Buffs for nutrient tracker + xp stats // Leaflet /maps demo // multi audio- / video-player feature & toggle // DJ-Mode v0.1 für audio player // Audio Spektrograph
+
 <!-- hgc-commit:ad50c9c1d1ce44d7a1ad7490237b0c7d45a83c51 -->
 ### V0.8.0.144 · 29.12.2026
 Workout Builder & Videos triggering "Fire"-Buff, Workout Summary Overlay // changelog overhaul*
@@ -100,23 +108,4 @@ Auto Backup, Auto-Sync to Local, Settings Menu Overhaul, Sources Page Overhaul
 - Auto-Backup und Auto-Sync auf lokale Ordner ausgeweitet.
 - Einstellungsmenü neu strukturiert; Quellen-Seite mit Suche, Kategorien und Lock überarbeitet.
 - Video-Mini-Player und Player-Menüs angepasst.
-<!-- hgc-explain:end -->
-
-<!-- hgc-commit:457c3b5178b421b801e71a68f5359e036932855c -->
-### V0.8.0.131 · 15.12.2026
-File Link, video & audio & sources library overhaul, audio player overhaul
-
-<!-- hgc-explain:start -->
-- File-Link-System für Video, Audio und Quellen eingeführt (Resolver, Dialoge, Badges).
-- Bibliotheken und Audio-Player auf geteilte Wrapper/Komponenten umgestellt.
-- Skilltree-/RLG-Anbindungen an File Links und neue Player-Menüs vorbereitet.
-<!-- hgc-explain:end -->
-
-<!-- hgc-commit:fd582eaaeb8e820037a9c349c14ba024c677eba7 -->
-### V0.8.0.130 · 14.12.2026
-skilltrees overhaul v0.5
-
-<!-- hgc-explain:start -->
-- Skilltree-Overhaul v0.5: Layout-Ebenen, Hauptpfad, Fokus-Layout und Lern-Tour gefestigt.
-- Player-/Bibliotheksdetails und Darstellungsoptionen weiter vereinheitlicht.
 <!-- hgc-explain:end -->

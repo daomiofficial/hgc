@@ -697,6 +697,9 @@ const speedMenuOpen = ref(false)
 // Wiedergabe-Optionen (Mini-Toolbar) + Toolbar-Einstellungen
 const loopEnabled = ref(false)
 const isMuted = ref(false)
+// Externe Stummschaltung (Live-Mode-Capture, C-28): mutet die tatsächliche
+// Wiedergabe, ohne den Nutzer-Mute-State (`isMuted`/`volumeLevel`) zu ändern.
+const externalMuted = ref(false)
 const controlsMenuOpen = ref(false)
 const toolbarSettingsOpen = ref(false)
 
@@ -1221,10 +1224,9 @@ function handleLocalVideoReady() {
     const initialVolume = clampVolume(storeConfig.settings.volume)
 
     localVideo.value.volume = initialVolume
-    localVideo.value.muted = initialVolume === 0
-
     volumeLevel.value = Math.round(initialVolume * 100)
-    isMuted.value = localVideo.value.muted
+    isMuted.value = initialVolume === 0
+    applyOutputMute()
 
     // Mini-Player: an der übergebenen Position fortsetzen.
     applyStartTime(localVideo.value)
@@ -1671,6 +1673,15 @@ defineExpose({
   playWhenReady,
   pause,
   restart,
+  seek: seekTo,
+  setVolume: value => setVolumePercent(
+    Math.max(0, Math.min(1, Number(value) || 0)) * 100
+  ),
+  getVolume: () => (
+    isMuted.value ? 0 : Math.max(0, Math.min(1, volumeLevel.value / 100))
+  ),
+  toggleMute,
+  setExternalMuted,
   preloadOnly,
   holdControls,
   wakeControls: handleUserInteraction,
@@ -1720,7 +1731,10 @@ function getPlaybackState() {
   return {
     currentTime: Number.isFinite(time) ? time : 0,
     playing: isPlaying.value,
-    duration: duration.value
+    duration: duration.value,
+    volume: isMuted.value
+      ? 0
+      : Math.max(0, Math.min(1, volumeLevel.value / 100))
   }
 }
 
@@ -2311,6 +2325,30 @@ function seekRelativeFraction(fraction) {
  * Sprungmarke 0–9: Position = Anteil der Gesamtlänge (0 = Anfang).
  * Kurz vor dem Ende kappen, sonst springt der Player direkt auf „ended“.
  */
+/** Absoluter Sprung in Sekunden (lokal + YouTube), für gekoppelte Steuerung. */
+function seekTo(seconds) {
+  const target = Math.max(0, Number(seconds) || 0)
+
+  if (localVideo.value) {
+    const durationValue = Number(localVideo.value.duration) || 0
+
+    localVideo.value.currentTime = durationValue > 0
+      ? Math.min(durationValue - 0.05, Math.min(durationValue, target))
+      : target
+
+    return
+  }
+
+  if (youtubePlayer) {
+    const durationValue = Number(youtubePlayer.getDuration?.()) || 0
+    const next = durationValue > 0
+      ? Math.min(durationValue - 0.5, Math.min(durationValue, target))
+      : target
+
+    youtubePlayer.seekTo?.(next, true)
+  }
+}
+
 function seekToFraction(fraction) {
   const target = Math.max(0, Math.min(1, Number(fraction) || 0))
 
@@ -2343,26 +2381,57 @@ function seekToFraction(fraction) {
   }
 }
 
+function effectiveMuted() {
+  return isMuted.value || externalMuted.value
+}
+
+// Wendet den effektiven Mute-Zustand auf die tatsächliche Wiedergabe an,
+// ohne den Nutzer-Mute-State zu verändern.
+function applyOutputMute() {
+  const muted = effectiveMuted()
+
+  if (localVideo.value) {
+    localVideo.value.muted = muted
+  }
+
+  if (youtubePlayerReady && youtubePlayer) {
+    if (muted) {
+      youtubePlayer.mute()
+    } else {
+      youtubePlayer.unMute()
+    }
+  }
+}
+
+// Live-Mode (C-28): mutet das Originalvideo, solange der Capture-Wet-Pfad
+// hörbar ist; der User-Mute-State bleibt dabei unverändert.
+function setExternalMuted(muted) {
+  const next = muted === true
+
+  if (externalMuted.value === next) {
+    return
+  }
+
+  externalMuted.value = next
+  applyOutputMute()
+}
+
 function changeVolume(direction) {
   if (localVideo.value) {
     const video = localVideo.value
-
-    const currentVolume = video.muted ? 0 : video.volume
+    const currentVolume = isMuted.value ? 0 : volumeLevel.value / 100
     const nextVolume = Math.max(
       0,
       Math.min(1, currentVolume + direction * 0.05)
     )
 
     video.volume = nextVolume
-    video.muted = nextVolume === 0
 
-    isMuted.value = video.muted
+    isMuted.value = nextVolume === 0
     volumeLevel.value = Math.round(nextVolume * 100)
+    applyOutputMute()
   } else if (youtubePlayerReady && youtubePlayer) {
-    const currentVolume = youtubePlayer.isMuted()
-      ? 0
-      : youtubePlayer.getVolume()
-
+    const currentVolume = isMuted.value ? 0 : volumeLevel.value
     const nextVolume = Math.max(
       0,
       Math.min(100, currentVolume + direction * 5)
@@ -2370,18 +2439,9 @@ function changeVolume(direction) {
 
     youtubePlayer.setVolume(nextVolume)
 
-    if (nextVolume > 0 && youtubePlayer.isMuted()) {
-      youtubePlayer.unMute()
-    }
-
-    if (nextVolume === 0) {
-      youtubePlayer.mute()
-      isMuted.value = true
-    } else {
-      isMuted.value = youtubePlayer.isMuted()
-    }
-
+    isMuted.value = nextVolume === 0
     volumeLevel.value = nextVolume
+    applyOutputMute()
   } else {
     return
   }
@@ -2401,21 +2461,15 @@ function setVolumePercent(percent) {
 
   if (localVideo.value) {
     localVideo.value.volume = value / 100
-    localVideo.value.muted = value === 0
   }
 
   if (youtubePlayerReady && youtubePlayer) {
     youtubePlayer.setVolume(value)
-
-    if (value === 0) {
-      youtubePlayer.mute()
-    } else if (youtubePlayer.isMuted()) {
-      youtubePlayer.unMute()
-    }
   }
 
   volumeLevel.value = value
   isMuted.value = value === 0
+  applyOutputMute()
   persistVolume()
 }
 
@@ -2431,13 +2485,22 @@ function showVolumeOverlay() {
 
 function toggleMute() {
   if (localVideo.value) {
-    localVideo.value.muted = !localVideo.value.muted
-    isMuted.value = localVideo.value.muted
+    if (externalMuted.value) {
+      isMuted.value = !isMuted.value
+      applyOutputMute()
+    } else {
+      localVideo.value.muted = !localVideo.value.muted
+      isMuted.value = localVideo.value.muted
+    }
+
     return
   }
 
   if (youtubePlayerReady && youtubePlayer) {
-    if (youtubePlayer.isMuted()) {
+    if (externalMuted.value) {
+      isMuted.value = !isMuted.value
+      applyOutputMute()
+    } else if (youtubePlayer.isMuted()) {
       youtubePlayer.unMute()
       isMuted.value = false
     } else {
@@ -2455,6 +2518,18 @@ function toggleLoop() {
 // stummgeschaltet oder die Lautstärke geändert wird.
 function handleLocalVolumeChange() {
   if (!localVideo.value) {
+    return
+  }
+
+  if (externalMuted.value) {
+    // Externe Stummschaltung (Live-Mode) hat Vorrang; der User-Mute-State
+    // bleibt unverändert, nur eine echte Volume-Änderung wird übernommen.
+    if (!localVideo.value.muted) {
+      localVideo.value.muted = true
+    }
+
+    volumeLevel.value = Math.round(localVideo.value.volume * 100)
+    persistVolume()
     return
   }
 
@@ -2613,6 +2688,7 @@ function initializeYouTubePlayer() {
               )
 
               youtubePlayer.setVolume(initialVolume)
+              volumeLevel.value = initialVolume
 
               if (initialVolume === 0) {
                 youtubePlayer.mute()
@@ -2621,7 +2697,11 @@ function initializeYouTubePlayer() {
                 isMuted.value = Boolean(youtubePlayer.isMuted?.())
               }
 
-              volumeLevel.value = initialVolume
+              // Externe Stummschaltung (Live-Mode) sofort anwenden; ohne sie
+              // bleibt das bisherige YouTube-Startverhalten unverändert.
+              if (externalMuted.value || isMuted.value) {
+                applyOutputMute()
+              }
 
               resolve()
             },

@@ -373,6 +373,7 @@ export const useStoreMusicLibrary = defineStore(
           try {
             const migrated = await ensureOnlineLibraryMigration()
               .catch(() => false)
+            await sourcesStore.loadStore()
             const saved = await storageService.load(STORAGE_KEYS.music)
 
             if (saved) {
@@ -1028,7 +1029,7 @@ export const useStoreMusicLibrary = defineStore(
      *
      * @returns {Promise<FileSystemFileHandle|null>}
      */
-    async function getFileHandleForTrack(track) {
+    async function getFileHandleForTrack(track, {requestPermission = false} = {}) {
       if (!track?.path) {
         return null
       }
@@ -1042,7 +1043,14 @@ export const useStoreMusicLibrary = defineStore(
           return null
         }
 
-        const granted = await localFiles.refreshPermission('music')
+        let granted = await localFiles.refreshPermission('music')
+
+        // Nur beim expliziten Abspielen (User-Geste) darf der Browser-Prompt
+        // für die Ordner-Berechtigung kommen; Preload/Query fragt nur ab.
+        if (!granted && requestPermission) {
+          granted = await localFiles.connect('music')
+        }
+
         directoryPermissionGranted.value = granted
 
         if (!granted) {

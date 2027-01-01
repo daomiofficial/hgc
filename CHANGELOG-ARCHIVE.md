@@ -4,6 +4,25 @@
 
 ## Ältere Commits
 
+<!-- hgc-commit:457c3b5178b421b801e71a68f5359e036932855c -->
+### V0.8.0.131 · 15.12.2026
+File Link, video & audio & sources library overhaul, audio player overhaul
+
+<!-- hgc-explain:start -->
+- File-Link-System für Video, Audio und Quellen eingeführt (Resolver, Dialoge, Badges).
+- Bibliotheken und Audio-Player auf geteilte Wrapper/Komponenten umgestellt.
+- Skilltree-/RLG-Anbindungen an File Links und neue Player-Menüs vorbereitet.
+<!-- hgc-explain:end -->
+
+<!-- hgc-commit:fd582eaaeb8e820037a9c349c14ba024c677eba7 -->
+### V0.8.0.130 · 14.12.2026
+skilltrees overhaul v0.5
+
+<!-- hgc-explain:start -->
+- Skilltree-Overhaul v0.5: Layout-Ebenen, Hauptpfad, Fokus-Layout und Lern-Tour gefestigt.
+- Player-/Bibliotheksdetails und Darstellungsoptionen weiter vereinheitlicht.
+<!-- hgc-explain:end -->
+
 <!-- hgc-commit:7b9face05c0330d1f4894210e98a5a1f74726d2c -->
 ### V0.8.0.129 · 12.12.2026
 skilltrees overhaul v0.4

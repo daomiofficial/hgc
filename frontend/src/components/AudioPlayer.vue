@@ -72,7 +72,7 @@
 
           <AudioPlayerCloseButton
             class="audio-player__btn-dim"
-            :player="playerApi"
+            :player="closePlayerApi"
           />
           </div>
         </q-card-section>
@@ -640,7 +640,8 @@
               class="audio-player__timeline-tune"
               :class="{
                 'audio-player__timeline-tune--edge': Boolean(overlayResizeCursor),
-                'audio-player__timeline-tune--resizing': overlayResizing
+                'audio-player__timeline-tune--resizing': overlayResizing,
+                'audio-player__timeline-tune--dragging': overlayDragging
               }"
               :style="timelineTuneStyle"
               role="group"
@@ -648,8 +649,8 @@
               @pointerdown="resumeWaveform"
               @pointerdown.capture="onTimelineTunePointerDown"
               @pointermove="onTimelineTunePointerMove"
-              @pointerup="finishTimelineTuneResize"
-              @pointercancel="finishTimelineTuneResize"
+              @pointerup="finishTimelineTuneGesture"
+              @pointercancel="finishTimelineTuneGesture"
               @pointerleave="onTimelineTunePointerLeave"
               @dblclick="onTimelineTuneDoubleClick"
             >
@@ -798,6 +799,1678 @@
                   <q-tooltip :delay="300">{{ $t('audioPlayer.timelineNudgeForward') }}</q-tooltip>
                 </q-btn>
               </div>
+
+              <!-- Aktuelle Anzeigerate (Frames/s) des Canvas/Spektrographen -->
+              <div
+                v-if="showOverlaySettings && waveformRate > 0"
+                class="audio-player__timeline-rate"
+                :class="{'audio-player__timeline-rate--with-surfer': waveformViewMode === 'surfer'}"
+                :title="$t('audioPlayer.waveformRate')"
+              >
+                {{ waveformRate }} fps
+              </div>
+
+              <q-btn
+                v-if="showOverlaySettings && waveformViewMode === 'surfer'"
+                dense
+                round
+                flat
+                :ripple="false"
+                class="btn--no-hover toolbar-btn audio-player__timeline-overlay-settings audio-player__timeline-surfer-settings"
+                :class="{'audio-player__btn-menu-open': surferSettingsMenuOpen}"
+                icon="mdi-surfing"
+                :aria-label="$t('audioPlayer.waveformSurferSettings')"
+                @click.stop="surferSettingsMenuOpen = !surferSettingsMenuOpen; overlaySettingsMenuOpen = false; surferLayerMenuOpen = false"
+              >
+                <QMenuWrapper
+                  class="audio-player__dj-menu"
+                  :model-value="surferSettingsMenuOpen"
+                  no-parent-event
+                  anchor="bottom right"
+                  self="top right"
+                  @update:model-value="value => surferSettingsMenuOpen = value"
+                >
+                  <div class="audio-player__dj-settings">
+                    <div class="audio-player__spectro-panel">
+<q-expansion-item
+                      dense
+                      default-opened
+                      icon="mdi-gamepad-variant-outline"
+                      :label="$t('audioPlayer.waveformSurferSectionMode')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section">
+                          <BtnTabs
+                            v-model="surferGameMode"
+                            class="audio-player__spectro-tabs"
+                            :options="surferGameModeOptions"
+                            design="b"
+                          />
+                        </div>
+
+                        <q-toggle
+                          v-model="surferShow"
+                          :label="$t('audioPlayer.waveformSurferShow')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      default-opened
+                      icon="mdi-tune-vertical"
+                      :label="$t('audioPlayer.waveformSurferSectionBand')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-grid">
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpWidth') }}</span>
+                            <QSliderWrapper
+                              v-model="surferJumpWidth"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferJumpWidth')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="3"
+                              :max="50"
+                              :step="1"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferJumpWidth')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferJumpWidth) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpStrength') }}</span>
+                            <QSliderWrapper
+                              v-model="surferJumpStrength"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferJumpStrength')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="20"
+                              :max="300"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferJumpStrength')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferJumpStrength) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferHoldStrength') }}</span>
+                            <QSliderWrapper
+                              v-model="surferHoldStrength"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferHoldStrength')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="300"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferHoldStrength')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferHoldStrength) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferHoldDelay') }}</span>
+                            <QSliderWrapper
+                              v-model="surferHoldDelay"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferHoldDelay')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="12000"
+                              :step="50"
+                              :format-value="formatHoldDelay"
+                              :aria-label="$t('audioPlayer.waveformSurferHoldDelay')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatHoldDelay(surferHoldDelay) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferHoldFade') }}</span>
+                            <QSliderWrapper
+                              v-model="surferHoldFade"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferHoldFade')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="50"
+                              :max="12000"
+                              :step="50"
+                              :format-value="formatHoldFade"
+                              :aria-label="$t('audioPlayer.waveformSurferHoldFade')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatHoldFade(surferHoldFade) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferBounceBack') }}</span>
+                            <QSliderWrapper
+                              v-model="surferBounceBack"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferBounceBack')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0.1"
+                              :max="8"
+                              :step="0.05"
+                              :format-value="formatBounceBack"
+                              :aria-label="$t('audioPlayer.waveformSurferBounceBack')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatBounceBack(surferBounceBack) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferHoldPull') }}</span>
+                            <QSliderWrapper
+                              v-model="surferHoldPull"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferHoldPull')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="10"
+                              :max="300"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferHoldPull')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferHoldPull) }}</span>
+                          </div>
+                        </div>
+
+                        <q-toggle
+                          v-model="surferJumpRing"
+                          :label="$t('audioPlayer.waveformSurferJumpRing')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-waveform"
+                      :label="$t('audioPlayer.waveformSurferReverbSection')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <q-toggle
+                          v-model="reverbMode"
+                          :label="$t('audioPlayer.waveformSurferReverbMode')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                        <div class="audio-player__spectro-grid">
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferReverbMix') }}</span>
+                            <QSliderWrapper
+                              v-model="surferReverbMix"
+                              @dblclick="resetVisualSetting('audioPlayerDjReverbMix')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="100"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferReverbMix')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferReverbMix) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferReverbRoom') }}</span>
+                            <QSliderWrapper
+                              v-model="surferReverbRoom"
+                              @dblclick="resetVisualSetting('audioPlayerDjReverbRoom')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="100"
+                              :step="1"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferReverbRoom')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferReverbRoom) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferReverbDelay') }}</span>
+                            <QSliderWrapper
+                              v-model="surferReverbDelay"
+                              @dblclick="resetVisualSetting('audioPlayerDjReverbDelay')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="250"
+                              :step="5"
+                              :format-value="formatReverbDelay"
+                              :aria-label="$t('audioPlayer.waveformSurferReverbDelay')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatReverbDelay(surferReverbDelay) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferReverbDecay') }}</span>
+                            <QSliderWrapper
+                              v-model="surferReverbDecay"
+                              @dblclick="resetVisualSetting('audioPlayerDjReverbDecay')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0.2"
+                              :max="12"
+                              :step="0.1"
+                              :format-value="formatReverbDecay"
+                              :aria-label="$t('audioPlayer.waveformSurferReverbDecay')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatReverbDecay(surferReverbDecay) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferReverbDamping') }}</span>
+                            <QSliderWrapper
+                              v-model="surferReverbDamping"
+                              @dblclick="resetVisualSetting('audioPlayerDjReverbDamping')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="100"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferReverbDamping')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferReverbDamping) }}</span>
+                          </div>
+                        </div>
+                        <q-toggle
+                          v-model="reverbBandOnly"
+                          :label="$t('audioPlayer.waveformSurferReverbBandOnly')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                        <div class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferReverbHint') }}</div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-arrow-up-bold-outline"
+                      :label="$t('audioPlayer.waveformSurferSectionJump')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section">
+                          <div class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpForm') }}</div>
+                          <BtnTabs
+                            v-model="surferJumpForm"
+                            class="audio-player__spectro-tabs"
+                            :options="surferJumpFormOptions"
+                            design="b"
+                          />
+                        </div>
+
+                        <div class="audio-player__spectro-grid">
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpAttack') }}</span>
+                            <QSliderWrapper
+                              v-model="surferJumpAttack"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferJumpAttack')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="10"
+                              :max="1000"
+                              :step="5"
+                              :format-value="formatJumpMs"
+                              :aria-label="$t('audioPlayer.waveformSurferJumpAttack')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatJumpMs(surferJumpAttack) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpDuration') }}</span>
+                            <QSliderWrapper
+                              v-model="surferJumpDuration"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferJumpDuration')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="400"
+                              :max="12000"
+                              :step="50"
+                              :format-value="formatJumpDuration"
+                              :aria-label="$t('audioPlayer.waveformSurferJumpDuration')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatJumpDuration(surferJumpDuration) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpFalloff') }}</span>
+                            <QSliderWrapper
+                              v-model="surferJumpFalloff"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferJumpFalloff')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0.5"
+                              :max="6"
+                              :step="0.05"
+                              :format-value="formatJumpFalloff"
+                              :aria-label="$t('audioPlayer.waveformSurferJumpFalloff')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatJumpFalloff(surferJumpFalloff) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpStacks') }}</span>
+                            <QSliderWrapper
+                              v-model="surferJumpStacks"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferJumpStacks')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="1"
+                              :max="8"
+                              :step="1"
+                              :format-value="formatJumpStacks"
+                              :aria-label="$t('audioPlayer.waveformSurferJumpStacks')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatJumpStacks(surferJumpStacks) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferJumpHop') }}</span>
+                            <QSliderWrapper
+                              v-model="surferJumpHop"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferJumpHop')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="200"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferJumpHop')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferJumpHop) }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-eye-outline"
+                      :label="$t('audioPlayer.waveformSurferSectionLook')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section">
+                          <div class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferDesign') }}</div>
+                          <BtnTabs
+                            v-model="surferStyle"
+                            class="audio-player__spectro-tabs"
+                            :options="surferStyleOptions"
+                            design="b"
+                          />
+                        </div>
+
+                        <div class="audio-player__spectro-section">
+                          <div class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferPosition') }}</div>
+                          <BtnTabs
+                            v-model="surferPosition"
+                            class="audio-player__spectro-tabs"
+                            :options="surferPositionOptions"
+                            design="b"
+                          />
+                        </div>
+
+                        <div class="audio-player__spectro-grid">
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferSmoothing') }}</span>
+                            <QSliderWrapper
+                              v-model="surferSmoothing"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferSmoothing')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="100"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferSmoothing')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferSmoothing) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferSize') }}</span>
+                            <QSliderWrapper
+                              v-model="surferSize"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferSize')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0.6"
+                              :max="1.6"
+                              :step="0.05"
+                              :format-value="formatSurferSize"
+                              :aria-label="$t('audioPlayer.waveformSurferSize')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSurferSize(surferSize) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferTrail') }}</span>
+                            <QSliderWrapper
+                              v-model="surferTrail"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferTrail')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="100"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferTrail')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferTrail) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferFade') }}</span>
+                            <QSliderWrapper
+                              v-model="surferFade"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferFade')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0.2"
+                              :max="2.5"
+                              :step="0.05"
+                              :format-value="formatPerspectiveFade"
+                              :aria-label="$t('audioPlayer.waveformSurferFade')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatPerspectiveFade(surferFade) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferTerrainX') }}</span>
+                            <QSliderWrapper
+                              v-model="surferTerrainSmoothX"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferTerrainSmoothX')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="100"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferTerrainX')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferTerrainSmoothX) }}</span>
+                          </div>
+
+                          <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                            <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferTerrainY') }}</span>
+                            <QSliderWrapper
+                              v-model="surferTerrainSmoothY"
+                              @dblclick="resetVisualSetting('audioPlayerDjSurferTerrainSmoothY')"
+                              compact
+                              class="audio-player__spectro-slider"
+                              :min="0"
+                              :max="100"
+                              :step="5"
+                              :format-value="formatSmoothPercent"
+                              :aria-label="$t('audioPlayer.waveformSurferTerrainY')"
+                            />
+                            <span class="audio-player__speed-value">{{ formatSmoothPercent(surferTerrainSmoothY) }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-keyboard-outline"
+                      :label="$t('audioPlayer.waveformSurferKeybinds')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+<div class="audio-player__keybind-list">
+                        <div class="audio-player__keybind-row">
+                          <q-toggle
+                            v-model="surferKeybindFocus"
+                            :label="$t('audioPlayer.waveformSurferKeybindFocus')"
+                            dense
+                            color="primary"
+                            class="audio-player__spectro-toggle"
+                          />
+                          <q-tooltip>{{ $t('audioPlayer.keybindFocusHint') }}</q-tooltip>
+                        </div>
+
+                        <template v-if="surferGameMode === 'surfer'">
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindTempoUp"
+                              :label="$t('audioPlayer.keybindTempoUp')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindTempoUpHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindTempoDown"
+                              :label="$t('audioPlayer.keybindTempoDown')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindTempoDownHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindSurferLeft"
+                              :label="$t('audioPlayer.keybindSurferLeft')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindSurferLeftHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindSurferRight"
+                              :label="$t('audioPlayer.keybindSurferRight')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindSurferRightHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindJump"
+                              :label="$t('audioPlayer.keybindJump')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindJumpHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindReverb"
+                              :label="$t('audioPlayer.keybindReverb')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindReverbHint') }}</q-tooltip>
+                          </div>
+                        </template>
+
+                        <template v-else>
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindEqLowUp"
+                              :label="$t('audioPlayer.keybindEqLowUp')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindEqLowUpHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindEqLowDown"
+                              :label="$t('audioPlayer.keybindEqLowDown')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindEqLowDownHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindEqMidUp"
+                              :label="$t('audioPlayer.keybindEqMidUp')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindEqMidUpHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindEqMidDown"
+                              :label="$t('audioPlayer.keybindEqMidDown')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindEqMidDownHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindEqHighUp"
+                              :label="$t('audioPlayer.keybindEqHighUp')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindEqHighUpHint') }}</q-tooltip>
+                          </div>
+
+                          <div class="audio-player__keybind-row">
+                            <q-checkbox
+                              v-model="keybindEqHighDown"
+                              :label="$t('audioPlayer.keybindEqHighDown')"
+                              dense
+                              color="primary"
+                            />
+                            <q-tooltip>{{ $t('audioPlayer.keybindEqHighDownHint') }}</q-tooltip>
+                          </div>
+                        </template>
+
+                        <div class="audio-player__keybind-row">
+                          <q-checkbox
+                            v-model="keybindFullscreen"
+                            :label="$t('audioPlayer.keybindFullscreen')"
+                            dense
+                            color="primary"
+                          />
+                          <q-tooltip>{{ $t('audioPlayer.keybindFullscreenHint') }}</q-tooltip>
+                        </div>
+
+                        <div class="audio-player__keybind-row">
+                          <q-checkbox
+                            v-model="keybindReset"
+                            :label="$t('audioPlayer.keybindReset')"
+                            dense
+                            color="primary"
+                          />
+                          <q-tooltip>{{ $t('audioPlayer.keybindResetHint') }}</q-tooltip>
+                        </div>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    </div>
+                  </div>
+                </QMenuWrapper>
+                <q-tooltip>{{ $t('audioPlayer.waveformSurferSettings') }}</q-tooltip>
+              </q-btn>
+
+              <q-btn
+                v-if="showOverlaySettings && waveformViewMode === 'surfer'"
+                dense
+                round
+                flat
+                :ripple="false"
+                class="btn--no-hover toolbar-btn audio-player__timeline-overlay-settings audio-player__timeline-layers-settings"
+                :class="{'audio-player__btn-menu-open': surferLayerMenuOpen}"
+                icon="mdi-layers-outline"
+                :aria-label="$t('audioPlayer.waveformSurferLayers')"
+                @click.stop="surferLayerMenuOpen = !surferLayerMenuOpen; overlaySettingsMenuOpen = false; surferSettingsMenuOpen = false"
+              >
+                <QMenuWrapper
+                  class="audio-player__surfer-layers-menu"
+                  :model-value="surferLayerMenuOpen"
+                  no-parent-event
+                  anchor="bottom right"
+                  self="top right"
+                  @update:model-value="value => surferLayerMenuOpen = value"
+                >
+                  <template #header>
+                    <div class="audio-player__layers-header">
+                      <div class="audio-player__layers-header-title">
+                        <q-icon name="mdi-layers-outline" size="16px" />
+                        <span>{{ $t('audioPlayer.waveformSurferLayers') }}</span>
+                      </div>
+                      <span class="audio-player__layers-count">{{ activeSurferLayerCount }}/3</span>
+                    </div>
+                  </template>
+
+                  <q-list dense class="audio-player__layer-list">
+                    <q-item
+                      clickable
+                      class="audio-player__layer-item"
+                      :active="surferLayerLive"
+                      active-class="audio-player__layer-item--active"
+                      @click.stop="surferLayerLive = !surferLayerLive"
+                    >
+                      <q-item-section avatar>
+                        <span class="audio-player__layer-icon audio-player__layer-icon--live">
+                          <q-icon name="mdi-chart-line" size="18px" />
+                        </span>
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>{{ $t('audioPlayer.waveformSurferLayerLive') }}</q-item-label>
+                        <q-item-label caption>{{ $t('audioPlayer.waveformSurferLayerLiveHint') }}</q-item-label>
+                      </q-item-section>
+                      <q-item-section side>
+                        <q-icon
+                          :name="surferLayerLive ? 'mdi-check-circle' : 'mdi-circle-outline'"
+                          class="audio-player__layer-check"
+                        />
+                      </q-item-section>
+                    </q-item>
+
+                    <q-item
+                      clickable
+                      class="audio-player__layer-item"
+                      :active="surferLayerBase"
+                      active-class="audio-player__layer-item--active"
+                      @click.stop="surferLayerBase = !surferLayerBase"
+                    >
+                      <q-item-section avatar>
+                        <span class="audio-player__layer-icon audio-player__layer-icon--base">
+                          <q-icon name="mdi-chart-areaspline" size="18px" />
+                        </span>
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>{{ $t('audioPlayer.waveformSurferLayerBase') }}</q-item-label>
+                        <q-item-label caption>{{ $t('audioPlayer.waveformSurferLayerBaseHint') }}</q-item-label>
+                      </q-item-section>
+                      <q-item-section side>
+                        <q-icon
+                          :name="surferLayerBase ? 'mdi-check-circle' : 'mdi-circle-outline'"
+                          class="audio-player__layer-check"
+                        />
+                      </q-item-section>
+                    </q-item>
+
+                    <q-item
+                      clickable
+                      class="audio-player__layer-item"
+                      :active="surferLayerDifference"
+                      active-class="audio-player__layer-item--active"
+                      @click.stop="surferLayerDifference = !surferLayerDifference"
+                    >
+                      <q-item-section avatar>
+                        <span class="audio-player__layer-icon audio-player__layer-icon--difference">
+                          <q-icon name="mdi-chart-histogram" size="18px" />
+                        </span>
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>{{ $t('audioPlayer.waveformSurferLayerDifference') }}</q-item-label>
+                        <q-item-label caption>{{ $t('audioPlayer.waveformSurferLayerDifferenceHint') }}</q-item-label>
+                      </q-item-section>
+                      <q-item-section side>
+                        <q-icon
+                          :name="surferLayerDifference ? 'mdi-check-circle' : 'mdi-circle-outline'"
+                          class="audio-player__layer-check"
+                        />
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+
+                  <q-separator />
+
+                  <div class="audio-player__layer-opacity audio-player__spectro-section--slider">
+                    <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSurferLayerOpacity') }}</span>
+                    <QSliderWrapper
+                      v-model="surferLayerOpacity"
+                      @dblclick="resetVisualSetting('audioPlayerDjSurferLayerOpacity')"
+                      compact
+                      class="audio-player__spectro-slider"
+                      :min="10"
+                      :max="100"
+                      :step="5"
+                      :format-value="formatSmoothPercent"
+                      :aria-label="$t('audioPlayer.waveformSurferLayerOpacity')"
+                    />
+                    <span class="audio-player__speed-value">{{ formatSmoothPercent(surferLayerOpacity) }}</span>
+                  </div>
+                </QMenuWrapper>
+                <q-tooltip>{{ $t('audioPlayer.waveformSurferLayers') }}</q-tooltip>
+              </q-btn>
+
+              <!-- Zusatz-Einstellungen unten rechts (erst ab Statistik-Größe) -->
+              <q-btn
+                v-if="showOverlaySettings"
+                dense
+                round
+                flat
+                :ripple="false"
+                class="btn--no-hover toolbar-btn audio-player__timeline-overlay-settings"
+                :class="{'audio-player__btn-menu-open': overlaySettingsMenuOpen}"
+                icon="mdi-cog-outline"
+                :aria-label="$t('audioPlayer.waveformSettings')"
+                @click.stop="overlaySettingsMenuOpen = !overlaySettingsMenuOpen; surferSettingsMenuOpen = false; surferLayerMenuOpen = false"
+              >
+                <QMenuWrapper
+                  class="audio-player__dj-menu"
+                  :model-value="overlaySettingsMenuOpen"
+                  no-parent-event
+                  anchor="bottom right"
+                  self="top right"
+                  @update:model-value="value => overlaySettingsMenuOpen = value"
+                >
+                  <template #header>
+                    <div class="audio-player__dj-view-header">
+                      <BtnTabs
+                        v-model="waveformViewSelection"
+                        class="audio-player__dj-view-tabs"
+                        :options="waveformViewOptions"
+                        design="b"
+                      />
+                    </div>
+                  </template>
+
+                  <div class="audio-player__dj-settings">
+                    <div
+                      class="audio-player__live-mode"
+                      :class="{'audio-player__live-mode--active': liveMode}"
+                    >
+                    <div class="audio-player__live-mode-main">
+                      <div class="audio-player__live-mode-title">
+                        <q-icon name="mdi-lightning-bolt" size="18px" />
+                        <span>{{ $t('audioPlayer.liveMode') }}</span>
+                      </div>
+                      <q-toggle
+                        v-model="liveMode"
+                        dense
+                        color="primary"
+                        class="audio-player__live-mode-toggle"
+                        :aria-label="$t('audioPlayer.liveMode')"
+                      />
+                    </div>
+                    <div class="audio-player__live-mode-hint">
+                      {{ $t('audioPlayer.liveModeHint') }}
+                    </div>
+
+                    <q-expansion-item
+                      v-if="liveMode"
+                      dense
+                      icon="mdi-tune-vertical"
+                      :label="$t('audioPlayer.liveModeControls')"
+                      class="audio-player__live-mode-expander"
+                    >
+                      <div class="audio-player__expander-body audio-player__live-mode-controls">
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.liveClipLimit') }}</span>
+                          <QSliderWrapper
+                            v-model="liveClipLimit"
+                            @dblclick="resetVisualSetting('audioPlayerDjLiveClipLimit')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0"
+                            :max="100"
+                            :step="5"
+                            :format-value="formatSmoothPercent"
+                            :aria-label="$t('audioPlayer.liveClipLimit')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatSmoothPercent(liveClipLimit) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.liveOverdrive') }}</span>
+                          <QSliderWrapper
+                            v-model="liveOverdrive"
+                            @dblclick="resetVisualSetting('audioPlayerDjLiveOverdrive')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0"
+                            :max="100"
+                            :step="5"
+                            :format-value="formatSmoothPercent"
+                            :aria-label="$t('audioPlayer.liveOverdrive')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatSmoothPercent(liveOverdrive) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.liveOutput') }}</span>
+                          <QSliderWrapper
+                            v-model="liveOutput"
+                            @dblclick="resetVisualSetting('audioPlayerDjLiveOutput')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="50"
+                            :max="150"
+                            :step="5"
+                            :format-value="formatSmoothPercent"
+                            :aria-label="$t('audioPlayer.liveOutput')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatSmoothPercent(liveOutput) }}</span>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+                    </div>
+
+                  <div
+                    v-if="waveformViewMode === 'history'"
+                    class="audio-player__spectro-panel"
+                  >
+                    <q-expansion-item
+                      dense
+                      default-opened
+                      icon="mdi-chart-areaspline"
+                      :label="$t('audioPlayer.waveformSectionGraph')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section">
+                          <div class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformScale') }}</div>
+                          <BtnTabs
+                            v-model="historyScale"
+                            class="audio-player__spectro-tabs"
+                            :options="historyScaleOptions"
+                            design="b"
+                          />
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformGain') }}</span>
+                          <QSliderWrapper
+                            v-model="historyGain"
+                            @dblclick="resetVisualSetting('audioPlayerDjHistoryGain')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0.5"
+                            :max="2"
+                            :step="0.05"
+                            :format-value="formatHistoryGain"
+                            :aria-label="$t('audioPlayer.waveformGain')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatHistoryGain(historyGain) }}</span>
+                        </div>
+
+                        <q-toggle
+                          v-model="historyHud"
+                          :label="$t('audioPlayer.waveformHud')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                        <q-toggle
+                          v-model="historySmoothing"
+                          :label="$t('audioPlayer.waveformSmoothing')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-tune-vertical"
+                      :label="$t('audioPlayer.waveformSectionQuality')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section">
+                          <div class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformResolution') }}</div>
+                          <BtnTabs
+                            v-model="historyResolution"
+                            class="audio-player__spectro-tabs"
+                            :options="historyResolutionOptions"
+                            design="b"
+                          />
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSmoothX') }}</span>
+                          <QSliderWrapper
+                            v-model="historySmoothX"
+                            @dblclick="resetVisualSetting('audioPlayerDjHistorySmoothX')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0"
+                            :max="100"
+                            :step="5"
+                            :format-value="formatSmoothPercent"
+                            :aria-label="$t('audioPlayer.waveformSmoothX')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatSmoothPercent(historySmoothX) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSmoothY') }}</span>
+                          <QSliderWrapper
+                            v-model="historySmoothY"
+                            @dblclick="resetVisualSetting('audioPlayerDjHistorySmoothY')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0"
+                            :max="100"
+                            :step="5"
+                            :format-value="formatSmoothPercent"
+                            :aria-label="$t('audioPlayer.waveformSmoothY')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatSmoothPercent(historySmoothY) }}</span>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-palette"
+                      :label="$t('audioPlayer.waveformSectionColors')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjColorSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-blur"
+                      :label="$t('audioPlayer.waveformSectionFilter')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjFilterSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-auto-fix"
+                      :label="$t('audioPlayer.waveformSectionEffects')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjEffectsSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-bookmark-multiple-outline"
+                      :label="$t('audioPlayer.waveformSectionTemplates')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjTemplatesSettings
+                          :view-mode="waveformViewMode"
+                          @apply-view="setWaveformViewMode"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-speedometer"
+                      :label="$t('audioPlayer.waveformSectionMotion')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSpeed') }}</span>
+                          <div class="audio-player__speed-row">
+                            <q-btn
+                              dense
+                              round
+                              flat
+                              :ripple="false"
+                              class="toolbar-btn audio-player__speed-btn"
+                              icon="mdi-minus"
+                              :aria-label="$t('audioPlayer.waveformSpeedDecrease')"
+                              @click.stop="stepHistorySpeed(-1)"
+                            />
+                            <QSliderWrapper
+                              v-model="historySpeed"
+                              @dblclick="resetVisualSetting('audioPlayerDjHistorySpeed')"
+                              compact
+                              class="audio-player__speed-slider"
+                              :min="0.5"
+                              :max="3"
+                              :step="0.05"
+                              :format-value="formatHistorySpeed"
+                              :aria-label="$t('audioPlayer.waveformSpeed')"
+                            />
+                            <q-btn
+                              dense
+                              round
+                              flat
+                              :ripple="false"
+                              class="toolbar-btn audio-player__speed-btn"
+                              icon="mdi-plus"
+                              :aria-label="$t('audioPlayer.waveformSpeedIncrease')"
+                              @click.stop="stepHistorySpeed(1)"
+                            />
+                          </div>
+                          <span class="audio-player__speed-value">{{ formatHistorySpeed(historySpeed) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformFps') }}</span>
+                          <QSliderWrapper
+                            v-model="canvasFps"
+                            @dblclick="resetVisualSetting('audioPlayerDjCanvasFps')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="1"
+                            :max="120"
+                            :step="1"
+                            :format-value="formatCanvasFps"
+                            :aria-label="$t('audioPlayer.waveformFps')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatCanvasFps(canvasFps) }}</span>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-separator class="q-my-sm" />
+
+                    <q-btn
+                      dense
+                      flat
+                      no-caps
+                      color="primary"
+                      icon="mdi-restore"
+                      class="full-width audio-player__spectro-reset"
+                      :label="$t('audioPlayer.waveformReset')"
+                      @click.stop="resetSpectroSettings"
+                    />
+                  </div>
+
+                  <div
+                    v-else-if="waveformViewMode === 'perspective' || waveformViewMode === 'surfer'"
+                    class="audio-player__spectro-panel"
+                  >
+                    
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-image-filter-hdr"
+                      :label="$t('audioPlayer.waveformSectionLandscape')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformLandscapeSampling') }}</span>
+                          <QSliderWrapper
+                            v-model="landscapeFftExp"
+                            @dblclick="resetVisualSetting('audioPlayerDjLandscapeFftExp')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="7"
+                            :max="11"
+                            :step="1"
+                            :format-value="formatLandscapeFft"
+                            :aria-label="$t('audioPlayer.waveformLandscapeSampling')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatLandscapeFft(landscapeFftExp) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformLandscapePaintRate') }}</span>
+                          <QSliderWrapper
+                            v-model="landscapePaintRate"
+                            @dblclick="resetVisualSetting('audioPlayerDjLandscapePaintRate')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="1"
+                            :max="60"
+                            :step="1"
+                            :format-value="formatCanvasFps"
+                            :aria-label="$t('audioPlayer.waveformLandscapePaintRate')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatCanvasFps(landscapePaintRate) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformLandscapeBlur') }}</span>
+                          <QSliderWrapper
+                            v-model="landscapeBlur"
+                            @dblclick="resetVisualSetting('audioPlayerDjLandscapeBlur')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0"
+                            :max="12"
+                            :step="0.5"
+                            :format-value="formatLandscapeBlur"
+                            :aria-label="$t('audioPlayer.waveformLandscapeBlur')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatLandscapeBlur(landscapeBlur) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformLandscapeOverlap') }}</span>
+                          <QSliderWrapper
+                            v-model="landscapeOverlap"
+                            @dblclick="resetVisualSetting('audioPlayerDjLandscapeOverlap')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0"
+                            :max="100"
+                            :step="5"
+                            :format-value="formatSmoothPercent"
+                            :aria-label="$t('audioPlayer.waveformLandscapeOverlap')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatSmoothPercent(landscapeOverlap) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformLandscapeOverlay') }}</span>
+                          <QSliderWrapper
+                            v-model="landscapeOverlay"
+                            @dblclick="resetVisualSetting('audioPlayerDjLandscapeOverlay')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0"
+                            :max="200"
+                            :step="5"
+                            :format-value="formatSmoothPercent"
+                            :aria-label="$t('audioPlayer.waveformLandscapeOverlay')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatSmoothPercent(landscapeOverlay) }}</span>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      :default-opened="waveformViewMode === 'perspective'"
+                      icon="mdi-cube-outline"
+                      :label="$t('audioPlayer.waveformSectionGraph')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformGain') }}</span>
+                          <QSliderWrapper
+                            v-model="perspectiveGain"
+                            @dblclick="resetVisualSetting('audioPlayerDjPerspectiveGain')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0.5"
+                            :max="2"
+                            :step="0.05"
+                            :format-value="formatHistoryGain"
+                            :aria-label="$t('audioPlayer.waveformGain')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatHistoryGain(perspectiveGain) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformDepth') }}</span>
+                          <QSliderWrapper
+                            v-model="perspectiveDepth"
+                            @dblclick="resetVisualSetting('audioPlayerDjPerspectiveDepth')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="24"
+                            :max="96"
+                            :step="4"
+                            :format-value="formatPerspectiveDepth"
+                            :aria-label="$t('audioPlayer.waveformDepth')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatPerspectiveDepth(perspectiveDepth) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformPerspectiveSpread') }}</span>
+                          <QSliderWrapper
+                            v-model="perspectiveSpread"
+                            @dblclick="resetVisualSetting('audioPlayerDjPerspectiveSpread')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0.15"
+                            :max="0.8"
+                            :step="0.01"
+                            :format-value="formatPerspectiveSpread"
+                            :aria-label="$t('audioPlayer.waveformPerspectiveSpread')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatPerspectiveSpread(perspectiveSpread) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformPerspectiveHeight') }}</span>
+                          <QSliderWrapper
+                            v-model="perspectiveHeight"
+                            @dblclick="resetVisualSetting('audioPlayerDjPerspectiveHeight')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0.15"
+                            :max="0.9"
+                            :step="0.01"
+                            :format-value="formatPerspectiveSpread"
+                            :aria-label="$t('audioPlayer.waveformPerspectiveHeight')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatPerspectiveSpread(perspectiveHeight) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformPerspectiveArc') }}</span>
+                          <QSliderWrapper
+                            v-model="perspectiveArc"
+                            @dblclick="resetVisualSetting('audioPlayerDjPerspectiveArc')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="-1"
+                            :max="1"
+                            :step="0.05"
+                            :format-value="formatPerspectiveArc"
+                            :aria-label="$t('audioPlayer.waveformPerspectiveArc')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatPerspectiveArc(perspectiveArc) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformPerspectiveAngle') }}</span>
+                          <QSliderWrapper
+                            v-model="perspectiveAngle"
+                            @dblclick="resetVisualSetting('audioPlayerDjPerspectiveAngle')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="-45"
+                            :max="45"
+                            :step="1"
+                            :format-value="formatPerspectiveAngle"
+                            :aria-label="$t('audioPlayer.waveformPerspectiveAngle')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatPerspectiveAngle(perspectiveAngle) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformPerspectiveFade') }}</span>
+                          <QSliderWrapper
+                            v-model="perspectiveFade"
+                            @dblclick="resetVisualSetting('audioPlayerDjPerspectiveFade')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0.2"
+                            :max="2.5"
+                            :step="0.05"
+                            :format-value="formatPerspectiveFade"
+                            :aria-label="$t('audioPlayer.waveformPerspectiveFade')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatPerspectiveFade(perspectiveFade) }}</span>
+                        </div>
+
+                        <q-toggle
+                          v-model="perspectiveFill"
+                          :label="$t('audioPlayer.waveformPerspectiveFill')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                        <q-toggle
+                          v-model="perspectiveSmoothing"
+                          :label="$t('audioPlayer.waveformSmoothing')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-palette"
+                      :label="$t('audioPlayer.waveformSectionColors')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjColorSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-blur"
+                      :label="$t('audioPlayer.waveformSectionFilter')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjFilterSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-auto-fix"
+                      :label="$t('audioPlayer.waveformSectionEffects')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjEffectsSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-bookmark-multiple-outline"
+                      :label="$t('audioPlayer.waveformSectionTemplates')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjTemplatesSettings
+                          :view-mode="waveformViewMode"
+                          @apply-view="setWaveformViewMode"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-speedometer"
+                      :label="$t('audioPlayer.waveformSectionMotion')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformSpeed') }}</span>
+                          <div class="audio-player__speed-row">
+                            <q-btn
+                              dense
+                              round
+                              flat
+                              :ripple="false"
+                              class="toolbar-btn audio-player__speed-btn"
+                              icon="mdi-minus"
+                              :aria-label="$t('audioPlayer.waveformSpeedDecrease')"
+                              @click.stop="stepHistorySpeed(-1)"
+                            />
+                            <QSliderWrapper
+                              v-model="historySpeed"
+                              @dblclick="resetVisualSetting('audioPlayerDjHistorySpeed')"
+                              compact
+                              class="audio-player__speed-slider"
+                              :min="0.5"
+                              :max="3"
+                              :step="0.05"
+                              :format-value="formatHistorySpeed"
+                              :aria-label="$t('audioPlayer.waveformSpeed')"
+                            />
+                            <q-btn
+                              dense
+                              round
+                              flat
+                              :ripple="false"
+                              class="toolbar-btn audio-player__speed-btn"
+                              icon="mdi-plus"
+                              :aria-label="$t('audioPlayer.waveformSpeedIncrease')"
+                              @click.stop="stepHistorySpeed(1)"
+                            />
+                          </div>
+                          <span class="audio-player__speed-value">{{ formatHistorySpeed(historySpeed) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformFps') }}</span>
+                          <QSliderWrapper
+                            v-model="canvasFps"
+                            @dblclick="resetVisualSetting('audioPlayerDjCanvasFps')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="1"
+                            :max="120"
+                            :step="1"
+                            :format-value="formatCanvasFps"
+                            :aria-label="$t('audioPlayer.waveformFps')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatCanvasFps(canvasFps) }}</span>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-separator class="q-my-sm" />
+
+                    <q-btn
+                      dense
+                      flat
+                      no-caps
+                      color="primary"
+                      icon="mdi-restore"
+                      class="full-width audio-player__spectro-reset"
+                      :label="$t('audioPlayer.waveformResetPerspective')"
+                      @click.stop="resetPerspectiveSettings"
+                    />
+                  </div>
+
+                  <div
+                    v-else
+                    class="audio-player__spectro-panel"
+                  >
+                    <q-expansion-item
+                      dense
+                      default-opened
+                      icon="mdi-chart-line"
+                      :label="$t('audioPlayer.waveformSectionGraph')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformGain') }}</span>
+                          <QSliderWrapper
+                            v-model="liveGain"
+                            @dblclick="resetVisualSetting('audioPlayerDjLiveGain')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0.5"
+                            :max="2"
+                            :step="0.05"
+                            :format-value="formatHistoryGain"
+                            :aria-label="$t('audioPlayer.waveformGain')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatHistoryGain(liveGain) }}</span>
+                        </div>
+
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformLineWidth') }}</span>
+                          <QSliderWrapper
+                            v-model="liveLineWidth"
+                            @dblclick="resetVisualSetting('audioPlayerDjLiveLineWidth')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="0.8"
+                            :max="3"
+                            :step="0.1"
+                            :format-value="formatLiveLineWidth"
+                            :aria-label="$t('audioPlayer.waveformLineWidth')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatLiveLineWidth(liveLineWidth) }}</span>
+                        </div>
+
+                        <q-toggle
+                          v-model="liveGlow"
+                          :label="$t('audioPlayer.waveformGlow')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                        <q-toggle
+                          v-model="liveSmoothing"
+                          :label="$t('audioPlayer.waveformSmoothing')"
+                          dense
+                          color="primary"
+                          class="audio-player__spectro-toggle"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-palette"
+                      :label="$t('audioPlayer.waveformSectionColors')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjColorSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-blur"
+                      :label="$t('audioPlayer.waveformSectionFilter')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjFilterSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-auto-fix"
+                      :label="$t('audioPlayer.waveformSectionEffects')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjEffectsSettings />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-bookmark-multiple-outline"
+                      :label="$t('audioPlayer.waveformSectionTemplates')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <AudioDjTemplatesSettings
+                          :view-mode="waveformViewMode"
+                          @apply-view="setWaveformViewMode"
+                        />
+                      </div>
+                    </q-expansion-item>
+
+                    <q-expansion-item
+                      dense
+                      icon="mdi-speedometer"
+                      :label="$t('audioPlayer.waveformSectionMotion')"
+                      class="audio-player__expander"
+                    >
+                      <div class="audio-player__expander-body">
+                        <div class="audio-player__spectro-section audio-player__spectro-section--slider">
+                          <span class="audio-player__spectro-heading">{{ $t('audioPlayer.waveformFps') }}</span>
+                          <QSliderWrapper
+                            v-model="canvasFps"
+                            @dblclick="resetVisualSetting('audioPlayerDjCanvasFps')"
+                            compact
+                            class="audio-player__spectro-slider"
+                            :min="1"
+                            :max="120"
+                            :step="1"
+                            :format-value="formatCanvasFps"
+                            :aria-label="$t('audioPlayer.waveformFps')"
+                          />
+                          <span class="audio-player__speed-value">{{ formatCanvasFps(canvasFps) }}</span>
+                        </div>
+                      </div>
+                    </q-expansion-item>
+
+                    <q-separator class="q-my-sm" />
+
+                    <q-btn
+                      dense
+                      flat
+                      no-caps
+                      color="primary"
+                      icon="mdi-restore"
+                      class="full-width audio-player__spectro-reset"
+                      :label="$t('audioPlayer.waveformResetLive')"
+                      @click.stop="resetLiveSettings"
+                    />
+                  </div>
+                  </div>
+                </QMenuWrapper>
+                <q-tooltip>{{ $t('audioPlayer.waveformSettings') }}</q-tooltip>
+              </q-btn>
             </div>
           </Teleport>
 
@@ -965,7 +2638,7 @@
           <!-- Close: nur Leiste ausblenden oder Player stoppen -->
           <AudioPlayerCloseButton
             class="audio-player__btn-dim"
-            :player="playerApi"
+            :player="closePlayerApi"
           />
           </div>
           </div>
@@ -982,6 +2655,10 @@ import {useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {
+  setVideoAudioCaptureLive,
+  useVideoAudioCapture
+} from '@/composables/useVideoAudioCapture'
 import {
   isMediaShortcutBlockedTarget,
   useMediaFocus
@@ -1000,6 +2677,10 @@ import BtnTabs from '@/components/button/BtnTabs.vue'
 import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QSliderWrapper from '@/components/general/QSliderWrapper.vue'
+import AudioDjColorSettings from '@/components/music/AudioDjColorSettings.vue'
+import AudioDjFilterSettings from '@/components/music/AudioDjFilterSettings.vue'
+import AudioDjEffectsSettings from '@/components/music/AudioDjEffectsSettings.vue'
+import AudioDjTemplatesSettings from '@/components/music/AudioDjTemplatesSettings.vue'
 import {formatTimestamp} from '@/utils/timeUtils'
 import AudioPlayerCloseButton from '@/components/music/AudioPlayerCloseButton.vue'
 import {
@@ -1072,36 +2753,235 @@ const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 const primaryPlayerApi = isLayerPlayer.value ? null : useMusicPlayer()
 const playerApi = props.player ?? primaryPlayerApi
 
+// Gekoppelter Video-Live-Audio-Modus: der Audio-Player wird zur
+// Steueroberfläche des YouTube-/Video-Players (Play/Pause, Seek, Titel,
+// Fortschritt, Lautstärke, DJ-Visualizer); Audio bleibt die Capture-Quelle.
 const {
-  isPlayerVisible,
-  isPlaying,
-  currentTrack,
-  queue,
-  queueIndex,
-  queueLabel,
-  volume,
-  error,
-  isLooping,
-  playbackRate,
-  hasTrack,
-  hasNext,
-  hasPrevious,
-  togglePlay,
-  next,
-  previous,
-  toggleMute,
-  toggleLoop,
-  seek,
-  currentTime,
-  playFile,
-  playQueue,
-  queueOrigin,
+  isCapturing: isVideoAudioCapturing,
+  captureTitle: linkedVideoCaptureTitle,
+  linkedTime,
+  linkedDuration,
+  linkedPlaying,
+  linkedVolume,
+  stopCapture: stopLinkedVideoCapture,
+  toggleLinkedPlayback,
+  seekLinkedPlayback,
+  setLinkedVolume,
+  toggleLinkedMute,
+  getAnalyser: getLinkedAnalyser,
+  getLeftAnalyser: getLinkedLeftAnalyser,
+  getRightAnalyser: getLinkedRightAnalyser,
+  resumeCapture: resumeLinkedCapture
+} = useVideoAudioCapture()
+
+const {
+  isPlayerVisible: localIsPlayerVisible,
+  isPlaying: localIsPlaying,
+  currentTrack: localCurrentTrack,
+  queue: localQueue,
+  queueIndex: localQueueIndex,
+  queueLabel: localQueueLabel,
+  volume: localVolume,
+  error: localError,
+  isLooping: localIsLooping,
+  playbackRate: localPlaybackRate,
+  hasTrack: localHasTrack,
+  hasNext: localHasNext,
+  hasPrevious: localHasPrevious,
+  togglePlay: localTogglePlay,
+  next: localNext,
+  previous: localPrevious,
+  toggleMute: localToggleMute,
+  toggleLoop: localToggleLoop,
+  seek: localSeek,
+  currentTime: localCurrentTime,
+  duration: localDuration,
+  playFile: localPlayFile,
+  playQueue: localPlayQueue,
+  preloadCurrentTrack: localPreloadCurrentTrack,
+  queueOrigin: localQueueOrigin,
   openPlayer,
   focusPlayerRequest,
   requestQueueFocus,
-  isCurrentQueueIndex,
+  isCurrentQueueIndex: localIsCurrentQueueIndex,
   getAudioElement
 } = playerApi
+
+const isPlayerVisible = localIsPlayerVisible
+
+const linkedVideoActive = computed(
+  () => !isLayerPlayer.value &&
+    !isInline.value &&
+    isVideoAudioCapturing.value
+)
+
+const linkedVirtualTrack = computed(() => ({
+  id: '__linked_video__',
+  title: linkedVideoCaptureTitle.value || t('audioPlayer.linkedVideo.label'),
+  fileName: '',
+  artist: '',
+  video: null
+}))
+
+const isPlaying = computed(
+  () => linkedVideoActive.value ? linkedPlaying.value : localIsPlaying.value
+)
+
+const currentTrack = computed(
+  () => linkedVideoActive.value
+    ? linkedVirtualTrack.value
+    : localCurrentTrack.value
+)
+
+const queue = computed(
+  () => linkedVideoActive.value
+    ? [linkedVirtualTrack.value]
+    : localQueue.value
+)
+
+const queueIndex = computed(
+  () => linkedVideoActive.value ? 0 : localQueueIndex.value
+)
+
+const queueLabel = computed(
+  () => linkedVideoActive.value
+    ? t('audioPlayer.linkedVideo.label')
+    : localQueueLabel.value
+)
+
+const queueOrigin = computed(
+  () => linkedVideoActive.value ? 'linked' : localQueueOrigin.value
+)
+
+const error = computed(
+  () => linkedVideoActive.value ? '' : localError.value
+)
+
+const isLooping = computed(
+  () => linkedVideoActive.value ? false : localIsLooping.value
+)
+
+const hasTrack = computed(
+  () => linkedVideoActive.value ? true : localHasTrack.value
+)
+
+const hasNext = computed(
+  () => linkedVideoActive.value ? false : localHasNext.value
+)
+
+const hasPrevious = computed(
+  () => linkedVideoActive.value ? false : localHasPrevious.value
+)
+
+const playbackRate = computed({
+  get: () => linkedVideoActive.value ? 1 : localPlaybackRate.value,
+  set: value => {
+    if (!linkedVideoActive.value) {
+      localPlaybackRate.value = value
+    }
+  }
+})
+
+const volume = computed({
+  get: () => linkedVideoActive.value ? linkedVolume.value : localVolume.value,
+  set: value => {
+    if (linkedVideoActive.value) {
+      setLinkedVolume(value)
+    } else {
+      localVolume.value = value
+    }
+  }
+})
+
+const currentTime = computed(
+  () => linkedVideoActive.value ? linkedTime.value : localCurrentTime.value
+)
+
+function togglePlay() {
+  return linkedVideoActive.value ? toggleLinkedPlayback() : localTogglePlay()
+}
+
+async function next() {
+  if (linkedVideoActive.value) {
+    return false
+  }
+
+  return localNext()
+}
+
+async function previous() {
+  if (linkedVideoActive.value) {
+    return false
+  }
+
+  return localPrevious()
+}
+
+function toggleMute() {
+  if (linkedVideoActive.value) {
+    toggleLinkedMute()
+    return
+  }
+
+  localToggleMute()
+}
+
+function toggleLoop() {
+  if (linkedVideoActive.value) {
+    return
+  }
+
+  localToggleLoop()
+}
+
+function seek(seconds) {
+  if (linkedVideoActive.value) {
+    seekLinkedPlayback(seconds)
+    return
+  }
+
+  localSeek(seconds)
+}
+
+function playFile(file) {
+  if (linkedVideoActive.value) {
+    return Promise.resolve(false)
+  }
+
+  return localPlayFile(file)
+}
+
+function playQueue(...args) {
+  if (linkedVideoActive.value) {
+    return Promise.resolve(false)
+  }
+
+  return localPlayQueue(...args)
+}
+
+function preloadCurrentTrack(...args) {
+  if (linkedVideoActive.value) {
+    return undefined
+  }
+
+  return localPreloadCurrentTrack?.(...args)
+}
+
+function isCurrentQueueIndex(index, tracks) {
+  if (linkedVideoActive.value) {
+    return Number(index) === 0
+  }
+
+  return localIsCurrentQueueIndex(index, tracks)
+}
+
+const seekSource = {
+  currentTime,
+  duration: computed(
+    () => linkedVideoActive.value ? linkedDuration.value : localDuration.value
+  ),
+  seek
+}
 
 const {
   time,
@@ -1109,7 +2989,33 @@ const {
   onPan,
   onChange,
   elapsed
-} = useMusicSeek(playerApi)
+} = useMusicSeek(seekSource)
+
+const showPlayer = computed(
+  () => isInline.value ||
+    isPlayerVisible.value ||
+    linkedVideoActive.value
+)
+
+const linkedClosePlayer = {
+  stopPlayer: () => stopLinkedVideoCapture()
+}
+const closePlayerApi = computed(
+  () => linkedVideoActive.value ? linkedClosePlayer : playerApi
+)
+
+// Verknüpfung startet/endet: DJ-Canvas-Analyser entsprechend umschalten.
+watch(linkedVideoActive, active => {
+  stopWaveformDrawing()
+
+  if (active) {
+    updateLiveAudioEffects(performance.now())
+  }
+
+  if (timelineTuneOpen.value) {
+    nextTick(() => startWaveform())
+  }
+})
 
 const musicStore = useStoreMusicLibrary()
 
@@ -1136,9 +3042,96 @@ const timelineTunePinned = ref(false)
 const timelineTunePosition = ref({left: 0, top: 0})
 const pitchBend = ref(0)
 const waveformCanvasEl = ref(null)
-const WAVEFORM_VIEW_MODES = ['live', 'history', 'perspective']
+const WAVEFORM_VIEW_MODES = ['live', 'history', 'perspective', 'surfer']
 const waveformViewMode = ref('live')
+const waveformViewOptions = computed(() => [
+  {value: 'live', label: t('audioPlayer.waveformViewA')},
+  {value: 'history', label: t('audioPlayer.waveformViewB')},
+  {value: 'perspective', label: t('audioPlayer.waveformViewC')},
+  {value: 'surfer', label: t('audioPlayer.waveformViewD')}
+])
+const waveformViewSelection = computed({
+  get: () => waveformViewMode.value,
+  set: value => setWaveformViewMode(value)
+})
 const resolutionMenuOpen = ref(false)
+const overlaySettingsMenuOpen = ref(false)
+const surferSettingsMenuOpen = ref(false)
+const surferLayerMenuOpen = ref(false)
+const waveformCanvasLarge = ref(false)
+const waveformRate = ref(0)
+const showOverlaySettings = computed(
+  () => waveformCanvasLarge.value && timelineTuneOpen.value
+)
+let waveformRateWindowStart = 0
+let waveformRateMode = ''
+let waveformRateBatches = []
+
+function resetWaveformRate() {
+  waveformRate.value = 0
+  waveformRateWindowStart = 0
+  waveformRateMode = ''
+  waveformRateBatches = []
+}
+
+function recordWaveformRate(count, mode) {
+  if (!count || count <= 0) {
+    return
+  }
+
+  const now = performance.now()
+
+  if (waveformRateWindowStart === 0 || waveformRateMode !== mode) {
+    waveformRateWindowStart = now
+    waveformRateMode = mode
+    waveformRateBatches = []
+  }
+
+  waveformRateBatches.push({time: now, count})
+}
+
+/**
+ * Gleitendes 2-s-Fenster über tatsächlich ausgesendete Etappen (Spalten/
+ * Slices/Snapshots), damit die Anzeigerate auch bei sehr niedrigen oder
+ * hohen Raten den echten Durchsatz zeigt.
+ */
+function updateWaveformRateDisplay(now, mode) {
+  if (waveformRateWindowStart === 0 || waveformRateMode !== mode) {
+    waveformRateWindowStart = now
+    waveformRateMode = mode
+    waveformRateBatches = []
+    return
+  }
+
+  const cutoff = now - 2000
+
+  while (
+    waveformRateBatches.length &&
+    waveformRateBatches[0].time < cutoff
+  ) {
+    waveformRateBatches.shift()
+  }
+
+  const elapsed = now - waveformRateWindowStart
+
+  if (elapsed < 400) {
+    return
+  }
+
+  let total = 0
+
+  for (const batch of waveformRateBatches) {
+    total += batch.count
+  }
+
+  const rate = Math.round(
+    (total * 1000) / Math.max(400, Math.min(elapsed, 2000))
+  )
+
+  if (waveformRate.value !== rate) {
+    waveformRate.value = rate
+  }
+}
 let timelineTuneCloseTimer = null
 let pitchReturnFrame = null
 let pitchDragging = false
@@ -1153,13 +3146,20 @@ let waveformSource = null
 let waveformAnalyser = null
 let waveformSourceAudio = null
 let waveformFrame = null
+let waveformLastPaintAt = 0
 let waveformColor = ''
-let waveformRgb = null
+let liveTimeSnapshot = null
+let liveFrequencySnapshot = null
+let liveSnapshotAt = 0
+let effectCopyCanvas = null
+let effectCopyCtx = null
+let sparkleParticles = []
+let sparkleLastUpdate = 0
+let sparkleLastSpawn = 0
 
 // Spektrogramm-Verlauf (nur solange der Verlauf angezeigt wird im RAM):
 // Offscreen-Puffer in Display-Auflösung (wächst beim Resize mit), pro
 // Intervall rutscht eine Frequenzspalte hinein.
-const WAVEFORM_HISTORY_SECONDS = 7
 const WAVEFORM_HISTORY_MIN_WIDTH = 64
 const WAVEFORM_HISTORY_MIN_HEIGHT = 32
 const WAVEFORM_AXIS_MIN_WIDTH = 380
@@ -1194,29 +3194,106 @@ let waveformHistoryCtx = null
 let waveformHistoryImage = null
 let waveformHistoryFrequency = null
 let waveformHistoryLastSample = 0
-let waveformHistoryIntervalMs = 40
+
+// Scratch-Puffer für X/Y-Glättung (Größe folgt der Pufferhöhe).
+let historyScratchHeight = 0
+let historyRawValues = null
+let historyTemporalValues = null
+let historySmoothedValues = null
+let historyPrefix = null
+let historyColumnColors = null
+let historyTemporalInitialized = false
+
+function ensureHistoryScratch(height) {
+  if (
+    historyScratchHeight === height &&
+    historyRawValues &&
+    historyTemporalValues &&
+    historySmoothedValues &&
+    historyPrefix &&
+    historyColumnColors
+  ) {
+    return
+  }
+
+  historyScratchHeight = height
+  historyRawValues = new Float32Array(height)
+  historyTemporalValues = new Float32Array(height)
+  historySmoothedValues = new Float32Array(height)
+  historyPrefix = new Float32Array(height + 1)
+  historyColumnColors = new Uint8Array(height * 4)
+  historyTemporalInitialized = false
+}
+
+function releaseHistoryScratch() {
+  historyScratchHeight = 0
+  historyRawValues = null
+  historyTemporalValues = null
+  historySmoothedValues = null
+  historyPrefix = null
+  historyColumnColors = null
+  historyTemporalInitialized = false
+}
 
 // 3D-Perspektive (dritter Canvas-Ansichtsmodus): Frequenzslices wandern von
 // vorne nach hinten, der neueste bleibt vorne fixiert.
-const WAVEFORM_PERSPECTIVE_INTERVAL = 30
-const WAVEFORM_PERSPECTIVE_SLICES = 64
 const WAVEFORM_PERSPECTIVE_BANDS = 48
 let perspectiveSlices = []
+let surferState = null
+let surferEqStates = [null, null, null]
+let surferTerrainState = null
+let surferKeyState = createSurferKeyState()
+let surferTempo = 1
+let surferEqLevels = [0, 0, 0]
+let surferLastInputAt = 0
+let surferBandRatio = 0.5
+let surferActiveRatio = 0.5
+let surferJumpPulses = []
+let surferHoldLevel = 0
+let surferHoldLastAt = 0
+let surferHoldDelayRemaining = 0
+let surferReverbDelayHeld = false
+let surferReverbDelayLevel = 0
+let surferReverbDelayLastAt = 0
+let surferReverbDelayRemaining = 0
+let reverbIrTimer = null
+let reverbIrKey = ''
+
+function createSurferKeyState() {
+  return {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    jump: false,
+    lowUp: false,
+    lowDown: false,
+    midUp: false,
+    midDown: false,
+    highUp: false,
+    highDown: false
+  }
+}
 let perspectiveLastSample = 0
 let perspectiveFrequency = null
 let perspectiveLeftFrequency = null
 let perspectiveRightFrequency = null
-let perspectiveResolvedRgb = null
 let waveformLeftAnalyser = null
 let waveformRightAnalyser = null
 let waveformStereoGain = null
+let liveAudioGraph = null
+let liveOverdriveApplied = -1
+const liveAudioParamTargets = new Map()
 
 const waveformCanvasHint = computed(() => {
   if (waveformViewMode.value === 'history') {
     return t('audioPlayer.waveformCanvasPerspectiveHint')
   }
 
-  if (waveformViewMode.value === 'perspective') {
+  if (
+    waveformViewMode.value === 'perspective' ||
+    waveformViewMode.value === 'surfer'
+  ) {
     return t('audioPlayer.waveformCanvasLiveHint')
   }
 
@@ -1246,10 +3323,30 @@ const RESIZE_CURSORS = {
 }
 const OVERLAY_MIN_WIDTH = 220
 const OVERLAY_MIN_HEIGHT = 84
+const OVERLAY_DRAG_IGNORE_SELECTOR = [
+  'canvas',
+  'button',
+  'a',
+  'input',
+  'textarea',
+  'select',
+  '[role="button"]',
+  '[role="slider"]',
+  '[contenteditable="true"]',
+  '.q-btn',
+  '.q-slider',
+  '.q-menu',
+  '.q-item',
+  '.q-checkbox',
+  '.q-toggle',
+  '.audio-player__timeline-pitch'
+].join(',')
 const overlayResizeHover = ref('')
 const overlayResizeDirection = ref('')
 const overlayResizing = ref(false)
+const overlayDragging = ref(false)
 let overlayResize = null
+let overlayDrag = null
 let lastOverlayEdgeTap = null
 
 const overlayResizeCursor = computed(
@@ -1332,6 +3429,57 @@ function resetTimelineTuneGeometry() {
   nextTick(positionTimelineTune)
 }
 
+function isTimelineTuneDragTarget(target) {
+  if (!(target instanceof Element)) {
+    return false
+  }
+
+  const el = timelineTuneEl.value
+
+  if (!el || !el.contains(target)) {
+    return false
+  }
+
+  return !target.closest(OVERLAY_DRAG_IGNORE_SELECTOR)
+}
+
+function startTimelineTuneDrag(event) {
+  const el = timelineTuneEl.value
+
+  if (!el) {
+    return
+  }
+
+  const rect = el.getBoundingClientRect()
+
+  if (rect.width <= 0 || rect.height <= 0) {
+    return
+  }
+
+  const settings = configStore.settings
+
+  event.preventDefault()
+
+  overlayDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startOffsetX: Number(settings.audioPlayerDjOverlayOffsetX) || 0,
+    startOffsetY: Number(settings.audioPlayerDjOverlayOffsetY) || 0,
+    width: rect.width,
+    height: rect.height,
+    moved: false,
+    el
+  }
+  overlayDragging.value = true
+
+  try {
+    el.setPointerCapture(event.pointerId)
+  } catch {
+    // Pointer-Capture nicht verfügbar: Events kommen trotzdem am Element an.
+  }
+}
+
 function onTimelineTunePointerDown(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) {
     return
@@ -1341,6 +3489,11 @@ function onTimelineTunePointerDown(event) {
 
   if (!direction) {
     lastOverlayEdgeTap = null
+
+    if (isTimelineTuneDragTarget(event.target)) {
+      startTimelineTuneDrag(event)
+    }
+
     return
   }
 
@@ -1457,6 +3610,42 @@ function updateTimelineTuneResize(event) {
   )
 }
 
+function updateTimelineTuneDrag(event) {
+  const drag = overlayDrag
+
+  if (!drag) {
+    return
+  }
+
+  const dx = event.clientX - drag.startX
+  const dy = event.clientY - drag.startY
+
+  if (!drag.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+    drag.moved = true
+  }
+
+  const anchor = timelineTunePosition.value
+  const settings = configStore.settings
+  const margin = 8
+  const viewportWidth = window.innerWidth || document.documentElement?.clientWidth || 0
+  const viewportHeight = window.innerHeight || document.documentElement?.clientHeight || 0
+  const rawLeft = (
+    anchor.left + drag.startOffsetX + dx - drag.width / 2
+  )
+  const rawTop = anchor.top + drag.startOffsetY + dy - drag.height
+  const maxLeft = Math.max(margin, viewportWidth - drag.width - margin)
+  const maxTop = Math.max(margin, viewportHeight - drag.height - margin)
+  const left = Math.min(maxLeft, Math.max(margin, rawLeft))
+  const top = Math.min(maxTop, Math.max(margin, rawTop))
+
+  settings.audioPlayerDjOverlayOffsetX = Math.round(
+    left + drag.width / 2 - anchor.left
+  )
+  settings.audioPlayerDjOverlayOffsetY = Math.round(
+    top + drag.height - anchor.top
+  )
+}
+
 function onTimelineTunePointerMove(event) {
   if (overlayResize) {
     if (event.pointerId !== overlayResize.pointerId) {
@@ -1468,19 +3657,33 @@ function onTimelineTunePointerMove(event) {
     return
   }
 
-  overlayResizeHover.value = resolveTimelineTuneEdge(event)
+  if (overlayDrag) {
+    if (event.pointerId !== overlayDrag.pointerId) {
+      return
+    }
+
+    event.preventDefault()
+    updateTimelineTuneDrag(event)
+    return
+  }
+
+  if (!overlayDragging.value) {
+    overlayResizeHover.value = resolveTimelineTuneEdge(event)
+  }
 }
 
-function finishTimelineTuneResize(event) {
-  if (!overlayResize) {
+function finishTimelineTuneGesture(event) {
+  const gesture = overlayResize || overlayDrag
+
+  if (!gesture) {
     return
   }
 
-  if (event && event.pointerId !== overlayResize.pointerId) {
+  if (event && event.pointerId !== gesture.pointerId) {
     return
   }
 
-  const {pointerId, el} = overlayResize
+  const {pointerId, el} = gesture
 
   try {
     el.releasePointerCapture(pointerId)
@@ -1489,15 +3692,17 @@ function finishTimelineTuneResize(event) {
   }
 
   overlayResize = null
+  overlayDrag = null
   overlayResizeDirection.value = ''
   overlayResizeHover.value = ''
   overlayResizing.value = false
+  overlayDragging.value = false
   configStore.saveStore()
   positionTimelineTune()
 }
 
 function onTimelineTunePointerLeave() {
-  if (!overlayResize) {
+  if (!overlayResize && !overlayDrag) {
     overlayResizeHover.value = ''
   }
 }
@@ -1608,12 +3813,10 @@ function applyPitchBend(value) {
   const bend = Math.min(1, Math.max(-1, Number(value) || 0))
   pitchBend.value = bend
 
-  if (playbackRate) {
-    playbackRate.value = Math.min(
-      4,
-      Math.max(0.25, 1 + bend * PITCH_BEND_RANGE)
-    )
-  }
+  playbackRate.value = Math.min(
+    4,
+    Math.max(0.25, 1 + bend * PITCH_BEND_RANGE)
+  )
 }
 
 function stopPitchReturn() {
@@ -1696,9 +3899,24 @@ function stopWaveformDrawing() {
     waveformFrame = null
   }
 
+  waveformLastPaintAt = 0
+  liveTimeSnapshot = null
+  liveFrequencySnapshot = null
+  liveSnapshotAt = 0
+
   // Verlaufspuffer nur vorhalten, solange das Overlay sichtbar ist.
   releaseWaveformHistory()
   releasePerspectiveHistory()
+  releaseVisualEffects()
+  resetWaveformRate()
+}
+
+function releaseVisualEffects() {
+  sparkleParticles = []
+  sparkleLastUpdate = 0
+  sparkleLastSpawn = 0
+  effectCopyCanvas = null
+  effectCopyCtx = null
 }
 
 function getHistoryResolutionConfig() {
@@ -1711,21 +3929,677 @@ function releaseWaveformHistory() {
   waveformHistoryImage = null
   waveformHistoryFrequency = null
   waveformHistoryLastSample = 0
-  waveformHistoryIntervalMs = 40
+  releaseHistoryScratch()
 }
 
 function releasePerspectiveHistory() {
   perspectiveSlices = []
+  surferState = null
+  surferTerrainState = null
+  persistSurferSpeed()
+  resetSurferInput({keepSpeed: true})
   perspectiveLastSample = 0
   perspectiveFrequency = null
   perspectiveLeftFrequency = null
   perspectiveRightFrequency = null
-  perspectiveResolvedRgb = null
+}
+
+function resetSurferInput({keepSpeed = false} = {}) {
+  surferKeyState = createSurferKeyState()
+
+  if (!keepSpeed) {
+    surferTempo = 1
+  }
+
+  surferEqLevels = [0, 0, 0]
+  surferLastInputAt = 0
+  surferBandRatio = 0.5
+  surferActiveRatio = 0.5
+  surferJumpPulses = []
+  surferHoldLevel = 0
+  surferHoldLastAt = 0
+  surferHoldDelayRemaining = 0
+  surferReverbDelayHeld = false
+  surferReverbDelayLevel = 0
+  surferReverbDelayLastAt = 0
+  surferReverbDelayRemaining = 0
+  surferEqStates = [null, null, null]
+}
+
+function getSurferHoldTuning() {
+  const strength = Math.min(
+    3,
+    Math.max(0, Number(surferHoldStrength.value) || 0) / 100
+  )
+  const bounceBack = Math.min(
+    8,
+    Math.max(0.1, Number(surferBounceBack.value) || 1)
+  )
+  const delaySeconds = Math.min(
+    12,
+    Math.max(0, Number(surferHoldDelay.value) || 0) / 1000
+  )
+  const fadeSeconds = Math.min(
+    12,
+    Math.max(0.05, Number(surferHoldFade.value) || 450) / 1000
+  )
+  const pullStrength = Math.min(
+    3,
+    Math.max(0.1, Number(surferHoldPull.value) || 100) / 100
+  )
+
+  return {
+    strength,
+    delaySeconds,
+    // Abklingrate (Level pro Sekunde): Bounce-Back-Multiplikator ×
+    // Pull-Stärke geteilt durch die Basis-Fadezeit (100 % → 0 bei 1×).
+    decayRate: (bounceBack * pullStrength) / fadeSeconds
+  }
+}
+
+function advanceHoldEnvelope(level, delayRemaining, held, dt, tuning) {
+  if (held) {
+    const nextRemaining = tuning.delaySeconds
+
+    if (tuning.strength > level) {
+      return [
+        Math.min(tuning.strength, level + dt * 3.5),
+        nextRemaining
+      ]
+    }
+
+    if (tuning.strength < level) {
+      return [
+        Math.max(tuning.strength, level - dt * tuning.decayRate),
+        nextRemaining
+      ]
+    }
+
+    return [level, nextRemaining]
+  }
+
+  if (level <= 0) {
+    return [0, 0]
+  }
+
+  // Nach dem Loslassen bleibt der Boost erst für die Hold-Delay stehen,
+  // danach baut er mit der effektiven Rate ab.
+  if (delayRemaining > 0) {
+    const waited = Math.min(dt, delayRemaining)
+    const fadeDt = dt - waited
+    const nextLevel = fadeDt > 0
+      ? Math.max(0, level - fadeDt * tuning.decayRate)
+      : level
+
+    return [nextLevel, delayRemaining - waited]
+  }
+
+  return [Math.max(0, level - dt * tuning.decayRate), 0]
+}
+
+function updateSurferHeldBoost(now) {
+  if (!surferHoldLastAt) {
+    surferHoldLastAt = now
+  }
+
+  const dt = Math.min(100, Math.max(0, now - surferHoldLastAt)) / 1000
+
+  surferHoldLastAt = now
+
+  const held = !reverbMode.value &&
+    surferGameMode.value === 'surfer' &&
+    keybindJump.value &&
+    surferKeyState.jump
+  const tuning = getSurferHoldTuning()
+
+  ;[surferHoldLevel, surferHoldDelayRemaining] = advanceHoldEnvelope(
+    surferHoldLevel,
+    surferHoldDelayRemaining,
+    held,
+    dt,
+    tuning
+  )
+}
+
+function updateSurferReverbDelay(now) {
+  if (!reverbMode.value) {
+    surferReverbDelayHeld = false
+    surferReverbDelayLevel = 0
+    surferReverbDelayLastAt = 0
+    surferReverbDelayRemaining = 0
+    return
+  }
+
+  if (!surferReverbDelayLastAt) {
+    surferReverbDelayLastAt = now
+  }
+
+  const dt = Math.min(100, Math.max(0, now - surferReverbDelayLastAt)) / 1000
+
+  surferReverbDelayLastAt = now
+
+  const held = keybindJump.value && surferReverbDelayHeld
+  const tuning = getSurferHoldTuning()
+
+  ;[surferReverbDelayLevel, surferReverbDelayRemaining] = advanceHoldEnvelope(
+    surferReverbDelayLevel,
+    surferReverbDelayRemaining,
+    held,
+    dt,
+    tuning
+  )
+}
+
+function onSurferWindowBlur() {
+  persistSurferSpeed()
+  resetSurferInput({keepSpeed: true})
 }
 
 function resetPerspectiveHistory() {
   perspectiveSlices = []
+  surferState = null
+  surferTerrainState = null
+  persistSurferSpeed()
+  resetSurferInput({keepSpeed: true})
   perspectiveLastSample = 0
+}
+
+function normalizeSurferSpeed(value) {
+  const numeric = Number(value)
+
+  return Number.isFinite(numeric)
+    ? Math.min(4, Math.max(0.2, numeric))
+    : 1
+}
+
+function persistSurferSpeed(value = surferTempo) {
+  const speed = Math.round(normalizeSurferSpeed(value) * 100) / 100
+
+  if (Number(configStore.settings.audioPlayerDjSurferSpeed) === speed) {
+    return
+  }
+
+  configStore.settings.audioPlayerDjSurferSpeed = speed
+  configStore.saveStore()
+}
+
+function updateSurferInput(now) {
+  if (!surferLastInputAt) {
+    surferLastInputAt = now
+  }
+
+  const dt = Math.min(100, Math.max(0, now - surferLastInputAt)) / 1000
+
+  surferLastInputAt = now
+
+  if (surferGameMode.value !== 'surfer') {
+    const isFixed = surferGameMode.value === 'eq-fixed'
+    const attackRate = dt * 2.4
+    const releaseFactor = Math.exp(-dt * 5.5)
+    const stepLevel = (index, upActive, downActive) => {
+      const current = surferEqLevels[index]
+
+      if (upActive && !downActive) {
+        surferEqLevels[index] = Math.min(1, current + attackRate)
+      } else if (downActive && !upActive) {
+        surferEqLevels[index] = Math.max(-1, current - attackRate)
+      } else if (!isFixed) {
+        const next = Math.abs(current) * releaseFactor * Math.sign(current)
+
+        surferEqLevels[index] = Math.abs(next) < 0.002 ? 0 : next
+      }
+    }
+
+    stepLevel(
+      0,
+      keybindEqLowUp.value && surferKeyState.lowUp,
+      keybindEqLowDown.value && surferKeyState.lowDown
+    )
+    stepLevel(
+      1,
+      keybindEqMidUp.value && surferKeyState.midUp,
+      keybindEqMidDown.value && surferKeyState.midDown
+    )
+    stepLevel(
+      2,
+      keybindEqHighUp.value && surferKeyState.highUp,
+      keybindEqHighDown.value && surferKeyState.highDown
+    )
+    return
+  }
+
+  const tempoUpActive = keybindTempoUp.value && surferKeyState.up
+  const tempoDownActive = keybindTempoDown.value && surferKeyState.down
+  const leftActive = keybindSurferLeft.value && surferKeyState.left
+  const rightActive = keybindSurferRight.value && surferKeyState.right
+
+  if (tempoUpActive) {
+    surferTempo = Math.min(4, surferTempo + dt * 2.2)
+  } else if (tempoDownActive) {
+    surferTempo = Math.max(0.2, surferTempo - dt * 2.2)
+  }
+
+  if (leftActive && !rightActive) {
+    surferBandRatio = Math.max(0.05, surferBandRatio - dt * 0.55)
+  } else if (rightActive && !leftActive) {
+    surferBandRatio = Math.min(0.95, surferBandRatio + dt * 0.55)
+  }
+}
+
+function applySurferEq(values) {
+  if (!['eq', 'eq-fixed'].includes(surferGameMode.value)) {
+    return
+  }
+
+  const [lowLevel, midLevel, highLevel] = surferEqLevels
+
+  if (
+    Math.abs(lowLevel) <= 0.001 &&
+    Math.abs(midLevel) <= 0.001 &&
+    Math.abs(highLevel) <= 0.001
+  ) {
+    return
+  }
+
+  const bands = values.length
+
+  for (let i = 0; i < bands; i++) {
+    const t = i / (bands - 1)
+    const lowWeight = Math.max(0, Math.min(1, (0.5 - t) / 0.33))
+    const midWeight = Math.max(0, 1 - Math.abs(t - 0.5) / 0.33)
+    const highWeight = Math.max(0, Math.min(1, (t - 0.5) / 0.33))
+    const combined = (
+      lowLevel * lowWeight +
+      midLevel * midWeight +
+      highLevel * highWeight
+    )
+    const factor = Math.max(0.15, 1 + combined * 1.5)
+
+    values[i] = Math.min(255, Math.round(values[i] * factor))
+  }
+}
+
+function applySurferJumpPulses(values, now) {
+  const heldLevel = Math.max(0, surferHoldLevel)
+
+  if (!surferJumpPulses.length && heldLevel <= 0.001) {
+    return
+  }
+
+  const bands = values.length
+  const duration = Math.max(100, surferJumpDuration.value)
+  const attackMs = Math.max(5, surferJumpAttack.value)
+  const falloff = Math.max(0.1, surferJumpFalloff.value)
+  const strengthScale = surferJumpStrength.value / 100
+  const width = Math.max(1, bands * (surferJumpWidth.value / 100))
+  const form = surferJumpForm.value
+  const active = []
+  const bumpAt = distance => {
+    if (form === 'ripple') {
+      return (
+        0.62 * Math.exp(-Math.pow(distance - 0.72, 2) / 0.26) +
+        0.62 * Math.exp(-Math.pow(distance + 0.72, 2) / 0.26) +
+        0.22 * Math.exp(-(distance * distance) / 0.12)
+      )
+    }
+
+    if (form === 'comb') {
+      return (
+        Math.abs(Math.cos(distance * Math.PI * 1.5)) *
+        Math.exp(-distance * distance * 0.3)
+      )
+    }
+
+    return Math.exp(-distance * distance)
+  }
+
+  for (const pulse of surferJumpPulses) {
+    const age = now - pulse.startedAt
+
+    if (age >= duration) {
+      continue
+    }
+
+    active.push(pulse)
+
+    const progress = Math.max(0, age) / duration
+    const attack = 1 - Math.exp(-Math.max(0, age) / attackMs)
+    const decay = Math.pow(1 - progress, falloff)
+    const strength = pulse.strength * attack * decay * strengthScale
+    const pulseCenter = pulse.ratio * (bands - 1)
+
+    for (let i = 0; i < bands; i++) {
+      const distance = (i - pulseCenter) / width
+      const bump = bumpAt(distance)
+
+      values[i] = Math.min(
+        255,
+        Math.round(values[i] + bump * strength * 190)
+      )
+    }
+  }
+
+  if (heldLevel > 0.001) {
+    const heldCenter = surferActiveRatio * (bands - 1)
+
+    for (let i = 0; i < bands; i++) {
+      const distance = (i - heldCenter) / width
+      const bump = bumpAt(distance)
+
+      values[i] = Math.min(
+        255,
+        Math.round(values[i] + bump * heldLevel * 190)
+      )
+    }
+  }
+
+  surferJumpPulses = active
+}
+
+function toggleSurferFullscreen() {
+  if (typeof document === 'undefined') {
+    return
+  }
+
+  const canvas = waveformCanvasEl.value
+
+  if (!canvas) {
+    return
+  }
+
+  if (document.fullscreenElement === canvas) {
+    const exit = document.exitFullscreen?.()
+    exit?.catch?.(() => {})
+    return
+  }
+
+  const request = canvas.requestFullscreen?.()
+  request?.catch?.(() => {})
+}
+
+function triggerSurferJump() {
+  surferJumpPulses.push({
+    ratio: surferActiveRatio,
+    startedAt: performance.now(),
+    strength: 1
+  })
+
+  while (surferJumpPulses.length > surferJumpStacks.value) {
+    surferJumpPulses.shift()
+  }
+}
+
+function mapSurferKey(event) {
+  const code = event.code || ''
+  const key = String(event.key || '').toLowerCase()
+
+  if (surferGameMode.value !== 'surfer') {
+    if (code === 'KeyQ' || key === 'q') {
+      return 'lowUp'
+    }
+
+    if (code === 'KeyA' || key === 'a') {
+      return 'lowDown'
+    }
+
+    if (code === 'KeyW' || key === 'w') {
+      return 'midUp'
+    }
+
+    if (code === 'KeyS' || key === 's') {
+      return 'midDown'
+    }
+
+    if (code === 'KeyE' || key === 'e') {
+      return 'highUp'
+    }
+
+    if (code === 'KeyD' || key === 'd') {
+      return 'highDown'
+    }
+
+    return ''
+  }
+
+  if (code === 'KeyW' || code === 'ArrowUp' || key === 'w' || key === 'arrowup') {
+    return 'up'
+  }
+
+  if (code === 'KeyS' || code === 'ArrowDown' || key === 's' || key === 'arrowdown') {
+    return 'down'
+  }
+
+  if (code === 'KeyA' || code === 'ArrowLeft' || key === 'a' || key === 'arrowleft') {
+    return 'left'
+  }
+
+  if (code === 'KeyD' || code === 'ArrowRight' || key === 'd' || key === 'arrowright') {
+    return 'right'
+  }
+
+  return ''
+}
+
+function isSurferKeyTargetBlocked(target) {
+  const tag = target?.tagName?.toLowerCase()
+
+  // Inputs/Textfelder/Dialoge schützen; das offene Settings-Menü (Slider)
+  // darf aber offen bleiben, damit man beim Justieren sofort testen kann.
+  return Boolean(
+    tag === 'input' ||
+    tag === 'textarea' ||
+    tag === 'select' ||
+    target?.isContentEditable ||
+    (target instanceof Element && target.closest(
+      '[role="dialog"], .q-dialog, dialog'
+    ))
+  )
+}
+
+function isSurferKeybindEnabled(action) {
+  if (action === 'up') {
+    return keybindTempoUp.value
+  }
+
+  if (action === 'down') {
+    return keybindTempoDown.value
+  }
+
+  if (action === 'left') {
+    return keybindSurferLeft.value
+  }
+
+  if (action === 'right') {
+    return keybindSurferRight.value
+  }
+
+  if (action === 'lowUp') {
+    return keybindEqLowUp.value
+  }
+
+  if (action === 'lowDown') {
+    return keybindEqLowDown.value
+  }
+
+  if (action === 'midUp') {
+    return keybindEqMidUp.value
+  }
+
+  if (action === 'midDown') {
+    return keybindEqMidDown.value
+  }
+
+  if (action === 'highUp') {
+    return keybindEqHighUp.value
+  }
+
+  if (action === 'highDown') {
+    return keybindEqHighDown.value
+  }
+
+  return false
+}
+
+function handleSurferKeyDown(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey) {
+    return false
+  }
+
+  if (isSurferKeyTargetBlocked(event.target)) {
+    return false
+  }
+
+  if (event.key === 'Escape') {
+    if (!keybindReset.value) {
+      return false
+    }
+
+    resetSurferInput()
+    persistSurferSpeed(1)
+    return true
+  }
+
+  if (event.code === 'KeyR' || String(event.key || '').toLowerCase() === 'r') {
+    if (!keybindReverb.value) {
+      return false
+    }
+
+    if (!event.repeat) {
+      reverbMode.value = !reverbMode.value
+    }
+
+    return true
+  }
+
+  if (event.code === 'KeyF' || String(event.key || '').toLowerCase() === 'f') {
+    if (!keybindFullscreen.value) {
+      return false
+    }
+
+    if (!event.repeat) {
+      toggleSurferFullscreen()
+    }
+
+    return true
+  }
+
+  if (event.code === 'Space' || event.key === ' ') {
+    if (reverbMode.value) {
+      if (!keybindJump.value) {
+        return false
+      }
+
+      surferReverbDelayHeld = true
+      return true
+    }
+
+    if (surferGameMode.value !== 'surfer' || !keybindJump.value) {
+      return false
+    }
+
+    surferKeyState.jump = true
+
+    if (!event.repeat) {
+      triggerSurferJump()
+    }
+
+    return true
+  }
+
+  const action = mapSurferKey(event)
+
+  if (!action || !isSurferKeybindEnabled(action)) {
+    return false
+  }
+
+  surferKeyState[action] = true
+  return true
+}
+
+function handleSurferKeyUp(event) {
+  if (event.code === 'Space' || event.key === ' ') {
+    surferKeyState.jump = false
+    surferReverbDelayHeld = false
+    return
+  }
+
+  if (event.key === 'Escape') {
+    if (keybindReset.value) {
+      resetSurferInput()
+      persistSurferSpeed(1)
+    }
+
+    return
+  }
+
+  const action = mapSurferKey(event)
+
+  if (action) {
+    surferKeyState[action] = false
+
+    if (action === 'up' || action === 'down') {
+      persistSurferSpeed()
+    }
+  }
+}
+
+function smoothSurferTerrainValues(values, channel) {
+  const bands = values.length
+  const yAmount = surferTerrainSmoothY.value / 100
+
+  // Y: vertikale Glättung über die Frequenzbänder.
+  if (yAmount > 0.001) {
+    const radius = Math.round(
+      yAmount * Math.max(1, Math.min(8, Math.floor(bands * 0.2)))
+    )
+
+    if (radius > 0) {
+      const source = values.slice()
+
+      for (let i = 0; i < bands; i++) {
+        const from = Math.max(0, i - radius)
+        const to = Math.min(bands - 1, i + radius)
+        let sum = 0
+
+        for (let j = from; j <= to; j++) {
+          sum += source[j]
+        }
+
+        values[i] = Math.round(sum / (to - from + 1))
+      }
+    }
+  }
+
+  // X: zeitliche Glättung zwischen den Slices (Terrain-Farbe/Struktur).
+  const xAmount = surferTerrainSmoothX.value / 100
+
+  if (xAmount > 0.001) {
+    if (!surferTerrainState) {
+      surferTerrainState = {}
+    }
+
+    let state = surferTerrainState[channel]
+
+    if (!state || state.values.length !== bands) {
+      state = {values: new Float32Array(bands), initialized: false}
+      surferTerrainState[channel] = state
+    }
+
+    if (!state.initialized) {
+      state.values.set(values)
+      state.initialized = true
+    } else {
+      const weight = 1 - xAmount * 0.95
+
+      for (let i = 0; i < bands; i++) {
+        state.values[i] = (
+          state.values[i] * (1 - weight) +
+          values[i] * weight
+        )
+        values[i] = Math.round(state.values[i])
+      }
+    }
+  }
 }
 
 function resetWaveformHistory() {
@@ -1743,6 +4617,7 @@ function resetWaveformHistory() {
   }
 
   waveformHistoryLastSample = 0
+  releaseHistoryScratch()
 }
 
 function ensureWaveformHistory(targetWidth, targetHeight, resolutionConfig) {
@@ -1814,33 +4689,11 @@ function ensureWaveformHistory(targetWidth, targetHeight, resolutionConfig) {
   waveformHistoryCanvas = canvas
   waveformHistoryCtx = ctx
   waveformHistoryImage = imageData
-  waveformHistoryIntervalMs = Math.max(
-    16,
-    (WAVEFORM_HISTORY_SECONDS * 1000) / width
-  )
   // Sampling-Takt beibehalten, damit die laufende Historie lückenlos bleibt.
   waveformHistoryLastSample = 0
+  releaseHistoryScratch()
 
   return true
-}
-
-function resolveWaveformRgb(color) {
-  const match = /rgba?\(([^)]+)\)/.exec(color || '')
-
-  if (match) {
-    const parts = match[1]
-      .split(/[,\s/]+/)
-      .map(value => Number(value))
-
-    if (
-      parts.length >= 3 &&
-      parts.slice(0, 3).every(value => Number.isFinite(value))
-    ) {
-      return parts.slice(0, 3).map(value => Math.min(255, Math.max(0, Math.round(value))))
-    }
-  }
-
-  return [255, 255, 255]
 }
 
 // Farbverlauf für das gespiegelte Spektrogramm (ähnlich DAW-Heatmap).
@@ -1875,10 +4728,10 @@ function resolveHeatColor(level) {
   return WAVEFORM_HEAT_STOPS[WAVEFORM_HEAT_STOPS.length - 1].color
 }
 
-function getHistoryLayout(model, width, height) {
+function getHistoryLayout(model, width, height, hud, showDbLegend) {
   const spectrogram = model !== 'waterfall'
-  const showDbLegend = model === 'spectrogram'
-  const labels = (
+  const labels = Boolean(
+    hud ||
     width >= WAVEFORM_AXIS_MIN_WIDTH ||
     height >= WAVEFORM_AXIS_MIN_HEIGHT
   )
@@ -1886,8 +4739,9 @@ function getHistoryLayout(model, width, height) {
   if (!labels) {
     return {
       labels: false,
+      hud: false,
       spectrogram,
-      showDbLegend,
+      showDbLegend: Boolean(showDbLegend),
       plotLeft: 0,
       plotTop: 0,
       plotWidth: width,
@@ -1902,8 +4756,9 @@ function getHistoryLayout(model, width, height) {
 
   return {
     labels: true,
+    hud: Boolean(hud),
     spectrogram,
-    showDbLegend,
+    showDbLegend: Boolean(showDbLegend),
     plotLeft: left,
     plotTop: top,
     plotWidth: Math.max(16, width - left - right),
@@ -1926,6 +4781,18 @@ function formatFrequencyLabel(hz) {
   return `${Math.round(hz)}`
 }
 
+function historyFrequencyToPosition(normalized) {
+  return historyScale.value === 'linear'
+    ? normalized
+    : Math.pow(normalized, 1 / 1.8)
+}
+
+function historyPositionToBand(position) {
+  return historyScale.value === 'linear'
+    ? position
+    : Math.pow(position, 1.8)
+}
+
 function drawHistoryAxes(ctx, layout, spanSeconds) {
   const {
     spectrogram,
@@ -1935,7 +4802,6 @@ function drawHistoryAxes(ctx, layout, spanSeconds) {
     plotHeight
   } = layout
   const nyquist = (waveformAudioContext?.sampleRate || 48000) / 2
-  const frequencyPower = 1 / 1.8
   const candidates = [0, 1000, 2000, 4000, 8000, 12000, 16000, 20000, 24000]
     .filter(freq => freq < nyquist * 0.97)
 
@@ -1963,7 +4829,7 @@ function drawHistoryAxes(ctx, layout, spanSeconds) {
 
   for (const freq of candidates) {
     const normalized = Math.min(1, freq / nyquist)
-    const position = Math.pow(normalized, frequencyPower)
+    const position = historyFrequencyToPosition(normalized)
 
     if (spectrogram) {
       const offset = position * (plotHeight / 2)
@@ -2055,6 +4921,16 @@ function drawHistoryAxes(ctx, layout, spanSeconds) {
     const secondsAgo = Math.max(0, Math.round(spanSeconds * (1 - fraction)))
     const label = i === timeTicks ? '0 s' : `-${secondsAgo} s`
 
+    if (layout.hud) {
+      // Vertikale Grid-Linie im HUD-Modus.
+      ctx.strokeStyle = gridColor
+      ctx.beginPath()
+      ctx.moveTo(x + 0.5, plotTop)
+      ctx.lineTo(x + 0.5, plotTop + plotHeight)
+      ctx.stroke()
+      ctx.strokeStyle = axisColor
+    }
+
     ctx.beginPath()
     ctx.moveTo(x + 0.5, plotTop + plotHeight)
     ctx.lineTo(x + 0.5, plotTop + plotHeight + 3)
@@ -2068,7 +4944,7 @@ function drawHistoryAxes(ctx, layout, spanSeconds) {
   if (layout.showDbLegend) {
     const legendX = plotLeft + plotWidth + 6
     const legendWidth = 5
-    const legendHeight = Math.max(32, plotHeight * 0.72)
+    const legendHeight = Math.max(20, plotHeight * 0.72)
     const legendY = plotTop + (plotHeight - legendHeight) / 2
     const gradient = ctx.createLinearGradient(0, legendY, 0, legendY + legendHeight)
 
@@ -2101,11 +4977,210 @@ function drawHistoryAxes(ctx, layout, spanSeconds) {
   ctx.restore()
 }
 
+const colorRgbCache = new Map()
+
+function parseHexRgb(value) {
+  const match = /^#([0-9a-f]{6})$/i.exec((value || '').trim())
+
+  if (!match) {
+    return null
+  }
+
+  const numeric = Number.parseInt(match[1], 16)
+
+  return [(numeric >> 16) & 255, (numeric >> 8) & 255, numeric & 255]
+}
+
+function parseRgbColor(value) {
+  const match = /rgba?\(([^)]+)\)/i.exec(value || '')
+
+  if (!match) {
+    return null
+  }
+
+  const parts = match[1]
+    .split(/[,\s/]+/)
+    .filter(Boolean)
+    .map(Number)
+
+  if (
+    parts.length < 3 ||
+    !parts.slice(0, 3).every(number => Number.isFinite(number))
+  ) {
+    return null
+  }
+
+  return parts.slice(0, 3).map(number => (
+    Math.min(255, Math.max(0, Math.round(number)))
+  ))
+}
+
+function parseColorSrgb(value) {
+  const match = /color\(srgb\s+([^)]+)\)/i.exec(value || '')
+
+  if (!match) {
+    return null
+  }
+
+  const parts = match[1]
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(Number)
+
+  if (
+    parts.length < 3 ||
+    !parts.slice(0, 3).every(number => Number.isFinite(number))
+  ) {
+    return null
+  }
+
+  return parts.slice(0, 3).map(number => (
+    Math.min(255, Math.max(0, Math.round(number * 255)))
+  ))
+}
+
+function resolveColorRgb(raw, fallback = [255, 255, 255]) {
+  if (!raw) {
+    return fallback
+  }
+
+  const key = String(raw)
+  const cacheable = !key.includes('var(') && !key.includes('color-mix')
+
+  if (cacheable && colorRgbCache.has(key)) {
+    return colorRgbCache.get(key)
+  }
+
+  let rgb = parseHexRgb(key) || parseRgbColor(key)
+
+  if (!rgb && typeof document !== 'undefined' && document.body) {
+    const probe = document.createElement('span')
+
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none'
+    probe.style.color = key
+    document.body.appendChild(probe)
+
+    const computed = getComputedStyle(probe).color
+
+    probe.remove()
+    rgb = parseRgbColor(computed) || parseColorSrgb(computed)
+  }
+
+  if (!rgb) {
+    rgb = fallback
+  }
+
+  if (cacheable) {
+    colorRgbCache.set(key, rgb)
+  }
+
+  return rgb
+}
+
+const cssVariableColorCache = new Map()
+
+function resolveCssVariableRgb(variable, fallback) {
+  if (typeof document === 'undefined' || !document.body) {
+    return fallback
+  }
+
+  try {
+    const bodyStyle = getComputedStyle(document.body)
+    const raw = bodyStyle.getPropertyValue(variable).trim()
+    const primaryRaw = bodyStyle.getPropertyValue('--q-primary').trim()
+    const cacheKey = `${variable}|${raw}|${primaryRaw}`
+
+    if (cssVariableColorCache.has(cacheKey)) {
+      return cssVariableColorCache.get(cacheKey)
+    }
+
+    let rgb = raw
+      ? (parseRgbColor(raw) || parseHexRgb(raw) || resolveColorRgb(raw, fallback))
+      : fallback
+
+    if (!raw) {
+      rgb = fallback
+    }
+
+    cssVariableColorCache.set(cacheKey, rgb)
+    return rgb
+  } catch {
+    return fallback
+  }
+}
+
+function mixRgb(from, to, mix) {
+  const t = Math.min(1, Math.max(0, mix))
+
+  return [
+    Math.round(from[0] + (to[0] - from[0]) * t),
+    Math.round(from[1] + (to[1] - from[1]) * t),
+    Math.round(from[2] + (to[2] - from[2]) * t)
+  ]
+}
+
+function rgbCss(rgb, alpha = 1) {
+  if (alpha >= 1) {
+    return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
+  }
+
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`
+}
+
+function resolveGraphPalette(defaultMode, canvasColor) {
+  const selected = colorMode.value
+  const mode = selected === 'default' ? defaultMode : selected
+  const primaryRgb = resolveColorRgb(canvasColor)
+  const secondaryRgb = resolveCssVariableRgb('--q-secondary', primaryRgb)
+  const customStartRgb = parseHexRgb(colorStart.value) || [124, 58, 237]
+  const customEndRgb = parseHexRgb(colorEnd.value) || [236, 72, 153]
+  let gradientEnds = null
+
+  if (mode === 'primary-secondary') {
+    gradientEnds = [primaryRgb, secondaryRgb]
+  } else if (mode === 'custom') {
+    gradientEnds = [customStartRgb, customEndRgb]
+  }
+
+  const accentRgb = mode === 'secondary'
+    ? secondaryRgb
+    : gradientEnds
+      ? gradientEnds[0]
+      : primaryRgb
+
+  return {
+    mode,
+    primaryRgb,
+    secondaryRgb,
+    gradientEnds,
+    accentRgb
+  }
+}
+
+function createVerticalGradient(ctx, topY, bottomY, stops) {
+  const gradient = ctx.createLinearGradient(0, bottomY, 0, topY)
+
+  for (const [position, rgb] of stops) {
+    gradient.addColorStop(position, rgbCss(rgb))
+  }
+
+  return gradient
+}
+
 function drawHistoryWaveform(ctx, analyser, width, height, color) {
   const model = waveformHistoryModel.value
   const spectrogram = model !== 'waterfall'
-  const primarySpectrogram = model === 'spectrogram-primary'
-  const layout = getHistoryLayout(model, width, height)
+  const palette = resolveGraphPalette(
+    spectrogram && model !== 'spectrogram-primary' ? 'spectro' : 'primary',
+    color
+  )
+  const layout = getHistoryLayout(
+    model,
+    width,
+    height,
+    historyHud.value,
+    palette.mode === 'spectro'
+  )
   const dpr = window.devicePixelRatio || 1
   const resolutionConfig = getHistoryResolutionConfig()
   const desiredFftSize = resolutionConfig.fftSize
@@ -2116,6 +5191,12 @@ function drawHistoryWaveform(ctx, analyser, width, height, color) {
     } catch {
       // Nicht unterstützte FFT-Größe ignorieren.
     }
+  }
+
+  const desiredSmoothing = historySmoothing.value ? 0.75 : 0
+
+  if (analyser.smoothingTimeConstant !== desiredSmoothing) {
+    analyser.smoothingTimeConstant = desiredSmoothing
   }
 
   if (
@@ -2131,13 +5212,32 @@ function drawHistoryWaveform(ctx, analyser, width, height, color) {
   const bufferWidth = waveformHistoryCanvas.width
   const bufferHeight = waveformHistoryCanvas.height
   const now = performance.now()
+  const speedFactor = getHistorySpeedFactor()
+  const emissionRate = Math.max(0.1, canvasFps.value * speedFactor)
+  const effectiveInterval = 1000 / emissionRate
+  let steps = 0
 
-  // Neue Frequenzspalte nur im festen Intervall (Frame-unabhängig).
-  if (
-    waveformHistoryLastSample === 0 ||
-    now - waveformHistoryLastSample >= waveformHistoryIntervalMs
-  ) {
+  if (waveformHistoryLastSample === 0) {
     waveformHistoryLastSample = now
+    steps = 1
+  } else {
+    const elapsed = now - waveformHistoryLastSample
+
+    if (elapsed >= effectiveInterval) {
+      steps = Math.min(24, Math.floor(elapsed / effectiveInterval))
+
+      if (steps >= 24) {
+        waveformHistoryLastSample = now
+      } else {
+        waveformHistoryLastSample += steps * effectiveInterval
+      }
+    }
+  }
+
+  if (steps > 0) {
+    const shift = Math.min(bufferWidth - 1, steps)
+
+    recordWaveformRate(shift, 'history')
 
     if (
       !waveformHistoryFrequency ||
@@ -2148,49 +5248,143 @@ function drawHistoryWaveform(ctx, analyser, width, height, color) {
 
     analyser.getByteFrequencyData(waveformHistoryFrequency)
 
-    if (!waveformRgb) {
-      waveformRgb = resolveWaveformRgb(color)
-    }
-
-    const [red, green, blue] = waveformRgb
     const data = waveformHistoryImage.data
     const bins = waveformHistoryFrequency.length
     const center = (bufferHeight - 1) / 2
+    const gain = historyGain.value
+    const solidRgb = palette.mode === 'secondary'
+      ? palette.secondaryRgb
+      : palette.primaryRgb
+    const smoothX = historySmoothX.value / 100
+    const smoothY = historySmoothY.value / 100
 
-    data.copyWithin(0, 4)
+    ensureHistoryScratch(bufferHeight)
 
+    // 1) Frequenzwerte je Zeile bilinear zwischen den FFT-Bins abtasten.
     for (let row = 0; row < bufferHeight; row++) {
       // Wasserfall: tiefe Frequenzen unten, hohe oben.
       // Spektrogramm: tiefe Frequenzen mittig, hohe nach oben/unten gespiegelt.
       const position = spectrogram
         ? Math.abs(row - center) / center
         : (bufferHeight - 1 - row) / (bufferHeight - 1)
-      const bin = Math.min(
-        bins - 1,
-        Math.floor(Math.pow(position, 1.8) * (bins - 1))
+      const exactBin = historyPositionToBand(position) * (bins - 1)
+      const low = Math.floor(exactBin)
+      const high = Math.min(bins - 1, low + 1)
+      const fraction = exactBin - low
+      const interpolated = (
+        waveformHistoryFrequency[low] * (1 - fraction) +
+        waveformHistoryFrequency[high] * fraction
       )
-      const value = waveformHistoryFrequency[bin]
-      const index = (row * bufferWidth + bufferWidth - 1) * 4
 
-      if (spectrogram && !primarySpectrogram) {
+      historyRawValues[row] = Math.min(255, interpolated * gain)
+    }
+
+    // 2) X-Glättung: zeitliche Exponential-Hüllkurve zwischen Frames.
+    let values = historyRawValues
+
+    if (smoothX > 0.001) {
+      if (!historyTemporalInitialized) {
+        historyTemporalValues.set(historyRawValues)
+        historyTemporalInitialized = true
+      } else {
+        const weight = 1 - smoothX * 0.95
+
+        for (let row = 0; row < bufferHeight; row++) {
+          historyTemporalValues[row] = (
+            historyTemporalValues[row] * (1 - weight) +
+            historyRawValues[row] * weight
+          )
+        }
+      }
+
+      values = historyTemporalValues
+    } else {
+      historyTemporalInitialized = false
+    }
+
+    // 3) Y-Glättung: gleitender Mittelwert über Frequenzzeilen (Box-Blur).
+    if (smoothY > 0.001) {
+      const maxRadius = Math.max(1, Math.floor(bufferHeight * 0.08))
+      const radius = Math.round(smoothY * maxRadius)
+
+      if (radius > 0) {
+        historyPrefix[0] = 0
+
+        for (let row = 0; row < bufferHeight; row++) {
+          historyPrefix[row + 1] = historyPrefix[row] + values[row]
+        }
+
+        for (let row = 0; row < bufferHeight; row++) {
+          const start = Math.max(0, row - radius)
+          const end = Math.min(bufferHeight, row + radius + 1)
+
+          historySmoothedValues[row] = (
+            historyPrefix[end] - historyPrefix[start]
+          ) / (end - start)
+        }
+
+        values = historySmoothedValues
+      }
+    }
+
+    // 4) Farbwerte der neuen Spalte einmal berechnen.
+    const columnColors = historyColumnColors
+
+    for (let row = 0; row < bufferHeight; row++) {
+      const value = values[row]
+      const offset = row * 4
+
+      if (palette.mode === 'spectro') {
         const normalized = Math.pow(value / 255, 0.8)
         const [heatRed, heatGreen, heatBlue] = resolveHeatColor(normalized)
 
-        data[index] = heatRed
-        data[index + 1] = heatGreen
-        data[index + 2] = heatBlue
-        data[index + 3] = Math.min(255, Math.round(normalized * 300))
+        columnColors[offset] = heatRed
+        columnColors[offset + 1] = heatGreen
+        columnColors[offset + 2] = heatBlue
+        columnColors[offset + 3] = Math.min(255, Math.round(normalized * 300))
+      } else if (palette.gradientEnds) {
+        const normalized = Math.pow(value / 255, 0.9)
+        const mixed = mixRgb(
+          palette.gradientEnds[0],
+          palette.gradientEnds[1],
+          normalized
+        )
+
+        columnColors[offset] = mixed[0]
+        columnColors[offset + 1] = mixed[1]
+        columnColors[offset + 2] = mixed[2]
+        columnColors[offset + 3] = Math.min(255, Math.round(normalized * 255))
       } else {
-        // Wasserfall und Primary-Spektrogramm nutzen dieselbe Primary-Farbe.
-        data[index] = red
-        data[index + 1] = green
-        data[index + 2] = blue
-        data[index + 3] = Math.min(255, Math.round(Math.pow(value / 255, 0.9) * 255))
+        columnColors[offset] = solidRgb[0]
+        columnColors[offset + 1] = solidRgb[1]
+        columnColors[offset + 2] = solidRgb[2]
+        columnColors[offset + 3] = Math.min(
+          255,
+          Math.round(Math.pow(value / 255, 0.9) * 255)
+        )
+      }
+    }
+
+    // Alle neuen Spalten in einem Rutsch links herausschieben und rechts mit
+    // der berechneten Spalte füllen (schnell auch bei hohen Raten > 60/s).
+    data.copyWithin(0, shift * 4)
+
+    for (let column = bufferWidth - shift; column < bufferWidth; column++) {
+      for (let row = 0; row < bufferHeight; row++) {
+        const source = row * 4
+        const index = (row * bufferWidth + column) * 4
+
+        data[index] = columnColors[source]
+        data[index + 1] = columnColors[source + 1]
+        data[index + 2] = columnColors[source + 2]
+        data[index + 3] = columnColors[source + 3]
       }
     }
 
     waveformHistoryCtx.putImageData(waveformHistoryImage, 0, 0)
   }
+
+  updateWaveformRateDisplay(now, 'history')
 
   const {
     plotLeft,
@@ -2201,6 +5395,7 @@ function drawHistoryWaveform(ctx, analyser, width, height, color) {
 
   ctx.save()
   ctx.imageSmoothingEnabled = resolutionConfig.smoothing
+  ctx.filter = graphFilterCss.value
   ctx.drawImage(
     waveformHistoryCanvas,
     plotLeft,
@@ -2208,23 +5403,32 @@ function drawHistoryWaveform(ctx, analyser, width, height, color) {
     plotWidth,
     plotHeight
   )
+  ctx.restore()
 
   if (spectrogram) {
     // Mittellinie als Frequenz-Faltung (Audacity-/DAW-Look).
     const centerY = Math.round(plotTop + plotHeight / 2) + 0.5
 
+    ctx.save()
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)'
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(plotLeft, centerY)
     ctx.lineTo(plotLeft + plotWidth, centerY)
     ctx.stroke()
+    ctx.restore()
   }
 
-  ctx.restore()
+  drawVisualEffects(
+    ctx,
+    waveformCanvasEl.value,
+    width,
+    height,
+    now
+  )
 
   if (layout.labels) {
-    const spanSeconds = (bufferWidth * waveformHistoryIntervalMs) / 1000
+    const spanSeconds = (bufferWidth * effectiveInterval) / 1000
 
     drawHistoryAxes(ctx, layout, spanSeconds)
   }
@@ -2245,15 +5449,42 @@ function clearWaveformCanvas() {
   ctx.restore()
 }
 
+function setWaveformViewMode(mode, {closeMenu = false} = {}) {
+  if (!WAVEFORM_VIEW_MODES.includes(mode)) {
+    return
+  }
+
+  if (
+    typeof document !== 'undefined' &&
+    mode !== 'surfer' &&
+    document.fullscreenElement === waveformCanvasEl.value
+  ) {
+    const exit = document.exitFullscreen?.()
+    exit?.catch?.(() => {})
+  }
+
+  waveformViewMode.value = mode
+  waveformLastPaintAt = 0
+  resolutionMenuOpen.value = false
+  if (mode !== 'surfer') {
+    surferSettingsMenuOpen.value = false
+    surferLayerMenuOpen.value = false
+  }
+  resetWaveformRate()
+  resetWaveformHistory()
+  resetPerspectiveHistory()
+  clearWaveformCanvas()
+
+  if (closeMenu) {
+    overlaySettingsMenuOpen.value = false
+  }
+}
+
 function cycleWaveformViewMode() {
   const index = WAVEFORM_VIEW_MODES.indexOf(waveformViewMode.value)
   const next = WAVEFORM_VIEW_MODES[(index + 1) % WAVEFORM_VIEW_MODES.length]
 
-  waveformViewMode.value = next
-  resolutionMenuOpen.value = false
-  resetWaveformHistory()
-  resetPerspectiveHistory()
-  clearWaveformCanvas()
+  setWaveformViewMode(next, {closeMenu: true})
 }
 
 function aggregatePerspectiveBands(frequency, target) {
@@ -2281,22 +5512,107 @@ function aggregatePerspectiveBands(frequency, target) {
 }
 
 function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
+  const leftAnalyser = linkedVideoActive.value
+    ? getLinkedLeftAnalyser()
+    : waveformLeftAnalyser
+  const rightAnalyser = linkedVideoActive.value
+    ? getLinkedRightAnalyser()
+    : waveformRightAnalyser
   const stereo = (
     perspectiveModel.value === 'stereo' &&
-    Boolean(waveformLeftAnalyser) &&
-    Boolean(waveformRightAnalyser)
+    Boolean(leftAnalyser) &&
+    Boolean(rightAnalyser)
   )
+  const maxSlices = perspectiveDepth.value
+  const smoothingValue = perspectiveSmoothing.value ? 0.72 : 0
+  const gain = perspectiveGain.value
+  const spread = perspectiveSpread.value
+  const rise = perspectiveHeight.value
+  const arc = perspectiveArc.value
+  const angle = perspectiveAngle.value
+  const isSurferView = waveformViewMode.value === 'surfer'
+  const fadeStrength = isSurferView
+    ? surferFade.value
+    : perspectiveFade.value
+  const fillRidges = perspectiveFill.value
   const now = performance.now()
 
-  if (
-    perspectiveLastSample === 0 ||
-    now - perspectiveLastSample >= WAVEFORM_PERSPECTIVE_INTERVAL
-  ) {
+  if (isSurferView) {
+    updateSurferInput(now)
+  }
+
+  const perspectiveEmissionRate = Math.max(
+    0.1,
+    canvasFps.value * getHistorySpeedFactor() * (isSurferView ? surferTempo : 1)
+  )
+  const perspectiveInterval = 1000 / perspectiveEmissionRate
+  let perspectiveSteps = 0
+
+  if (analyser.smoothingTimeConstant !== smoothingValue) {
+    analyser.smoothingTimeConstant = smoothingValue
+  }
+
+  if (stereo) {
+    if (leftAnalyser.smoothingTimeConstant !== smoothingValue) {
+      leftAnalyser.smoothingTimeConstant = smoothingValue
+      rightAnalyser.smoothingTimeConstant = smoothingValue
+    }
+
+    if (rightAnalyser.smoothingTimeConstant !== smoothingValue) {
+      rightAnalyser.smoothingTimeConstant = smoothingValue
+    }
+  }
+
+  // Test-Landschaft: Abtastrate (FFT-Größe) für den Landschafts-Analyser.
+  const landscapeFftSize = 2 ** landscapeFftExp.value
+  const applyLandscapeFft = node => {
+    if (node && node.fftSize !== landscapeFftSize) {
+      try {
+        node.fftSize = landscapeFftSize
+      } catch {
+        // Nicht unterstützte FFT-Größe ignorieren.
+      }
+    }
+  }
+
+  applyLandscapeFft(analyser)
+
+  if (stereo) {
+    applyLandscapeFft(leftAnalyser)
+    applyLandscapeFft(rightAnalyser)
+  }
+
+  if (perspectiveLastSample === 0) {
     perspectiveLastSample = now
+    perspectiveSteps = 1
+  } else {
+    const elapsed = now - perspectiveLastSample
+
+    if (elapsed >= perspectiveInterval) {
+      perspectiveSteps = Math.min(
+        24,
+        Math.floor(elapsed / perspectiveInterval)
+      )
+
+      if (perspectiveSteps >= 24) {
+        perspectiveLastSample = now
+      } else {
+        perspectiveLastSample += perspectiveSteps * perspectiveInterval
+      }
+    }
+  }
+
+  updateWaveformRateDisplay(now, 'perspective')
+
+  if (perspectiveSteps > 0) {
+    recordWaveformRate(
+      Math.min(perspectiveSteps, maxSlices),
+      'perspective'
+    )
 
     if (stereo) {
-      const left = waveformLeftAnalyser
-      const right = waveformRightAnalyser
+      const left = leftAnalyser
+      const right = rightAnalyser
 
       if (
         !perspectiveLeftFrequency ||
@@ -2321,7 +5637,31 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
       aggregatePerspectiveBands(perspectiveLeftFrequency, leftBands)
       aggregatePerspectiveBands(perspectiveRightFrequency, rightBands)
 
-      perspectiveSlices.unshift({left: leftBands, right: rightBands})
+      if (isSurferView) {
+        smoothSurferTerrainValues(leftBands, 'left')
+        smoothSurferTerrainValues(rightBands, 'right')
+      }
+
+      const baseLeft = isSurferView ? leftBands.slice() : null
+      const baseRight = isSurferView ? rightBands.slice() : null
+
+      if (isSurferView) {
+        applySurferEq(leftBands)
+        applySurferEq(rightBands)
+        applySurferJumpPulses(leftBands, now)
+        applySurferJumpPulses(rightBands, now)
+      }
+
+      const slice = {
+        left: leftBands,
+        right: rightBands,
+        baseLeft,
+        baseRight
+      }
+
+      for (let step = 0; step < perspectiveSteps; step++) {
+        perspectiveSlices.unshift(slice)
+      }
     } else {
       if (
         !perspectiveFrequency ||
@@ -2337,31 +5677,72 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
         new Uint8Array(WAVEFORM_PERSPECTIVE_BANDS)
       )
 
-      perspectiveSlices.unshift(bands)
+      if (isSurferView) {
+        smoothSurferTerrainValues(bands, 'mono')
+      }
+
+      if (isSurferView) {
+        bands.baseBands = bands.slice()
+        applySurferEq(bands)
+        applySurferJumpPulses(bands, now)
+      }
+
+      for (let step = 0; step < perspectiveSteps; step++) {
+        perspectiveSlices.unshift(bands)
+      }
     }
 
-    if (perspectiveSlices.length > WAVEFORM_PERSPECTIVE_SLICES) {
-      perspectiveSlices.length = WAVEFORM_PERSPECTIVE_SLICES
+    if (perspectiveSlices.length > maxSlices) {
+      perspectiveSlices.length = maxSlices
     }
   }
 
-  if (!perspectiveResolvedRgb) {
-    perspectiveResolvedRgb = resolveWaveformRgb(color)
-  }
-
-  const [red, green, blue] = perspectiveResolvedRgb
-  const rgb = `${red}, ${green}, ${blue}`
-  const heatColors = perspectiveColor.value === 'spectrogram'
+  const perspectivePalette = resolveGraphPalette(
+    perspectiveColor.value === 'spectrogram' ? 'spectro' : 'primary',
+    color
+  )
+  const [accentRed, accentGreen, accentBlue] = perspectivePalette.accentRgb
+  const rgb = `${accentRed}, ${accentGreen}, ${accentBlue}`
+  const heatColors = perspectivePalette.mode === 'spectro'
+  const gradientEnds = perspectivePalette.gradientEnds
+  const solidStyle = rgbCss(perspectivePalette.accentRgb)
   const centerX = width / 2
   const frontHalf = Math.max(20, width / 2 - Math.min(24, width * 0.05))
-  const backHalf = frontHalf * 0.34
+  const backHalf = frontHalf * spread
   const frontY = height * 0.86
-  const backY = height * 0.2
+  const backY = Math.max(height * 0.03, frontY - height * rise)
   const amplitudeFront = height * 0.62
+  // Winkel kippt die Auslaufachse seitlich (Projektion in 2D).
+  const backShift = frontHalf * Math.tan((angle * Math.PI) / 180) * 0.5
+
+  // Overlap staucht/streckt die Tiefenverteilung (50 % = linear).
+  const overlapPower = 1 + (0.5 - landscapeOverlap.value / 100)
+
+  // Bogen krümmt den Tiefenverlauf (0 = linear, ± = nach vorn/hinten gewölbt).
+  const projectDepth = depth => {
+    const spaced = Math.pow(
+      Math.min(1, Math.max(0, depth)),
+      overlapPower
+    )
+    const curved = spaced + arc * Math.sin(Math.PI * spaced) * 0.3
+
+    return Math.min(1, Math.max(0, curved))
+  }
+
+  const depthPoint = depth => {
+    const projected = projectDepth(depth)
+
+    return {
+      x: centerX + backShift * projected,
+      y: frontY + (backY - frontY) * projected,
+      half: frontHalf + (backHalf - frontHalf) * projected,
+      projected
+    }
+  }
 
   const createRidgeStyle = (baseY, amplitude) => {
-    if (!heatColors) {
-      return `rgb(${rgb})`
+    if (!heatColors && !gradientEnds) {
+      return solidStyle
     }
 
     const gradient = ctx.createLinearGradient(
@@ -2371,42 +5752,86 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
       baseY - amplitude
     )
 
-    for (const stop of WAVEFORM_HEAT_STOPS) {
-      const [stopRed, stopGreen, stopBlue] = stop.color
+    if (heatColors) {
+      for (const stop of WAVEFORM_HEAT_STOPS) {
+        const [stopRed, stopGreen, stopBlue] = stop.color
 
-      gradient.addColorStop(
-        stop.at,
-        `rgb(${stopRed}, ${stopGreen}, ${stopBlue})`
-      )
+        gradient.addColorStop(
+          stop.at,
+          `rgb(${stopRed}, ${stopGreen}, ${stopBlue})`
+        )
+      }
+    } else {
+      gradient.addColorStop(0, rgbCss(gradientEnds[0]))
+      gradient.addColorStop(1, rgbCss(gradientEnds[1]))
     }
 
     return gradient
   }
 
+  const baseFilter = graphFilterCss.value
+  const landscapeBlurValue = landscapeBlur.value
+
   ctx.save()
+  ctx.filter = landscapeBlurValue > 0.01
+    ? (
+      baseFilter === 'none'
+        ? `blur(${landscapeBlurValue}px)`
+        : `${baseFilter} blur(${landscapeBlurValue}px)`
+    )
+    : baseFilter
 
   // Dezente Perspektiv-Fläche (Seitenlinien + Tiefenlinien).
   ctx.strokeStyle = `rgba(${rgb}, 0.14)`
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.moveTo(centerX - frontHalf, frontY)
-  ctx.lineTo(centerX - backHalf, backY)
-  ctx.moveTo(centerX + frontHalf, frontY)
-  ctx.lineTo(centerX + backHalf, backY)
+
+  // Seitenlinien folgen Bogen/Winkel als Polygon.
+  const gridSteps = 12
+
+  for (const side of [-1, 1]) {
+    for (let step = 0; step <= gridSteps; step++) {
+      const point = depthPoint(step / gridSteps)
+      const x = point.x + side * point.half
+
+      if (step === 0) {
+        ctx.moveTo(x, point.y)
+      } else {
+        ctx.lineTo(x, point.y)
+      }
+    }
+  }
 
   if (stereo) {
-    // Mittellinie trennt linken und rechten Kanal.
-    ctx.moveTo(centerX, frontY)
-    ctx.lineTo(centerX, backY)
+    // Zwei Innenlinien lassen eine sichtbare Mittel-Gasse zwischen L und R.
+    for (const side of [-1, 1]) {
+      for (let step = 0; step <= gridSteps; step++) {
+        const point = depthPoint(step / gridSteps)
+        const x = point.x + side * point.half * 0.07
+
+        if (step === 0) {
+          ctx.moveTo(x, point.y)
+        } else {
+          ctx.lineTo(x, point.y)
+        }
+      }
+    }
   }
 
   for (let line = 1; line <= 3; line++) {
-    const depth = line / 4
-    const y = frontY + (backY - frontY) * depth
-    const half = frontHalf + (backHalf - frontHalf) * depth
+    const point = depthPoint(line / 4)
 
-    ctx.moveTo(centerX - half, y)
-    ctx.lineTo(centerX + half, y)
+    if (stereo) {
+      const innerGap = point.half * 0.07
+
+      ctx.moveTo(point.x - point.half, point.y)
+      ctx.lineTo(point.x - innerGap, point.y)
+      ctx.moveTo(point.x + innerGap, point.y)
+      ctx.lineTo(point.x + point.half, point.y)
+    } else {
+      ctx.moveTo(point.x - point.half, point.y)
+      ctx.lineTo(point.x + point.half, point.y)
+    }
   }
 
   ctx.stroke()
@@ -2425,28 +5850,32 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
   ) => {
     const last = bands.length - 1
 
-    ctx.beginPath()
-    ctx.moveTo(startX, baseY)
+    if (fillRidges) {
+      ctx.beginPath()
+      ctx.moveTo(startX, baseY)
 
-    for (let i = 0; i < bands.length; i++) {
-      const x = startX + (endX - startX) * (i / last)
-      const value = Math.pow(bands[i] / 255, 1.15)
-      const y = baseY - value * amplitude
+      for (let i = 0; i < bands.length; i++) {
+        const x = startX + (endX - startX) * (i / last)
+        const boosted = Math.min(255, bands[i] * gain)
+        const value = Math.pow(boosted / 255, 1.15)
+        const y = baseY - value * amplitude
 
-      ctx.lineTo(x, y)
+        ctx.lineTo(x, y)
+      }
+
+      ctx.lineTo(endX, baseY)
+      ctx.closePath()
+      ctx.fillStyle = style
+      ctx.globalAlpha = alphaFill
+      ctx.fill()
     }
 
-    ctx.lineTo(endX, baseY)
-    ctx.closePath()
-    ctx.fillStyle = style
-    ctx.globalAlpha = alphaFill
-    ctx.fill()
-
     ctx.beginPath()
 
     for (let i = 0; i < bands.length; i++) {
       const x = startX + (endX - startX) * (i / last)
-      const value = Math.pow(bands[i] / 255, 1.15)
+      const boosted = Math.min(255, bands[i] * gain)
+      const value = Math.pow(boosted / 255, 1.15)
       const y = baseY - value * amplitude
 
       if (i === 0) {
@@ -2471,16 +5900,23 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
     ctx.globalAlpha = 1
   }
 
+  const overlayStrength = landscapeOverlay.value / 100
+
   // Von hinten nach vorne zeichnen (neueste Schicht liegt vorne fest).
   for (let index = perspectiveSlices.length - 1; index >= 0; index--) {
     const slice = perspectiveSlices[index]
-    const depth = index / (WAVEFORM_PERSPECTIVE_SLICES - 1)
-    const baseY = frontY + (backY - frontY) * depth
-    const half = frontHalf + (backHalf - frontHalf) * depth
-    const amplitude = amplitudeFront * (1 - 0.45 * depth)
-    const fade = Math.pow(1 - depth * 0.92, 1.35)
-    const alphaStroke = Math.min(1, fade * 0.95)
-    const alphaFill = Math.min(1, fade * 0.26)
+    const depth = index / Math.max(1, maxSlices - 1)
+    const point = depthPoint(depth)
+    const baseY = point.y
+    const half = point.half
+    const sliceCenterX = point.x
+    const amplitude = amplitudeFront * (1 - 0.45 * point.projected)
+    const fade = Math.pow(
+      Math.max(0, 1 - depth * 0.92),
+      1.35 * fadeStrength
+    )
+    const alphaStroke = Math.min(1, fade * 0.95 * overlayStrength)
+    const alphaFill = Math.min(1, fade * 0.26 * overlayStrength)
     const glow = index === 0
 
     if (alphaStroke < 0.02) {
@@ -2490,12 +5926,14 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
     const style = createRidgeStyle(baseY, amplitude)
 
     if (stereo && slice && slice.left && slice.right) {
-      // Links/rechts = linker/rechter Kanal, tiefe Frequenzen mittig nach
-      // außen gespiegelt (analog zum gespiegelten Spektrogramm).
+      // Links/rechts = linker/rechter Kanal, getrennt durch eine Mittel-Gasse;
+      // tiefe Frequenzen liegen innen und spiegeln nach außen.
+      const innerGap = half * 0.07
+
       paintRidge(
         slice.left,
-        centerX,
-        centerX - half,
+        sliceCenterX - innerGap,
+        sliceCenterX - half,
         baseY,
         amplitude,
         style,
@@ -2506,8 +5944,8 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
       )
       paintRidge(
         slice.right,
-        centerX,
-        centerX + half,
+        sliceCenterX + innerGap,
+        sliceCenterX + half,
         baseY,
         amplitude,
         style,
@@ -2519,8 +5957,8 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
     } else {
       paintRidge(
         slice,
-        centerX - half,
-        centerX + half,
+        sliceCenterX - half,
+        sliceCenterX + half,
         baseY,
         amplitude,
         style,
@@ -2533,27 +5971,825 @@ function drawPerspectiveWaveform(ctx, analyser, width, height, color) {
   }
 
   ctx.restore()
+
+  drawVisualEffects(
+    ctx,
+    waveformCanvasEl.value,
+    width,
+    height,
+    now
+  )
+
+  if (waveformViewMode.value === 'surfer') {
+    drawSurferAudioLayers(ctx, {
+      width,
+      height,
+      slice: perspectiveSlices[0],
+      stereo,
+      gain,
+      centerX,
+      frontY,
+      frontHalf,
+      amplitudeFront
+    })
+
+    drawWaveSurfer(ctx, {
+      width,
+      height,
+      now,
+      palette: perspectivePalette,
+      slice: perspectiveSlices[0],
+      stereo,
+      gain,
+      centerX,
+      frontY,
+      frontHalf,
+      amplitudeFront
+    })
+  }
 }
 
-function drawLineWaveform(ctx, analyser, width, height, color) {
-  const buffer = new Uint8Array(analyser.fftSize)
+function drawSurferAudioLayers(ctx, {
+  width,
+  height,
+  slice,
+  stereo,
+  gain,
+  centerX,
+  frontY,
+  frontHalf,
+  amplitudeFront
+}) {
+  if (!slice || width <= 0 || height <= 0) {
+    return
+  }
 
-  analyser.getByteTimeDomainData(buffer)
+  const showLive = surferLayerLive.value
+  const showBase = surferLayerBase.value
+  const showDifference = surferLayerDifference.value
 
+  if (!showLive && !showBase && !showDifference) {
+    return
+  }
+
+  const bands = WAVEFORM_PERSPECTIVE_BANDS
+  const stereoSlice = stereo && slice.left && slice.right
+  const hasBase = stereoSlice
+    ? Boolean(slice.baseLeft && slice.baseRight)
+    : Boolean(slice.baseBands)
+  const liveValues = new Float32Array(bands)
+  const baseValues = new Float32Array(bands)
+  const differenceValues = new Float32Array(bands)
+
+  for (let i = 0; i < bands; i++) {
+    const live = stereoSlice
+      ? ((slice.left[i] || 0) + (slice.right[i] || 0)) / 2
+      : (slice[i] || 0)
+    const base = stereoSlice && hasBase
+      ? ((slice.baseLeft[i] || 0) + (slice.baseRight[i] || 0)) / 2
+      : (!stereoSlice && hasBase ? (slice.baseBands[i] || 0) : live)
+
+    liveValues[i] = live
+    baseValues[i] = base
+    differenceValues[i] = Math.min(255, Math.abs(live - base) * 1.5)
+  }
+
+  const xFor = index => (
+    centerX - frontHalf + (index / (bands - 1)) * frontHalf * 2
+  )
+  const yFor = value => {
+    const boosted = Math.min(255, value * gain)
+    const normalized = Math.pow(boosted / 255, 1.15)
+
+    return frontY - normalized * amplitudeFront
+  }
+  const traceCurve = values => {
+    ctx.beginPath()
+
+    for (let i = 0; i < bands; i++) {
+      const x = xFor(i)
+      const y = yFor(values[i])
+
+      if (i === 0) {
+        ctx.moveTo(x, y)
+      } else {
+        ctx.lineTo(x, y)
+      }
+    }
+  }
+
+  ctx.save()
+  ctx.globalAlpha = Math.min(
+    1,
+    Math.max(0.1, Number(surferLayerOpacity.value) / 100)
+  )
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+
+  if (showDifference) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(xFor(0), frontY)
+
+    for (let i = 0; i < bands; i++) {
+      ctx.lineTo(xFor(i), yFor(differenceValues[i]))
+    }
+
+    ctx.lineTo(xFor(bands - 1), frontY)
+    ctx.closePath()
+    ctx.fillStyle = 'rgba(255, 180, 60, 0.16)'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(255, 190, 80, 0.95)'
+    ctx.lineWidth = 1.6
+    ctx.shadowColor = 'rgba(255, 170, 40, 0.6)'
+    ctx.shadowBlur = 6
+    traceCurve(differenceValues)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  if (showBase) {
+    ctx.save()
+    ctx.setLineDash([4, 3])
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)'
+    ctx.lineWidth = 1.2
+    traceCurve(baseValues)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  if (showLive) {
+    ctx.save()
+    ctx.strokeStyle = 'rgba(120, 235, 255, 0.95)'
+    ctx.lineWidth = 1.9
+    ctx.shadowColor = 'rgba(90, 200, 255, 0.55)'
+    ctx.shadowBlur = 6
+    traceCurve(liveValues)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  ctx.restore()
+}
+
+function drawSurferHud(ctx, width, height) {
+  if (width < 180 || height < 36) {
+    return
+  }
+
+  const mode = surferGameMode.value
+  let line1
+  let line2
+
+  if (mode !== 'surfer') {
+    const formatLevel = value => {
+      const percent = Math.round((Number(value) || 0) * 100)
+
+      return `${percent >= 0 ? '+' : ''}${percent}%`
+    }
+    const label = mode === 'eq-fixed' ? 'EQ FIX' : 'EQ'
+
+    line1 = (
+      `${label}  L ${formatLevel(surferEqLevels[0])} · ` +
+      `M ${formatLevel(surferEqLevels[1])} · ` +
+      `H ${formatLevel(surferEqLevels[2])}`
+    )
+    line2 = 'Q/A Low · W/S Mid · E/D High · F Full'
+  } else if (reverbMode.value) {
+    const delayMs = Math.round(
+      (Number(surferReverbDelay.value) || 0) +
+      Math.max(0, surferReverbDelayLevel) * 250
+    )
+
+    line1 = (
+      `Reverb ON  Delay ${delayMs} ms  R Mode Off`
+    )
+    line2 = (
+      `Space Delay Boost  Bounce ${Number(surferBounceBack.value).toFixed(2)}×  F Full`
+    )
+  } else {
+    const targetRate = Math.round(
+      canvasFps.value * getHistorySpeedFactor() * surferTempo
+    )
+
+    line1 = (
+      `W/↑ S/↓  Tempo ${surferTempo.toFixed(2)}×  (${targetRate}/s)`
+    )
+    line2 = (
+      `A/← D/→ Freq ${Math.round(surferActiveRatio * 100)}% · ` +
+      `Space Jump · F Full`
+    )
+  }
+
+  ctx.save()
+  ctx.font = '600 9px system-ui, -apple-system, "Segoe UI", sans-serif'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+
+  const boxWidth = Math.min(
+    width - 12,
+    Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 12
+  )
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+  ctx.fillRect(6, 6, boxWidth, 24)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)'
+  ctx.fillText(line1, 12, 9)
+  ctx.fillText(line2, 12, 19)
+  ctx.restore()
+}
+
+function animateSurferSprite(state, target, targetAngle, now, smoothing, trailAmount) {
+  const previousAt = state?.lastAt ?? now
+  const dt = Math.min(50, Math.max(0, now - previousAt))
+  const tau = 4 + Math.pow(smoothing, 2) * 600
+  const blend = 1 - Math.exp(-dt / tau)
+
+  if (!state) {
+    state = {
+      x: target.x,
+      y: target.y,
+      angle: targetAngle,
+      trail: [],
+      lastAt: now
+    }
+  }
+
+  state.lastAt = now
+  state.x += (target.x - state.x) * blend
+  state.y += (target.y - state.y) * blend
+  state.angle += (targetAngle - state.angle) * blend
+
+  const maxTrail = Math.max(2, Math.round(3 + trailAmount * 13))
+
+  state.trail.push({x: state.x, y: state.y})
+
+  while (state.trail.length > maxTrail) {
+    state.trail.shift()
+  }
+
+  return state
+}
+
+function drawSurferSprite(ctx, state, {
+  height,
+  palette,
+  style,
+  trailAmount,
+  sizeScale,
+  jumpEnvelope,
+  jumpProgress,
+  showJumpRing
+}) {
+  const baseRgb = palette.mode === 'spectro'
+    ? resolveHeatColor(0.86)
+    : palette.gradientEnds
+      ? palette.gradientEnds[1]
+      : palette.accentRgb
+  const glowRgb = palette.accentRgb
+  const boardRgb = mixRgb(baseRgb, [255, 255, 255], 0.45)
+  const trailRgb = mixRgb(baseRgb, [255, 255, 255], 0.2)
+  const unit = Math.max(8, Math.min(18, height * 0.12)) * sizeScale
+
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  // Bewegungsspur als dünne, nach hinten ausblendende Linien im Terrain.
+  if (trailAmount > 0.001 && state.trail.length > 1) {
+    const trail = state.trail
+
+    for (let i = 0; i < trail.length - 1; i++) {
+      const from = trail[i]
+      const to = trail[i + 1]
+      const ratio = (i + 1) / trail.length
+
+      ctx.globalAlpha = ratio * 0.28 * trailAmount
+      ctx.strokeStyle = rgbCss(trailRgb)
+      ctx.lineWidth = Math.max(
+        0.8,
+        unit * (0.06 + 0.08 * ratio) * (style === 'comet' ? 1.4 : 1)
+      )
+      ctx.beginPath()
+      ctx.moveTo(from.x, from.y)
+      ctx.lineTo(to.x, to.y)
+      ctx.stroke()
+    }
+  }
+
+  // Expandierender Jump-Ring am Surfer (Frequenzwelle, die ausklingt).
+  if (showJumpRing && jumpEnvelope > 0.01) {
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, jumpEnvelope * 0.55)
+    ctx.strokeStyle = rgbCss(boardRgb)
+    ctx.lineWidth = Math.max(1, unit * 0.09)
+    ctx.beginPath()
+    ctx.arc(
+      state.x,
+      state.y,
+      unit * (0.75 + jumpProgress * 3.1),
+      0,
+      Math.PI * 2
+    )
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.translate(
+    state.x,
+    state.y - unit * 1.6 * jumpEnvelope * (surferJumpHop.value / 100)
+  )
+  ctx.rotate(state.angle)
+
+  const length = unit * 1.9
+  const gap = unit * 0.34
+
+  ctx.shadowColor = rgbCss(glowRgb)
+  ctx.shadowBlur = 6
+
+  const drawStroke = (offset, strokeLength, lineWidth, alpha, color) => {
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.strokeStyle = color
+    ctx.lineWidth = lineWidth
+    ctx.beginPath()
+    ctx.moveTo(-strokeLength / 2, offset)
+    ctx.lineTo(strokeLength / 2, offset)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  if (style === 'comet') {
+    // Schweif: langer heller Strich + zwei kurze Begleitlinien.
+    drawStroke(0, length * 1.35, Math.max(1.2, unit * 0.18), 0.95, rgbCss(boardRgb))
+    drawStroke(-gap, length * 0.7, Math.max(0.9, unit * 0.1), 0.5, rgbCss(trailRgb))
+    drawStroke(gap, length * 0.7, Math.max(0.9, unit * 0.1), 0.5, rgbCss(trailRgb))
+  } else if (style === 'dart') {
+    // Doppel: zwei leicht konvergierende Striche + kurzer Kernstrich.
+    ctx.save()
+    ctx.globalAlpha = 0.95
+    ctx.strokeStyle = rgbCss(boardRgb)
+    ctx.lineWidth = Math.max(1, unit * 0.15)
+    ctx.beginPath()
+    ctx.moveTo(-length * 0.42, -gap)
+    ctx.lineTo(length * 0.42, -gap * 0.24)
+    ctx.moveTo(-length * 0.42, gap)
+    ctx.lineTo(length * 0.42, gap * 0.24)
+    ctx.stroke()
+    ctx.restore()
+    drawStroke(0, length * 0.8, Math.max(0.9, unit * 0.09), 0.75, 'rgba(255, 255, 255, 0.78)')
+  } else {
+    // Linien: drei parallele Striche entlang der Wellenflanke + heller Kern.
+    drawStroke(-gap, length * 0.62, Math.max(0.9, unit * 0.11), 0.55, rgbCss(trailRgb))
+    drawStroke(0, length, Math.max(1.3, unit * 0.17), 0.95, rgbCss(boardRgb))
+    drawStroke(gap, length * 0.62, Math.max(0.9, unit * 0.11), 0.55, rgbCss(trailRgb))
+    drawStroke(0, length * 0.42, Math.max(0.8, unit * 0.08), 0.9, 'rgba(255, 255, 255, 0.85)')
+  }
+
+  ctx.restore()
+}
+
+function drawWaveSurfer(ctx, {
+  width,
+  height,
+  now,
+  palette,
+  slice,
+  stereo,
+  gain,
+  centerX,
+  frontY,
+  frontHalf,
+  amplitudeFront
+}) {
+  if (!surferShow.value) {
+    surferState = null
+    surferEqStates = [null, null, null]
+    return
+  }
+
+  if (!slice) {
+    return
+  }
+
+  const bands = WAVEFORM_PERSPECTIVE_BANDS
+  const stereoSlice = stereo && slice.left && slice.right
+  const gameMode = surferGameMode.value
+  const smoothing = surferSmoothing.value / 100
+  const trailAmount = surferTrail.value / 100
+  const style = surferStyle.value
+  const sizeScale = surferSize.value
+  const valueForBand = index => {
+    const safeIndex = Math.max(0, Math.min(bands - 1, index))
+
+    if (stereoSlice) {
+      return (
+        ((slice.left[safeIndex] || 0) + (slice.right[safeIndex] || 0)) / 2
+      )
+    }
+
+    return slice[safeIndex] || 0
+  }
+  const yFromValue = value => {
+    const boosted = Math.min(255, value * gain)
+    const normalized = Math.pow(boosted / 255, 1.15)
+
+    return frontY - normalized * amplitudeFront
+  }
+  const pointForIndex = index => {
+    const safeIndex = Math.max(0, Math.min(bands - 1, index))
+    const ratio = safeIndex / (bands - 1)
+
+    return {
+      x: centerX - frontHalf + ratio * frontHalf * 2,
+      y: yFromValue(valueForBand(safeIndex))
+    }
+  }
+  const angleForIndex = index => {
+    const previous = pointForIndex(index - 1)
+    const next = pointForIndex(index + 1)
+
+    return Math.max(
+      -0.9,
+      Math.min(0.9, Math.atan2(next.y - previous.y, next.x - previous.x) || 0)
+    )
+  }
+
+  if (gameMode !== 'surfer') {
+    const ratios = [0.2, 0.5, 0.8]
+
+    for (let index = 0; index < ratios.length; index++) {
+      const bandIndex = Math.round(ratios[index] * (bands - 1))
+      const target = pointForIndex(bandIndex)
+      const targetAngle = angleForIndex(bandIndex)
+
+      surferEqStates[index] = animateSurferSprite(
+        surferEqStates[index],
+        target,
+        targetAngle,
+        now,
+        smoothing,
+        trailAmount
+      )
+
+      drawSurferSprite(ctx, surferEqStates[index], {
+        height,
+        palette,
+        style,
+        trailAmount,
+        sizeScale,
+        jumpEnvelope: 0,
+        jumpProgress: 1,
+        showJumpRing: false
+      })
+    }
+
+    drawSurferHud(ctx, width, height)
+    return
+  }
+
+  const positionMode = surferPosition.value
+  const positionOffset = positionMode === 'left'
+    ? -0.25
+    : positionMode === 'right'
+      ? 0.25
+      : 0
+  const effectiveRatio = Math.max(
+    0.05,
+    Math.min(0.95, surferBandRatio + positionOffset)
+  )
+
+  surferActiveRatio = effectiveRatio
+
+  const bandIndex = Math.round(effectiveRatio * (bands - 1))
+  let target
+  let targetAngle
+
+  if (stereoSlice) {
+    if (positionMode === 'left' || positionMode === 'right') {
+      const side = positionMode === 'left' ? -1 : 1
+      const channel = side < 0 ? slice.left : slice.right
+      const laneRatio = 0.56
+      const x = centerX + side * laneRatio * frontHalf
+      const channelValue = index => (
+        channel[Math.max(0, Math.min(bands - 1, index))] || 0
+      )
+      const previousIndex = Math.max(0, bandIndex - 1)
+      const nextIndex = Math.min(bands - 1, bandIndex + 1)
+      const previousX = centerX + side * (previousIndex / (bands - 1)) * frontHalf
+      const nextX = centerX + side * (nextIndex / (bands - 1)) * frontHalf
+
+      target = {
+        x,
+        y: yFromValue(channelValue(bandIndex))
+      }
+      targetAngle = Math.max(
+        -0.9,
+        Math.min(
+          0.9,
+          Math.atan2(
+            channelValue(nextIndex) - channelValue(previousIndex),
+            nextX - previousX
+          ) || 0
+        )
+      )
+    } else {
+      // Auto/Center im L/R-Modus: Surfer surft exakt mittig zwischen L und R.
+      target = {
+        x: centerX,
+        y: yFromValue(valueForBand(bandIndex))
+      }
+      targetAngle = 0
+    }
+  } else {
+    target = pointForIndex(bandIndex)
+    targetAngle = angleForIndex(bandIndex)
+  }
+
+  surferState = animateSurferSprite(
+    surferState,
+    target,
+    targetAngle,
+    now,
+    smoothing,
+    trailAmount
+  )
+
+  const jumpDuration = Math.max(100, surferJumpDuration.value)
+  const jumpAttackMs = Math.max(5, surferJumpAttack.value)
+  const jumpFalloff = Math.max(0.1, surferJumpFalloff.value)
+  const jumpStrengthScale = Math.min(2, surferJumpStrength.value / 100)
+  let jumpAge = Infinity
+
+  for (const pulse of surferJumpPulses) {
+    const age = now - pulse.startedAt
+
+    if (age >= 0 && age < jumpDuration && age < jumpAge) {
+      jumpAge = age
+    }
+  }
+
+  const jumpActive = Number.isFinite(jumpAge)
+  const jumpProgress = jumpActive
+    ? Math.min(1, jumpAge / jumpDuration)
+    : 1
+  const jumpEnvelope = jumpActive
+    ? (1 - Math.exp(-jumpAge / jumpAttackMs)) *
+      Math.pow(1 - jumpProgress, jumpFalloff) *
+      jumpStrengthScale
+    : 0
+
+  drawSurferSprite(ctx, surferState, {
+    height,
+    palette,
+    style,
+    trailAmount,
+    sizeScale,
+    jumpEnvelope,
+    jumpProgress,
+    showJumpRing: surferJumpRing.value
+  })
+  drawSurferHud(ctx, width, height)
+}
+
+function applyGlowEffect(ctx, canvas, intensity) {
+  if (!canvas || typeof document === 'undefined' || intensity <= 0) {
+    return
+  }
+
+  if (!effectCopyCanvas) {
+    effectCopyCanvas = document.createElement('canvas')
+    effectCopyCtx = effectCopyCanvas.getContext('2d')
+  }
+
+  if (!effectCopyCtx) {
+    return
+  }
+
+  if (
+    effectCopyCanvas.width !== canvas.width ||
+    effectCopyCanvas.height !== canvas.height
+  ) {
+    effectCopyCanvas.width = canvas.width
+    effectCopyCanvas.height = canvas.height
+  }
+
+  effectCopyCtx.setTransform(1, 0, 0, 1, 0, 0)
+  effectCopyCtx.clearRect(0, 0, effectCopyCanvas.width, effectCopyCanvas.height)
+  effectCopyCtx.drawImage(canvas, 0, 0)
+
+  const ratio = Math.min(1, Math.max(0, intensity / 100))
+
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalAlpha = 0.25 + ratio * 0.35
+  ctx.filter = `blur(${(2 + ratio * 6).toFixed(1)}px)`
+  ctx.drawImage(effectCopyCanvas, 0, 0)
+  ctx.restore()
+}
+
+function drawSparkleParticles(ctx, width, height, now, intensity) {
+  if (intensity <= 0 || width <= 0 || height <= 0) {
+    return
+  }
+
+  if (!sparkleLastUpdate) {
+    sparkleLastUpdate = now
+  }
+
+  const delta = Math.min(50, Math.max(0, now - sparkleLastUpdate))
+
+  sparkleLastUpdate = now
+
+  const ratio = Math.min(1, Math.max(0, intensity / 100))
+  const maxParticles = Math.round(18 + ratio * 70)
+  const spawnEvery = Math.max(24, 140 - ratio * 100)
+
+  if (now - sparkleLastSpawn >= spawnEvery) {
+    sparkleLastSpawn = now
+
+    const count = 1 + (Math.random() < ratio * 0.6 ? 1 : 0)
+
+    for (
+      let i = 0;
+      i < count && sparkleParticles.length < maxParticles;
+      i++
+    ) {
+      sparkleParticles.push({
+        x: Math.random() * width,
+        y: height * (0.2 + Math.random() * 0.8),
+        vx: (Math.random() - 0.5) * 14 * ratio,
+        vy: -(8 + Math.random() * 22) * ratio,
+        age: 0,
+        life: 500 + Math.random() * 900,
+        size: 0.8 + Math.random() * 1.8,
+        angle: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 2.4,
+        fragment: Math.random() < 0.45
+      })
+    }
+  }
+
+  const dt = delta / 1000
+
+  for (let i = sparkleParticles.length - 1; i >= 0; i--) {
+    const particle = sparkleParticles[i]
+
+    particle.age += delta
+
+    if (particle.age >= particle.life) {
+      sparkleParticles.splice(i, 1)
+      continue
+    }
+
+    particle.x += particle.vx * dt
+    particle.y += particle.vy * dt
+    particle.angle += particle.spin * dt
+  }
+
+  const palette = resolveGraphPalette('primary', waveformColor)
+  let sparkleRgb = palette.mode === 'spectro'
+    ? resolveHeatColor(0.78)
+    : palette.accentRgb
+
+  sparkleRgb = mixRgb(sparkleRgb, [255, 255, 255], 0.35)
+
+  const color = rgbCss(sparkleRgb)
+
+  ctx.save()
+
+  for (const particle of sparkleParticles) {
+    const progress = Math.min(1, particle.age / particle.life)
+    const fade = Math.sin(Math.PI * progress)
+
+    ctx.globalAlpha = fade * (0.45 + ratio * 0.45)
+
+    if (particle.fragment) {
+      const halfLength = particle.size * 2.4
+      const dx = Math.cos(particle.angle) * halfLength
+      const dy = Math.sin(particle.angle) * halfLength
+
+      ctx.strokeStyle = color
+      ctx.lineWidth = Math.max(0.7, particle.size * 0.7)
+      ctx.beginPath()
+      ctx.moveTo(particle.x - dx, particle.y - dy)
+      ctx.lineTo(particle.x + dx, particle.y + dy)
+      ctx.stroke()
+    } else {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  ctx.restore()
+}
+
+function drawVisualEffects(ctx, canvas, width, height, now) {
+  const intensity = effectIntensity.value
+  const glow = effectGlow.value
+  const sparkles = effectSparkles.value
+
+  if (!glow && !sparkles) {
+    if (sparkleParticles.length) {
+      sparkleParticles = []
+    }
+
+    sparkleLastUpdate = 0
+    sparkleLastSpawn = 0
+    return
+  }
+
+  if (glow && intensity > 0) {
+    applyGlowEffect(ctx, canvas, intensity)
+  }
+
+  if (sparkles && intensity > 0) {
+    drawSparkleParticles(ctx, width, height, now, intensity)
+  } else if (sparkleParticles.length) {
+    sparkleParticles = []
+    sparkleLastUpdate = 0
+    sparkleLastSpawn = 0
+  }
+}
+
+function buildLivePalette(ctx, height, canvasColor) {
+  const palette = resolveGraphPalette('primary', canvasColor)
+  let style = rgbCss(palette.accentRgb)
+
+  if (palette.mode === 'spectro') {
+    style = createVerticalGradient(
+      ctx,
+      0,
+      height,
+      WAVEFORM_HEAT_STOPS.map(stop => [stop.at, stop.color])
+    )
+  } else if (palette.gradientEnds) {
+    style = createVerticalGradient(
+      ctx,
+      0,
+      height,
+      [
+        [0, palette.gradientEnds[0]],
+        [1, palette.gradientEnds[1]]
+      ]
+    )
+  }
+
+  return {
+    ...palette,
+    style,
+    accentCss: rgbCss(palette.accentRgb)
+  }
+}
+
+function liveBarColor(palette, normalized) {
+  if (palette.mode === 'spectro') {
+    return rgbCss(resolveHeatColor(Math.pow(normalized, 0.8)))
+  }
+
+  if (palette.gradientEnds) {
+    return rgbCss(
+      mixRgb(palette.gradientEnds[0], palette.gradientEnds[1], normalized)
+    )
+  }
+
+  return rgbCss(palette.accentRgb)
+}
+
+function drawLineWaveform(
+  ctx,
+  buffer,
+  width,
+  height,
+  palette,
+  gain = 1,
+  lineWidth = 1.6,
+  glow = true
+) {
   const half = height / 2
 
   ctx.save()
-  ctx.lineWidth = 1.6
+  ctx.lineWidth = lineWidth
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  ctx.strokeStyle = color
-  ctx.shadowColor = color
-  ctx.shadowBlur = 6
+  ctx.strokeStyle = palette.style
+  ctx.shadowColor = palette.accentCss
+  ctx.shadowBlur = glow ? 6 : 0
   ctx.beginPath()
 
   for (let i = 0; i < buffer.length; i++) {
     const x = (i / (buffer.length - 1)) * width
-    const y = half - ((buffer[i] - 128) / 128) * half * 0.88
+    const amplitude = Math.max(
+      -1,
+      Math.min(1, ((buffer[i] - 128) / 128) * gain)
+    )
+    const y = half - amplitude * half * 0.88
 
     if (i === 0) {
       ctx.moveTo(x, y)
@@ -2566,20 +6802,29 @@ function drawLineWaveform(ctx, analyser, width, height, color) {
   ctx.restore()
 }
 
-function drawMirrorWaveform(ctx, analyser, width, height, color) {
-  const buffer = new Uint8Array(analyser.fftSize)
-
-  analyser.getByteTimeDomainData(buffer)
-
+function drawMirrorWaveform(
+  ctx,
+  buffer,
+  width,
+  height,
+  palette,
+  gain = 1,
+  lineWidth = 1.2,
+  glow = true
+) {
   const half = height / 2
-  const amplitude = i => ((buffer[i] - 128) / 128) * half * 0.9
+  const amplitude = i => Math.max(
+    -1,
+    Math.min(1, ((buffer[i] - 128) / 128) * gain)
+  ) * half * 0.9
 
   ctx.save()
   ctx.lineJoin = 'round'
-  ctx.lineWidth = 1.2
+  ctx.lineCap = 'round'
+  ctx.lineWidth = lineWidth * 0.85
 
   // Gefüllte, um die Mittellinie gespiegelte Fläche.
-  ctx.fillStyle = color
+  ctx.fillStyle = palette.style
   ctx.globalAlpha = 0.22
   ctx.beginPath()
 
@@ -2604,7 +6849,9 @@ function drawMirrorWaveform(ctx, analyser, width, height, color) {
 
   // Ober- und Unterkante als klare Linien.
   ctx.globalAlpha = 0.9
-  ctx.strokeStyle = color
+  ctx.strokeStyle = palette.style
+  ctx.shadowColor = palette.accentCss
+  ctx.shadowBlur = glow ? 4 : 0
 
   for (const direction of [-1, 1]) {
     ctx.beginPath()
@@ -2626,17 +6873,21 @@ function drawMirrorWaveform(ctx, analyser, width, height, color) {
   ctx.restore()
 }
 
-function drawBarsWaveform(ctx, analyser, width, height, color) {
-  const data = new Uint8Array(analyser.frequencyBinCount)
-
-  analyser.getByteFrequencyData(data)
-
+function drawBarsWaveform(
+  ctx,
+  data,
+  width,
+  height,
+  palette,
+  gain = 1,
+  glow = true
+) {
   const bars = 32
   const gap = 2
   const barWidth = Math.max(1, (width - gap * (bars - 1)) / bars)
 
   ctx.save()
-  ctx.fillStyle = color
+  ctx.shadowBlur = glow ? 4 : 0
   ctx.globalAlpha = 0.9
 
   let previousBin = 0
@@ -2656,11 +6907,15 @@ function drawBarsWaveform(ctx, analyser, width, height, color) {
 
     previousBin = Math.min(data.length, nextBin)
 
-    const ratio = Math.pow(peak / 255, 1.2)
+    const normalized = Math.min(255, peak * gain) / 255
+    const ratio = Math.pow(normalized, 1.2)
     const barHeight = Math.max(2, ratio * (height - 4))
     const x = i * (barWidth + gap)
     const y = height - barHeight
+    const barColor = liveBarColor(palette, normalized)
 
+    ctx.fillStyle = barColor
+    ctx.shadowColor = barColor
     ctx.beginPath()
     ctx.moveTo(x, height)
     ctx.lineTo(x, y + 2)
@@ -2675,24 +6930,33 @@ function drawBarsWaveform(ctx, analyser, width, height, color) {
   ctx.restore()
 }
 
-function drawPulseWaveform(ctx, analyser, width, height, color) {
-  const buffer = new Uint8Array(analyser.fftSize)
-
-  analyser.getByteTimeDomainData(buffer)
-
+function drawPulseWaveform(
+  ctx,
+  buffer,
+  width,
+  height,
+  palette,
+  gain = 1,
+  lineWidth = 1,
+  glow = true
+) {
   const half = height / 2
   const step = Math.max(1, Math.floor(buffer.length / 64))
 
   ctx.save()
-  ctx.strokeStyle = color
-  ctx.fillStyle = color
-  ctx.lineWidth = 1
+  ctx.strokeStyle = palette.style
+  ctx.fillStyle = palette.style
+  ctx.lineWidth = lineWidth
   ctx.globalAlpha = 0.28
   ctx.beginPath()
 
   for (let i = 0; i < buffer.length; i += step) {
     const x = (i / (buffer.length - 1)) * width
-    const y = half - ((buffer[i] - 128) / 128) * half * 0.85
+    const amplitude = Math.max(
+      -1,
+      Math.min(1, ((buffer[i] - 128) / 128) * gain)
+    )
+    const y = half - amplitude * half * 0.85
 
     if (i === 0) {
       ctx.moveTo(x, y)
@@ -2704,10 +6968,15 @@ function drawPulseWaveform(ctx, analyser, width, height, color) {
   ctx.stroke()
 
   ctx.globalAlpha = 0.95
+  ctx.shadowColor = palette.accentCss
+  ctx.shadowBlur = glow ? 4 : 0
 
   for (let i = 0; i < buffer.length; i += step) {
     const x = (i / (buffer.length - 1)) * width
-    const amplitude = (buffer[i] - 128) / 128
+    const amplitude = Math.max(
+      -1,
+      Math.min(1, ((buffer[i] - 128) / 128) * gain)
+    )
     const y = half - amplitude * half * 0.85
     const radius = 1 + Math.abs(amplitude) * 2.2
 
@@ -2721,7 +6990,9 @@ function drawPulseWaveform(ctx, analyser, width, height, color) {
 
 function drawWaveformFrame() {
   const canvas = waveformCanvasEl.value
-  const analyser = waveformAnalyser
+  const analyser = linkedVideoActive.value
+    ? getLinkedAnalyser()
+    : waveformAnalyser
 
   if (!canvas || !analyser) {
     return
@@ -2750,6 +7021,23 @@ function drawWaveformFrame() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)
 
+  if (waveformViewMode.value === 'live') {
+    const smoothing = liveSmoothing.value ? 0.75 : 0
+
+    if (analyser.smoothingTimeConstant !== smoothing) {
+      analyser.smoothingTimeConstant = smoothing
+    }
+  }
+
+  const largeCanvas = (
+    width >= WAVEFORM_AXIS_MIN_WIDTH ||
+    height >= WAVEFORM_AXIS_MIN_HEIGHT
+  )
+
+  if (waveformCanvasLarge.value !== largeCanvas) {
+    waveformCanvasLarge.value = largeCanvas
+  }
+
   if (!waveformColor) {
     waveformColor = getComputedStyle(canvas).color || '#ffffff'
   }
@@ -2759,24 +7047,108 @@ function drawWaveformFrame() {
     return
   }
 
-  if (waveformViewMode.value === 'perspective') {
+  if (
+    waveformViewMode.value === 'perspective' ||
+    waveformViewMode.value === 'surfer'
+  ) {
     drawPerspectiveWaveform(ctx, analyser, width, height, waveformColor)
     return
   }
 
+  const now = performance.now()
+  const liveInterval = 1000 / Math.max(1, canvasFps.value)
+  const timeSize = analyser.fftSize
+  const frequencySize = analyser.frequencyBinCount
+
+  if (!liveTimeSnapshot || liveTimeSnapshot.length !== timeSize) {
+    liveTimeSnapshot = new Uint8Array(timeSize)
+  }
+
+  if (
+    !liveFrequencySnapshot ||
+    liveFrequencySnapshot.length !== frequencySize
+  ) {
+    liveFrequencySnapshot = new Uint8Array(frequencySize)
+  }
+
+  if (liveSnapshotAt === 0) {
+    liveSnapshotAt = now - liveInterval
+  }
+
+  if (now - liveSnapshotAt >= liveInterval - 2) {
+    liveSnapshotAt = now
+    analyser.getByteTimeDomainData(liveTimeSnapshot)
+    analyser.getByteFrequencyData(liveFrequencySnapshot)
+    recordWaveformRate(1, 'live')
+  }
+
+  updateWaveformRateDisplay(now, 'live')
+
+  const gain = liveGain.value
+  const lineWidth = liveLineWidth.value
+  const glow = liveGlow.value
+  const livePalette = buildLivePalette(ctx, height, waveformColor)
+
+  ctx.filter = graphFilterCss.value
+
   switch (waveformModel.value) {
     case 'mirror':
-      drawMirrorWaveform(ctx, analyser, width, height, waveformColor)
+      drawMirrorWaveform(
+        ctx,
+        liveTimeSnapshot,
+        width,
+        height,
+        livePalette,
+        gain,
+        lineWidth,
+        glow
+      )
       break
     case 'bars':
-      drawBarsWaveform(ctx, analyser, width, height, waveformColor)
+      drawBarsWaveform(
+        ctx,
+        liveFrequencySnapshot,
+        width,
+        height,
+        livePalette,
+        gain,
+        glow
+      )
       break
     case 'pulse':
-      drawPulseWaveform(ctx, analyser, width, height, waveformColor)
+      drawPulseWaveform(
+        ctx,
+        liveTimeSnapshot,
+        width,
+        height,
+        livePalette,
+        gain,
+        lineWidth,
+        glow
+      )
       break
     default:
-      drawLineWaveform(ctx, analyser, width, height, waveformColor)
+      drawLineWaveform(
+        ctx,
+        liveTimeSnapshot,
+        width,
+        height,
+        livePalette,
+        gain,
+        lineWidth,
+        glow
+      )
   }
+
+  ctx.filter = 'none'
+
+  drawVisualEffects(
+    ctx,
+    canvas,
+    width,
+    height,
+    performance.now()
+  )
 }
 
 function startWaveformDrawing() {
@@ -2792,7 +7164,43 @@ function startWaveformDrawing() {
     }
 
     positionTimelineTune()
-    drawWaveformFrame()
+    const frameNow = performance.now()
+
+    // Audio-Fehler dürfen die Zeichen-Schleife nicht beenden (sonst bleibt
+    // auch das Spektrum/Surfer-Canvas stehen).
+    try {
+      updateSurferHeldBoost(frameNow)
+      updateSurferReverbDelay(frameNow)
+      updateLiveAudioEffects(frameNow)
+    } catch {
+      // Audio-Update überspringen; Canvas zeichnet weiter.
+    }
+
+    // Canvas zeichnet in rAF (flüssige Oberfläche); die FPS-Einstellung steuert
+    // die ausgesendeten Etappen. Nur die Landschafts-Ansichten C/D können
+    // optional über die Paint-Rate gedrosselt werden (Emission holt per
+    // Multi-Step nach). Im Surfer skaliert W/S zusätzlich die Paint-Rate:
+    // niedriger Speed = weniger Frames/Etappen, hoher Speed = feinere Abtastung.
+    const isLandscape = (
+      waveformViewMode.value === 'perspective' ||
+      waveformViewMode.value === 'surfer'
+    )
+    const isSurfer = waveformViewMode.value === 'surfer'
+    const paintRate = isLandscape
+      ? landscapePaintRate.value * (isSurfer ? surferTempo : 1)
+      : 60
+    const paintInterval = paintRate >= 60 ? 0 : 1000 / Math.max(1, paintRate)
+    const timestamp = performance.now()
+
+    if (
+      paintInterval === 0 ||
+      waveformLastPaintAt === 0 ||
+      timestamp - waveformLastPaintAt >= paintInterval - 2
+    ) {
+      waveformLastPaintAt = timestamp
+      drawWaveformFrame()
+    }
+
     waveformFrame = requestAnimationFrame(tick)
   }
 
@@ -2811,6 +7219,14 @@ function ensureWaveformAnalyser() {
   }
 
   if (waveformAnalyser && waveformSourceAudio === audio) {
+    if (!waveformLeftAnalyser || !waveformRightAnalyser) {
+      try {
+        createWaveformStereoBranch()
+      } catch {
+        // Stereo-Zweig optional; Mono-Visualizer bleibt nutzbar.
+      }
+    }
+
     if (waveformAudioContext?.state === 'running') {
       return true
     }
@@ -2848,31 +7264,28 @@ function ensureWaveformAnalyser() {
     waveformAnalyser = waveformAudioContext.createAnalyser()
     waveformAnalyser.fftSize = 256
     waveformAnalyser.smoothingTimeConstant = 0.75
-    waveformSource.connect(waveformAnalyser)
-    waveformAnalyser.connect(waveformAudioContext.destination)
 
-    // Zusätzlicher Stereo-Zweig (L/R getrennt) für die Perspektive-Ansicht.
-    // Über einen Null-Gain-Knoten an den Destination gehängt, damit der
-    // Graph verarbeitet wird, ohne das Signal hörbar zu verdoppeln.
-    const splitter = waveformAudioContext.createChannelSplitter(2)
+    let graph = null
 
-    waveformLeftAnalyser = waveformAudioContext.createAnalyser()
-    waveformRightAnalyser = waveformAudioContext.createAnalyser()
-    waveformStereoGain = waveformAudioContext.createGain()
-    waveformStereoGain.gain.value = 0
-
-    for (const analyser of [waveformLeftAnalyser, waveformRightAnalyser]) {
-      analyser.fftSize = 512
-      analyser.smoothingTimeConstant = 0.72
+    try {
+      graph = connectLiveAudioGraph(
+        waveformAudioContext,
+        waveformSource,
+        waveformAnalyser
+      )
+    } catch {
+      graph = null
     }
 
-    waveformSource.connect(splitter)
-    splitter.connect(waveformLeftAnalyser, 0)
-    splitter.connect(waveformRightAnalyser, 1)
-    waveformLeftAnalyser.connect(waveformStereoGain)
-    waveformRightAnalyser.connect(waveformStereoGain)
-    waveformStereoGain.connect(waveformAudioContext.destination)
+    if (!graph) {
+      waveformSource.connect(waveformAnalyser)
+      waveformAnalyser.connect(waveformAudioContext.destination)
+    }
+
+    liveAudioGraph = graph
+    createWaveformStereoBranch()
     waveformSourceAudio = audio
+    updateLiveAudioEffects(performance.now())
   } catch {
     // Element bereits anderweitig verbunden oder API-Fehler: Waveform
     // bleibt aus, Audio läuft unverändert weiter.
@@ -2882,10 +7295,586 @@ function ensureWaveformAnalyser() {
     waveformRightAnalyser = null
     waveformStereoGain = null
     waveformSourceAudio = null
+    liveAudioGraph = null
+    liveAudioParamTargets.clear()
+    clearReverbImpulseSchedule()
     return false
   }
 
   return true
+}
+
+function createOverdriveCurve(amount) {
+  const samples = 1024
+  const curve = new Float32Array(samples)
+  const normalized = Math.min(1, Math.max(0, Number(amount) || 0))
+
+  for (let i = 0; i < samples; i++) {
+    const x = (i / (samples - 1)) * 2 - 1
+
+    if (normalized <= 0.001) {
+      curve[i] = x
+      continue
+    }
+
+    const drive = 1 + normalized * 18
+    const shaped = Math.tanh(x * drive) / Math.tanh(drive)
+
+    curve[i] = x * (1 - normalized) + shaped * normalized
+  }
+
+  return curve
+}
+
+function createLiveAudioGraph(context) {
+  if (
+    !context?.createBiquadFilter ||
+    !context.createGain ||
+    !context.createDynamicsCompressor ||
+    !context.createWaveShaper
+  ) {
+    return null
+  }
+
+  const lowShelf = context.createBiquadFilter()
+  const midPeak = context.createBiquadFilter()
+  const highShelf = context.createBiquadFilter()
+  const surferPeak = context.createBiquadFilter()
+  const shaper = context.createWaveShaper()
+  const limiter = context.createDynamicsCompressor()
+  const outputGain = context.createGain()
+  const dryGain = context.createGain()
+  const wetGain = context.createGain()
+  const mixBus = context.createGain()
+  const reverbSendGain = context.createGain()
+  const reverbBand = context.createBiquadFilter()
+  const reverbPreDelay = context.createDelay(1.5)
+  const reverbConvolver = context.createConvolver()
+  const reverbDamping = context.createBiquadFilter()
+  const reverbReturnGain = context.createGain()
+
+  lowShelf.type = 'lowshelf'
+  lowShelf.frequency.value = 250
+  lowShelf.gain.value = 0
+
+  midPeak.type = 'peaking'
+  midPeak.frequency.value = 1000
+  midPeak.Q.value = 1
+  midPeak.gain.value = 0
+
+  highShelf.type = 'highshelf'
+  highShelf.frequency.value = 4000
+  highShelf.gain.value = 0
+
+  surferPeak.type = 'peaking'
+  surferPeak.frequency.value = 1000
+  surferPeak.Q.value = 2
+  surferPeak.gain.value = 0
+
+  shaper.oversample = 'none'
+  shaper.curve = createOverdriveCurve(0)
+
+  limiter.threshold.value = -1
+  limiter.knee.value = 0
+  limiter.ratio.value = 20
+  limiter.attack.value = 0.003
+  limiter.release.value = 0.15
+
+  outputGain.gain.value = 1
+  dryGain.gain.value = 1
+  wetGain.gain.value = 0
+  mixBus.gain.value = 1
+
+  reverbSendGain.gain.value = 0
+  reverbBand.type = 'bandpass'
+  reverbBand.frequency.value = 1000
+  reverbBand.Q.value = 2
+  reverbBand.gain.value = 0
+  reverbPreDelay.delayTime.value = 0.04
+  reverbConvolver.normalize = true
+  reverbDamping.type = 'lowpass'
+  reverbDamping.frequency.value = 6000
+  reverbDamping.Q.value = 0.7
+  reverbReturnGain.gain.value = 0
+
+  return {
+    lowShelf,
+    midPeak,
+    highShelf,
+    surferPeak,
+    shaper,
+    limiter,
+    outputGain,
+    dryGain,
+    wetGain,
+    mixBus,
+    reverbSendGain,
+    reverbBand,
+    reverbPreDelay,
+    reverbConvolver,
+    reverbDamping,
+    reverbReturnGain
+  }
+}
+
+function connectLiveAudioGraph(context, source, analyser) {
+  const graph = createLiveAudioGraph(context)
+
+  if (!graph) {
+    return null
+  }
+
+  source.connect(graph.dryGain)
+  graph.dryGain.connect(graph.mixBus)
+  source.connect(graph.lowShelf)
+  graph.lowShelf.connect(graph.midPeak)
+  graph.midPeak.connect(graph.highShelf)
+  graph.highShelf.connect(graph.surferPeak)
+  graph.surferPeak.connect(graph.shaper)
+  graph.shaper.connect(graph.limiter)
+  graph.limiter.connect(graph.outputGain)
+  graph.outputGain.connect(graph.wetGain)
+  graph.wetGain.connect(graph.mixBus)
+  // Paralleler Reverb-Bus (bandbegrenzt aufs Surfer-Band), nur bei aktivem
+  // Reverb-Modus per Send/Return-Gain geöffnet.
+  graph.outputGain.connect(graph.reverbSendGain)
+  graph.reverbSendGain.connect(graph.reverbBand)
+  graph.reverbBand.connect(graph.reverbPreDelay)
+  graph.reverbPreDelay.connect(graph.reverbConvolver)
+  graph.reverbConvolver.connect(graph.reverbDamping)
+  graph.reverbDamping.connect(graph.reverbReturnGain)
+  graph.reverbReturnGain.connect(graph.mixBus)
+  graph.mixBus.connect(analyser)
+  analyser.connect(context.destination)
+  liveAudioParamTargets.clear()
+  liveOverdriveApplied = -1
+
+  return graph
+}
+
+function setLiveAudioParam(
+  param,
+  key,
+  value,
+  audioTime,
+  timeConstant = 0.035,
+  epsilon = 0.001
+) {
+  if (!param) {
+    return
+  }
+
+  const previous = liveAudioParamTargets.get(key)
+
+  if (previous !== undefined && Math.abs(previous - value) <= epsilon) {
+    return
+  }
+
+  liveAudioParamTargets.set(key, value)
+
+  try {
+    param.setTargetAtTime(value, audioTime, timeConstant)
+  } catch {
+    try {
+      param.value = value
+    } catch {
+      // AudioParam nicht beschreibbar/Context bereits geschlossen.
+    }
+  }
+}
+
+function createReverbImpulse(context, room, decay, damping) {
+  const sampleRate = context.sampleRate || 48000
+  const roomNorm = Math.min(1, Math.max(0, Number(room) / 100))
+  const decaySeconds = Math.min(12, Math.max(0.2, Number(decay) || 2.5))
+  const dampingNorm = Math.min(1, Math.max(0, Number(damping) / 100))
+  const duration = Math.min(
+    18,
+    Math.max(0.25, decaySeconds * (0.45 + roomNorm * 1.55))
+  )
+  const length = Math.max(1, Math.floor(sampleRate * duration))
+  const buffer = context.createBuffer(2, length, sampleRate)
+  const smoothing = Math.min(0.97, 0.12 + dampingNorm * 0.85)
+  const earlySpan = duration * (0.35 + roomNorm * 1.3)
+  const earlyTaps = [0.013, 0.029, 0.047, 0.071]
+
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel)
+    let filtered = 0
+
+    for (let i = 0; i < length; i++) {
+      const t = i / length
+      const envelope = (
+        Math.pow(1 - t, 1.6 + roomNorm * 1.8) *
+        Math.exp(-t * 1.8)
+      )
+      const noise = Math.random() * 2 - 1
+
+      filtered = filtered * smoothing + noise * (1 - smoothing)
+      data[i] = filtered * envelope
+    }
+
+    for (let index = 0; index < earlyTaps.length; index++) {
+      const delay = earlySpan * earlyTaps[index] * (1 + channel * 0.11)
+      const position = Math.min(
+        length - 1,
+        Math.max(0, Math.floor(delay * sampleRate))
+      )
+
+      data[position] += (
+        (index % 2 === 0 ? 1 : -1) *
+        (0.55 / (index + 1))
+      )
+    }
+  }
+
+  return buffer
+}
+
+function scheduleReverbImpulse(context, graph) {
+  if (!context || !graph) {
+    return
+  }
+
+  const room = Math.round(Number(surferReverbRoom.value) || 50)
+  const decay = Math.round((Number(surferReverbDecay.value) || 2.5) * 10) / 10
+  const damping = Math.round(Number(surferReverbDamping.value) || 50)
+  const key = `${room}|${decay}|${damping}`
+
+  if (key === reverbIrKey && graph.reverbConvolver.buffer) {
+    return
+  }
+
+  if (reverbIrTimer !== null) {
+    clearTimeout(reverbIrTimer)
+  }
+
+  reverbIrTimer = setTimeout(() => {
+    reverbIrTimer = null
+
+    if (liveAudioGraph !== graph || waveformAudioContext !== context) {
+      return
+    }
+
+    try {
+      graph.reverbConvolver.buffer = createReverbImpulse(
+        context,
+        room,
+        decay,
+        damping
+      )
+      reverbIrKey = key
+    } catch {
+      graph.reverbConvolver.buffer = null
+    }
+  }, 140)
+}
+
+function clearReverbImpulseSchedule() {
+  if (reverbIrTimer !== null) {
+    clearTimeout(reverbIrTimer)
+    reverbIrTimer = null
+  }
+
+  reverbIrKey = ''
+}
+
+function currentSurferJumpEnvelope(now) {
+  const duration = Math.max(100, surferJumpDuration.value)
+  const attackMs = Math.max(5, surferJumpAttack.value)
+  const falloff = Math.max(0.1, surferJumpFalloff.value)
+  const strengthScale = Math.min(2, surferJumpStrength.value / 100)
+  let total = Math.max(0, surferHoldLevel)
+
+  for (const pulse of surferJumpPulses) {
+    const age = now - pulse.startedAt
+
+    if (age < 0 || age >= duration) {
+      continue
+    }
+
+    const progress = age / duration
+
+    total += (
+      (1 - Math.exp(-age / attackMs)) *
+      Math.pow(1 - progress, falloff) *
+      (pulse.strength || 1) *
+      strengthScale
+    )
+  }
+
+  return Math.min(1.5, total)
+}
+
+function updateLiveAudioEffects(now = performance.now()) {
+  const graph = liveAudioGraph
+  const context = waveformAudioContext
+
+  const mode = surferGameMode.value
+  const active = liveMode.value &&
+    djMode.value &&
+    timelineTuneOpen.value &&
+    waveformViewMode.value === 'surfer'
+  const clipScale = Math.min(1, Math.max(0, Number(liveClipLimit.value) / 100))
+  // Außerhalb des Live-Modus bleibt der Wet-Pfad neutral (kein Sound-Tuning);
+  // erst bei aktivem Toggle wirken Ausgang/Overdrive.
+  const outputScale = active
+    ? Math.min(1.5, Math.max(0.5, Number(liveOutput.value) / 100))
+    : 1
+  const overdrive = active
+    ? Math.min(1, Math.max(0, Number(liveOverdrive.value) / 100))
+    : 0
+  let lowDb = 0
+  let midDb = 0
+  let highDb = 0
+  let surferDb = 0
+  let surferFreq = 1000
+  let surferQ = 2
+
+  if (active && mode === 'surfer') {
+    const ratio = Math.min(1, Math.max(0, surferActiveRatio))
+    const width = Math.min(30, Math.max(3, Number(surferJumpWidth.value) || 11))
+
+    surferFreq = 40 * Math.pow(16000 / 40, ratio)
+    surferQ = Math.max(0.7, Math.min(4, 0.7 + (30 - width) * 0.11))
+    // Grundband am Surfer bleibt hörbar aktiv (Equalizer-Sweep über A/D);
+    // Jump/Hold adds on top, Clip-Schutz skaliert den gesamten Boost.
+    surferDb = Math.min(
+      12,
+      (currentSurferJumpEnvelope(now) * 9 + 3) * clipScale
+    )
+  } else if (active) {
+    lowDb = (Number(surferEqLevels[0]) || 0) * 9 * clipScale
+    midDb = (Number(surferEqLevels[1]) || 0) * 9 * clipScale
+    highDb = (Number(surferEqLevels[2]) || 0) * 9 * clipScale
+  }
+
+  // YouTube-/Online-Capture (C-28): Ein hörbarer Capture-Ausgang im selben
+  // Tab würde vom Tab-Capture wieder mitgeschnitten (Feedback/Echo) bzw. das
+  // Muten des Originals schaltet die Capture-Quelle stumm. Der Capture-Pfad
+  // bleibt deshalb strikt visuell (Analyzer); Originalton läuft unverändert,
+  // Filter/Boost wirken nur auf lokales Audio. Für hörbaren Capture-Boost
+  // bräuchte es ein separates Audio-Ausgabefenster + suppressLocalAudioPlayback.
+  if (linkedVideoActive.value) {
+    setVideoAudioCaptureLive({active: false})
+  }
+
+  if (!graph || !context) {
+    return
+  }
+
+  const audioTime = context.currentTime
+  const overdriveApplied = Math.round(overdrive * 100)
+
+  if (liveOverdriveApplied !== overdriveApplied) {
+    liveOverdriveApplied = overdriveApplied
+    graph.shaper.curve = createOverdriveCurve(overdrive)
+    graph.shaper.oversample = overdrive > 0.001 ? '2x' : 'none'
+  }
+
+  setLiveAudioParam(
+    graph.outputGain.gain,
+    'outputGain',
+    outputScale,
+    audioTime,
+    0.035,
+    0.001
+  )
+
+  setLiveAudioParam(
+    graph.dryGain.gain,
+    'dry',
+    active ? 0 : 1,
+    audioTime,
+    0.025,
+    0.001
+  )
+  setLiveAudioParam(
+    graph.wetGain.gain,
+    'wet',
+    active ? 1 : 0,
+    audioTime,
+    0.025,
+    0.001
+  )
+  setLiveAudioParam(
+    graph.lowShelf.gain,
+    'lowDb',
+    lowDb,
+    audioTime,
+    0.04,
+    0.01
+  )
+  setLiveAudioParam(
+    graph.midPeak.gain,
+    'midDb',
+    midDb,
+    audioTime,
+    0.04,
+    0.01
+  )
+  setLiveAudioParam(
+    graph.highShelf.gain,
+    'highDb',
+    highDb,
+    audioTime,
+    0.04,
+    0.01
+  )
+  setLiveAudioParam(
+    graph.surferPeak.frequency,
+    'surferFreq',
+    surferFreq,
+    audioTime,
+    0.04,
+    0.5
+  )
+  setLiveAudioParam(
+    graph.surferPeak.Q,
+    'surferQ',
+    surferQ,
+    audioTime,
+    0.05,
+    0.01
+  )
+  setLiveAudioParam(
+    graph.surferPeak.gain,
+    'surferDb',
+    surferDb,
+    audioTime,
+    0.025,
+    0.01
+  )
+
+  // Reverb-Bus: bandbegrenzt ums Surfer-Band, Space boostet im Reverb-Modus
+  // den Pre-Delay zusätzlich (+ bis zu 250 ms × Hold-Stärke).
+  if (graph.reverbSendGain && graph.reverbConvolver) {
+    const reverbActive = active && reverbMode.value
+    const mixScale = Math.min(
+      1,
+      Math.max(0, Number(surferReverbMix.value) / 100)
+    )
+    const bandRatio = Math.min(1, Math.max(0, surferActiveRatio))
+    const bandFreq = 40 * Math.pow(16000 / 40, bandRatio)
+    const bandWidth = Math.min(
+      50,
+      Math.max(3, Number(surferJumpWidth.value) || 11)
+    )
+    const bandQ = Math.min(6, Math.max(0.7, 0.7 + (50 - bandWidth) * 0.14))
+    const bandOnly = reverbBandOnly.value !== false
+    const desiredBandType = bandOnly ? 'bandpass' : 'peaking'
+
+    if (graph.reverbBand.type !== desiredBandType) {
+      graph.reverbBand.type = desiredBandType
+    }
+
+    const baseDelay = Math.min(
+      0.25,
+      Math.max(0, Number(surferReverbDelay.value) / 1000)
+    )
+    const delayTime = Math.min(
+      1.5,
+      baseDelay + Math.max(0, surferReverbDelayLevel) * 0.25
+    )
+    const dampingNorm = Math.min(
+      1,
+      Math.max(0, Number(surferReverbDamping.value) / 100)
+    )
+    const dampingFreq = 20000 * Math.pow(0.045, dampingNorm)
+
+    setLiveAudioParam(
+      graph.reverbPreDelay.delayTime,
+      'reverbDelay',
+      delayTime,
+      audioTime,
+      0.05,
+      0.001
+    )
+    setLiveAudioParam(
+      graph.reverbBand.frequency,
+      'reverbBandFreq',
+      bandOnly ? bandFreq : 1000,
+      audioTime,
+      0.04,
+      0.5
+    )
+    setLiveAudioParam(
+      graph.reverbBand.Q,
+      'reverbBandQ',
+      bandOnly ? bandQ : 0.7,
+      audioTime,
+      0.05,
+      0.01
+    )
+    setLiveAudioParam(
+      graph.reverbBand.gain,
+      'reverbBandGain',
+      0,
+      audioTime,
+      0.05,
+      0.01
+    )
+    setLiveAudioParam(
+      graph.reverbDamping.frequency,
+      'reverbDampingFreq',
+      dampingFreq,
+      audioTime,
+      0.05,
+      10
+    )
+    setLiveAudioParam(
+      graph.reverbSendGain.gain,
+      'reverbSend',
+      reverbActive ? 1 : 0,
+      audioTime,
+      0.03,
+      0.001
+    )
+    setLiveAudioParam(
+      graph.reverbReturnGain.gain,
+      'reverbReturn',
+      reverbActive ? mixScale : 0,
+      audioTime,
+      0.04,
+      0.001
+    )
+
+    if (reverbActive) {
+      scheduleReverbImpulse(context, graph)
+    }
+  }
+}
+
+// Zusätzlicher Stereo-Zweig (L/R getrennt) für Perspektive/Surfer.
+// Über einen Null-Gain-Knoten an den Destination gehängt, damit der Graph
+// verarbeitet wird, ohne das Signal hörbar zu verdoppeln.
+function createWaveformStereoBranch() {
+  if (
+    !waveformAudioContext ||
+    !waveformSource ||
+    (waveformLeftAnalyser && waveformRightAnalyser)
+  ) {
+    return
+  }
+
+  const splitter = waveformAudioContext.createChannelSplitter(2)
+
+  waveformLeftAnalyser = waveformAudioContext.createAnalyser()
+  waveformRightAnalyser = waveformAudioContext.createAnalyser()
+  waveformStereoGain = waveformAudioContext.createGain()
+  waveformStereoGain.gain.value = 0
+
+  for (const analyser of [waveformLeftAnalyser, waveformRightAnalyser]) {
+    analyser.fftSize = 512
+    analyser.smoothingTimeConstant = 0.72
+  }
+
+  waveformSource.connect(splitter)
+  splitter.connect(waveformLeftAnalyser, 0)
+  splitter.connect(waveformRightAnalyser, 1)
+  waveformLeftAnalyser.connect(waveformStereoGain)
+  waveformRightAnalyser.connect(waveformStereoGain)
+  waveformStereoGain.connect(waveformAudioContext.destination)
 }
 
 function handleWaveformContextStateChange() {
@@ -2915,7 +7904,16 @@ function handleWaveformContextStateChange() {
 
 function startWaveform() {
   waveformColor = ''
-  waveformRgb = null
+
+  if (linkedVideoActive.value) {
+    resumeLinkedCapture()
+
+    if (getLinkedAnalyser()) {
+      startWaveformDrawing()
+    }
+
+    return
+  }
 
   if (ensureWaveformAnalyser()) {
     startWaveformDrawing()
@@ -2924,6 +7922,16 @@ function startWaveform() {
 
 function resumeWaveform() {
   if (!timelineTuneOpen.value || !djMode.value) {
+    return
+  }
+
+  if (linkedVideoActive.value) {
+    resumeLinkedCapture()
+
+    if (getLinkedAnalyser()) {
+      startWaveformDrawing()
+    }
+
     return
   }
 
@@ -2958,8 +7966,11 @@ function destroyWaveform() {
   waveformRightAnalyser = null
   waveformStereoGain = null
   waveformSourceAudio = null
+  liveAudioGraph = null
+  liveOverdriveApplied = -1
+  liveAudioParamTargets.clear()
+  clearReverbImpulseSchedule()
   waveformColor = ''
-  waveformRgb = null
   releaseWaveformHistory()
   releasePerspectiveHistory()
 }
@@ -2978,6 +7989,9 @@ watch(timelineTuneOpen, open => {
     window.removeEventListener('resize', positionTimelineTune)
     window.removeEventListener('scroll', positionTimelineTune, true)
     resolutionMenuOpen.value = false
+    overlaySettingsMenuOpen.value = false
+    surferSettingsMenuOpen.value = false
+    surferLayerMenuOpen.value = false
     stopWaveformDrawing()
   }
 })
@@ -3081,7 +8095,12 @@ function seekByFraction(fraction) {
 }
 
 function handleAudioShortcut(event) {
-  if (!showPlayer.value || activeMedia.value !== 'audio') {
+  if (
+    linkedVideoActive.value ||
+    surferControlsActive.value ||
+    !showPlayer.value ||
+    activeMedia.value !== 'audio'
+  ) {
     return false
   }
 
@@ -3161,7 +8180,36 @@ function handleAudioShortcut(event) {
  * weil Header-Buttons (Quasar) das Event sonst konsumieren.
  * Innerhalb der Player-Karte übernimmt der lokale Handler.
  */
+function isSurferKeybindFocusCapture(event) {
+  return surferControlsActive.value &&
+    surferKeybindFocus.value &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    event.key !== 'Tab' &&
+    !/^F[0-9]+$/.test(event.key) &&
+    !isSurferKeyTargetBlocked(event.target)
+}
+
 function handleGlobalMediaKeys(event) {
+  if (surferControlsActive.value) {
+    if (handleSurferKeyDown(event)) {
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      return
+    }
+
+    // Keybind-Fokus: alle übrigen normalen Tasten gehören dem Visualizer,
+    // andere Media-Kürzel (M/L/0–9 …) werden im Surfer-Modus geschluckt.
+    if (isSurferKeybindFocusCapture(event)) {
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      return
+    }
+  }
+
   const target = event.target
   const cardElement = playerCard.value?.$el
 
@@ -3184,10 +8232,14 @@ onMounted(() => {
   }
 
   window.addEventListener('keydown', handleGlobalMediaKeys, true)
+  window.addEventListener('keyup', handleSurferKeyUp, true)
+  window.addEventListener('blur', onSurferWindowBlur)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalMediaKeys, true)
+  window.removeEventListener('keyup', handleSurferKeyUp, true)
+  window.removeEventListener('blur', onSurferWindowBlur)
 })
 
 /*
@@ -3217,6 +8269,41 @@ const docked = ref(false)
  * Betrifft nur das Overlay, nicht die Inline-Karte auf `/music`.
  */
 const configStore = useStoreConfig()
+
+// Surfer-Speed (per W/S gewählt) beim Start aus den Settings übernehmen und
+// bei externen Änderungen (Reset/Vorlage) synchron halten.
+surferTempo = normalizeSurferSpeed(configStore.settings.audioPlayerDjSurferSpeed)
+
+watch(
+  () => configStore.settings.audioPlayerDjSurferSpeed,
+  value => {
+    surferTempo = normalizeSurferSpeed(value)
+  }
+)
+
+// Live-Mode: koppelt Surfer-/EQ-Bewegungen an den lokalen Audio-Output.
+const liveMode = computed({
+  get: () => configStore.settings.audioPlayerDjLiveMode === true,
+  set: value => {
+    const enabled = value === true
+
+    configStore.settings.audioPlayerDjLiveMode = enabled
+    configStore.saveStore()
+
+    if (enabled) {
+      if (linkedVideoActive.value) {
+        resumeLinkedCapture()
+      } else {
+        waveformAudioContext?.resume?.().catch(() => {})
+        if (ensureWaveformAnalyser() || waveformAnalyser) {
+          startWaveformDrawing()
+        }
+      }
+    }
+
+    updateLiveAudioEffects(performance.now())
+  }
+})
 
 // DJ-Mode (gerätespezifisch in `hgc-config`): schaltet das Fine-Tune-Overlay
 // über der Timeline inkl. Live-Waveform frei. Default aus.
@@ -3312,6 +8399,841 @@ function selectHistoryResolution(value) {
   resolutionMenuOpen.value = false
 }
 
+// Verlaufsgeschwindigkeit (Wasserfall/Spektrogramm + Perspektive):
+// numerischer Faktor 0,5–3,0, per Slider / ± / Wert einstellbar.
+const historySpeed = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjHistorySpeed)
+
+    if (!Number.isFinite(stored)) {
+      return 1
+    }
+
+    return Math.round(Math.min(3, Math.max(0.5, stored)) * 100) / 100
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjHistorySpeed = Math.round(
+      Math.min(3, Math.max(0.5, numeric)) * 100
+    ) / 100
+    configStore.saveStore()
+  }
+})
+
+function formatHistorySpeed(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 1).toFixed(2)}×`
+}
+
+function stepHistorySpeed(direction) {
+  historySpeed.value = Math.round(
+    Math.min(3, Math.max(0.5, historySpeed.value + direction * 0.1)) * 100
+  ) / 100
+}
+
+function getHistorySpeedFactor() {
+  return historySpeed.value || 1
+}
+
+// HUD-Modus: blendet Grid-Linien samt Achsen-Zahlen/Labels auch unterhalb
+// der Statistik-Größe ein (Default aus).
+const historyHud = computed({
+  get: () => configStore.settings.audioPlayerDjHud === true,
+  set: value => {
+    configStore.settings.audioPlayerDjHud = value === true
+    configStore.saveStore()
+  }
+})
+
+// Frequenzskala: logarithmisch (Default) oder linear.
+const historyScaleOptions = computed(() => [
+  {value: 'log', label: t('audioPlayer.waveformScaleLog')},
+  {value: 'linear', label: t('audioPlayer.waveformScaleLinear')}
+])
+
+const historyScale = computed({
+  get: () => (
+    configStore.settings.audioPlayerDjHistoryScale === 'linear'
+      ? 'linear'
+      : 'log'
+  ),
+  set: value => {
+    if (!['log', 'linear'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjHistoryScale = value
+    configStore.saveStore()
+  }
+})
+
+watch(historyScale, () => {
+  resetWaveformHistory()
+  clearWaveformCanvas()
+})
+
+// Verstärkung 0,5–2,0 für die Frequenzwerte.
+const historyGain = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjHistoryGain)
+
+    if (!Number.isFinite(stored)) {
+      return 1
+    }
+
+    return Math.round(Math.min(2, Math.max(0.5, stored)) * 100) / 100
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjHistoryGain = Math.round(
+      Math.min(2, Math.max(0.5, numeric)) * 100
+    ) / 100
+    configStore.saveStore()
+  }
+})
+
+function formatHistoryGain(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 1).toFixed(2)}×`
+}
+
+// Glättung X (zeitlich zwischen Frames) / Y (vertikal über Frequenzbänder).
+const historySmoothX = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjHistorySmoothX)
+
+    if (!Number.isFinite(stored)) {
+      return 30
+    }
+
+    return Math.round(Math.min(100, Math.max(0, stored)))
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjHistorySmoothX = Math.round(
+      Math.min(100, Math.max(0, numeric))
+    )
+    configStore.saveStore()
+  }
+})
+
+const historySmoothY = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjHistorySmoothY)
+
+    if (!Number.isFinite(stored)) {
+      return 40
+    }
+
+    return Math.round(Math.min(100, Math.max(0, stored)))
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjHistorySmoothY = Math.round(
+      Math.min(100, Math.max(0, numeric))
+    )
+    configStore.saveStore()
+  }
+})
+
+function formatSmoothPercent(value) {
+  const numeric = Number(value)
+
+  return `${Math.round(Number.isFinite(numeric) ? numeric : 0)} %`
+}
+
+// Zeitliche Glättung der Frequenzdaten (AnalyserNode.smoothingTimeConstant).
+const historySmoothing = computed({
+  get: () => configStore.settings.audioPlayerDjHistorySmoothing !== false,
+  set: value => {
+    configStore.settings.audioPlayerDjHistorySmoothing = value === true
+    configStore.saveStore()
+  }
+})
+
+// Default-Werte für Doppelklick-Reset auf einzelnen Settings-Slidern.
+const VISUAL_SETTING_DEFAULTS = {
+  audioPlayerDjHistoryGain: 1,
+  audioPlayerDjHistorySmoothX: 30,
+  audioPlayerDjHistorySmoothY: 40,
+  audioPlayerDjHistorySpeed: 1,
+  audioPlayerDjCanvasFps: 60,
+  audioPlayerDjSurferSmoothing: 65,
+  audioPlayerDjSurferSize: 1,
+  audioPlayerDjSurferTrail: 60,
+  audioPlayerDjSurferTerrainSmoothX: 35,
+  audioPlayerDjSurferTerrainSmoothY: 45,
+  audioPlayerDjSurferFade: 1,
+  audioPlayerDjSurferJumpStrength: 100,
+  audioPlayerDjSurferJumpWidth: 11,
+  audioPlayerDjSurferJumpAttack: 55,
+  audioPlayerDjSurferJumpDuration: 1500,
+  audioPlayerDjSurferJumpFalloff: 1.7,
+  audioPlayerDjSurferJumpStacks: 4,
+  audioPlayerDjSurferJumpHop: 100,
+  audioPlayerDjSurferHoldStrength: 35,
+  audioPlayerDjSurferHoldDelay: 0,
+  audioPlayerDjSurferHoldFade: 450,
+  audioPlayerDjSurferHoldPull: 100,
+  audioPlayerDjSurferBounceBack: 1,
+  audioPlayerDjReverbMix: 30,
+  audioPlayerDjReverbRoom: 50,
+  audioPlayerDjReverbDelay: 40,
+  audioPlayerDjReverbDecay: 2.5,
+  audioPlayerDjReverbDamping: 50,
+  audioPlayerDjSurferLayerOpacity: 100,
+  audioPlayerDjLiveClipLimit: 50,
+  audioPlayerDjLiveOverdrive: 0,
+  audioPlayerDjLiveOutput: 100,
+  audioPlayerDjLandscapeFftExp: 8,
+  audioPlayerDjLandscapePaintRate: 60,
+  audioPlayerDjLandscapeBlur: 0,
+  audioPlayerDjLandscapeOverlap: 50,
+  audioPlayerDjLandscapeOverlay: 100,
+  audioPlayerDjPerspectiveGain: 1,
+  audioPlayerDjPerspectiveDepth: 64,
+  audioPlayerDjPerspectiveSpread: 0.34,
+  audioPlayerDjPerspectiveHeight: 0.66,
+  audioPlayerDjPerspectiveArc: 0,
+  audioPlayerDjPerspectiveAngle: 0,
+  audioPlayerDjPerspectiveFade: 1,
+  audioPlayerDjLiveGain: 1,
+  audioPlayerDjLiveLineWidth: 1.6
+}
+
+function resetVisualSetting(key) {
+  if (!Object.prototype.hasOwnProperty.call(VISUAL_SETTING_DEFAULTS, key)) {
+    return
+  }
+
+  configStore.settings[key] = VISUAL_SETTING_DEFAULTS[key]
+  configStore.saveStore()
+}
+
+function resetSpectroSettings() {
+  const settings = configStore.settings
+
+  settings.audioPlayerDjHistoryResolution = 'low'
+  settings.audioPlayerDjHistorySpeed = 1
+  settings.audioPlayerDjSurferSpeed = 1
+  settings.audioPlayerDjLiveClipLimit = 50
+  settings.audioPlayerDjLiveOverdrive = 0
+  settings.audioPlayerDjLiveOutput = 100
+  settings.audioPlayerDjHistoryGain = 1
+  settings.audioPlayerDjHistorySmoothX = 30
+  settings.audioPlayerDjHistorySmoothY = 40
+  settings.audioPlayerDjHistoryScale = 'log'
+  settings.audioPlayerDjHistorySmoothing = true
+  settings.audioPlayerDjHud = false
+  settings.audioPlayerDjCanvasFps = 60
+  settings.audioPlayerDjColorMode = 'default'
+  settings.audioPlayerDjColorStart = '#7c3aed'
+  settings.audioPlayerDjColorEnd = '#ec4899'
+  settings.audioPlayerDjFilterBlur = 0
+  settings.audioPlayerDjFilterContrast = 1
+  settings.audioPlayerDjFilterSaturation = 1
+  settings.audioPlayerDjEffectGlow = false
+  settings.audioPlayerDjEffectSparkles = false
+  settings.audioPlayerDjEffectIntensity = 50
+  configStore.saveStore()
+}
+
+// Abbildungen/Etappen pro Sekunde (1–120), gemeinsam für alle DJ-Graphen.
+const canvasFps = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjCanvasFps)
+
+    if (!Number.isFinite(stored)) {
+      return 60
+    }
+
+    return Math.round(Math.min(120, Math.max(1, stored)))
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjCanvasFps = Math.round(
+      Math.min(120, Math.max(1, numeric))
+    )
+    configStore.saveStore()
+  }
+})
+
+function formatCanvasFps(value) {
+  const numeric = Number(value)
+
+  return `${Math.round(Number.isFinite(numeric) ? numeric : 60)} fps`
+}
+
+const GRAPH_COLOR_MODES = [
+  'default',
+  'spectro',
+  'primary',
+  'secondary',
+  'primary-secondary',
+  'custom'
+]
+
+const colorMode = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjColorMode
+
+    return GRAPH_COLOR_MODES.includes(stored) ? stored : 'default'
+  },
+  set: value => {
+    if (!GRAPH_COLOR_MODES.includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjColorMode = value
+    configStore.saveStore()
+  }
+})
+
+const colorStart = computed({
+  get: () => (
+    /^#[0-9a-f]{6}$/i.test(configStore.settings.audioPlayerDjColorStart || '')
+      ? configStore.settings.audioPlayerDjColorStart
+      : '#7c3aed'
+  ),
+  set: value => {
+    if (!/^#[0-9a-f]{6}$/i.test(value || '')) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjColorStart = value
+    configStore.saveStore()
+  }
+})
+
+const colorEnd = computed({
+  get: () => (
+    /^#[0-9a-f]{6}$/i.test(configStore.settings.audioPlayerDjColorEnd || '')
+      ? configStore.settings.audioPlayerDjColorEnd
+      : '#ec4899'
+  ),
+  set: value => {
+    if (!/^#[0-9a-f]{6}$/i.test(value || '')) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjColorEnd = value
+    configStore.saveStore()
+  }
+})
+
+watch(colorMode, () => {
+  resetWaveformHistory()
+  clearWaveformCanvas()
+})
+
+watch([colorStart, colorEnd], () => {
+  if (colorMode.value === 'custom') {
+    resetWaveformHistory()
+    clearWaveformCanvas()
+  }
+})
+
+// Rein visuelle Effekte (Glow, Sparkles) für die Graphen.
+const effectGlow = computed({
+  get: () => configStore.settings.audioPlayerDjEffectGlow === true,
+  set: value => {
+    configStore.settings.audioPlayerDjEffectGlow = value === true
+    configStore.saveStore()
+  }
+})
+
+const effectSparkles = computed({
+  get: () => configStore.settings.audioPlayerDjEffectSparkles === true,
+  set: value => {
+    configStore.settings.audioPlayerDjEffectSparkles = value === true
+    configStore.saveStore()
+  }
+})
+
+const effectIntensity = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjEffectIntensity)
+
+    if (!Number.isFinite(stored)) {
+      return 50
+    }
+
+    return Math.round(Math.min(100, Math.max(0, stored)))
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjEffectIntensity = Math.round(
+      Math.min(100, Math.max(0, numeric))
+    )
+    configStore.saveStore()
+  }
+})
+
+// Canvas-Filter (Blur/Kontrast/Sättigung) für alle DJ-Graphen.
+const graphFilterCss = computed(() => {
+  const settings = configStore.settings
+  const blurStored = Number(settings.audioPlayerDjFilterBlur)
+  const contrastStored = Number(settings.audioPlayerDjFilterContrast)
+  const saturationStored = Number(settings.audioPlayerDjFilterSaturation)
+  const blur = Number.isFinite(blurStored)
+    ? Math.min(16, Math.max(0, blurStored))
+    : 0
+  const contrast = Number.isFinite(contrastStored)
+    ? Math.min(1.5, Math.max(0.5, contrastStored))
+    : 1
+  const saturation = Number.isFinite(saturationStored)
+    ? Math.min(2, Math.max(0, saturationStored))
+    : 1
+  const parts = []
+
+  if (blur > 0.01) {
+    parts.push(`blur(${blur}px)`)
+  }
+
+  if (Math.abs(contrast - 1) > 0.001) {
+    parts.push(`contrast(${contrast})`)
+  }
+
+  if (Math.abs(saturation - 1) > 0.001) {
+    parts.push(`saturate(${saturation})`)
+  }
+
+  return parts.length ? parts.join(' ') : 'none'
+})
+
+function clampGainValue(value) {
+  const numeric = Number(value)
+
+  if (!Number.isFinite(numeric)) {
+    return 1
+  }
+
+  return Math.round(Math.min(2, Math.max(0.5, numeric)) * 100) / 100
+}
+
+// Live-Charts (Linie/Spiegel/Balken/Punkte): Verstärkung + Glättung.
+const liveGain = computed({
+  get: () => clampGainValue(configStore.settings.audioPlayerDjLiveGain),
+  set: value => {
+    configStore.settings.audioPlayerDjLiveGain = clampGainValue(value)
+    configStore.saveStore()
+  }
+})
+
+const liveSmoothing = computed({
+  get: () => configStore.settings.audioPlayerDjLiveSmoothing !== false,
+  set: value => {
+    configStore.settings.audioPlayerDjLiveSmoothing = value === true
+    configStore.saveStore()
+  }
+})
+
+const liveLineWidth = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjLiveLineWidth)
+
+    if (!Number.isFinite(stored)) {
+      return 1.6
+    }
+
+    return Math.round(Math.min(3, Math.max(0.8, stored)) * 10) / 10
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjLiveLineWidth = Math.round(
+      Math.min(3, Math.max(0.8, numeric)) * 10
+    ) / 10
+    configStore.saveStore()
+  }
+})
+
+function formatLiveLineWidth(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 1.6).toFixed(1)} px`
+}
+
+const liveGlow = computed({
+  get: () => configStore.settings.audioPlayerDjLiveGlow !== false,
+  set: value => {
+    configStore.settings.audioPlayerDjLiveGlow = value === true
+    configStore.saveStore()
+  }
+})
+
+function resetLiveSettings() {
+  const settings = configStore.settings
+
+  settings.audioPlayerDjLiveGain = 1
+  settings.audioPlayerDjLiveLineWidth = 1.6
+  settings.audioPlayerDjLiveGlow = true
+  settings.audioPlayerDjLiveSmoothing = true
+  settings.audioPlayerDjCanvasFps = 60
+  settings.audioPlayerDjColorMode = 'default'
+  settings.audioPlayerDjColorStart = '#7c3aed'
+  settings.audioPlayerDjColorEnd = '#ec4899'
+  settings.audioPlayerDjFilterBlur = 0
+  settings.audioPlayerDjFilterContrast = 1
+  settings.audioPlayerDjFilterSaturation = 1
+  settings.audioPlayerDjEffectGlow = false
+  settings.audioPlayerDjEffectSparkles = false
+  settings.audioPlayerDjEffectIntensity = 50
+  configStore.saveStore()
+}
+
+// 3D-Perspektive: Verstärkung, Tiefe (Slices), Glättung.
+const perspectiveGain = computed({
+  get: () => clampGainValue(configStore.settings.audioPlayerDjPerspectiveGain),
+  set: value => {
+    configStore.settings.audioPlayerDjPerspectiveGain = clampGainValue(value)
+    configStore.saveStore()
+  }
+})
+
+const perspectiveSmoothing = computed({
+  get: () => configStore.settings.audioPlayerDjPerspectiveSmoothing !== false,
+  set: value => {
+    configStore.settings.audioPlayerDjPerspectiveSmoothing = value === true
+    configStore.saveStore()
+  }
+})
+
+const perspectiveDepth = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjPerspectiveDepth)
+
+    if (!Number.isFinite(stored)) {
+      return 64
+    }
+
+    return Math.round(Math.min(96, Math.max(24, stored)))
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveDepth = Math.round(
+      Math.min(96, Math.max(24, numeric))
+    )
+    configStore.saveStore()
+  }
+})
+
+function formatPerspectiveDepth(value) {
+  const numeric = Number(value)
+
+  return Number.isFinite(numeric) ? `${Math.round(numeric)}` : '64'
+}
+
+const perspectiveSpread = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjPerspectiveSpread)
+
+    if (!Number.isFinite(stored)) {
+      return 0.34
+    }
+
+    return Math.round(Math.min(0.8, Math.max(0.15, stored)) * 100) / 100
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveSpread = Math.round(
+      Math.min(0.8, Math.max(0.15, numeric)) * 100
+    ) / 100
+    configStore.saveStore()
+  }
+})
+
+function formatPerspectiveSpread(value) {
+  const numeric = Number(value)
+
+  return `${Math.round((Number.isFinite(numeric) ? numeric : 0.34) * 100)} %`
+}
+
+// 3D-Auslauf des Perspektiv-Stapels: Höhe, Bogen (Krümmung), Winkel
+// (seitliches Wegkippen) und Fade-Stärke.
+const perspectiveHeight = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjPerspectiveHeight)
+
+    if (!Number.isFinite(stored)) {
+      return 0.66
+    }
+
+    return Math.round(Math.min(0.9, Math.max(0.15, stored)) * 100) / 100
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveHeight = Math.round(
+      Math.min(0.9, Math.max(0.15, numeric)) * 100
+    ) / 100
+    configStore.saveStore()
+  }
+})
+
+const perspectiveArc = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjPerspectiveArc)
+
+    if (!Number.isFinite(stored)) {
+      return 0
+    }
+
+    return Math.round(Math.min(1, Math.max(-1, stored)) * 100) / 100
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveArc = Math.round(
+      Math.min(1, Math.max(-1, numeric)) * 100
+    ) / 100
+    configStore.saveStore()
+  }
+})
+
+function formatPerspectiveArc(value) {
+  const numeric = Number(value)
+
+  if (!Number.isFinite(numeric)) {
+    return '0 %'
+  }
+
+  const percent = Math.round(numeric * 100)
+
+  return `${percent > 0 ? '+' : ''}${percent} %`
+}
+
+const perspectiveAngle = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjPerspectiveAngle)
+
+    if (!Number.isFinite(stored)) {
+      return 0
+    }
+
+    return Math.round(Math.min(45, Math.max(-45, stored)) * 10) / 10
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveAngle = Math.round(
+      Math.min(45, Math.max(-45, numeric)) * 10
+    ) / 10
+    configStore.saveStore()
+  }
+})
+
+function formatPerspectiveAngle(value) {
+  const numeric = Number(value)
+
+  if (!Number.isFinite(numeric)) {
+    return '0°'
+  }
+
+  const rounded = Math.round(numeric)
+
+  return `${rounded > 0 ? '+' : ''}${rounded}°`
+}
+
+const perspectiveFade = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjPerspectiveFade)
+
+    if (!Number.isFinite(stored)) {
+      return 1
+    }
+
+    return Math.round(Math.min(2.5, Math.max(0.2, stored)) * 100) / 100
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjPerspectiveFade = Math.round(
+      Math.min(2.5, Math.max(0.2, numeric)) * 100
+    ) / 100
+    configStore.saveStore()
+  }
+})
+
+function formatPerspectiveFade(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 1).toFixed(2)}×`
+}
+
+const perspectiveFill = computed({
+  get: () => configStore.settings.audioPlayerDjPerspectiveFill !== false,
+  set: value => {
+    configStore.settings.audioPlayerDjPerspectiveFill = value === true
+    configStore.saveStore()
+  }
+})
+
+watch(perspectiveDepth, depth => {
+  if (perspectiveSlices.length > depth) {
+    perspectiveSlices.length = depth
+  }
+})
+
+function resetPerspectiveSettings() {
+  const settings = configStore.settings
+
+  settings.audioPlayerDjPerspectiveGain = 1
+  settings.audioPlayerDjPerspectiveSmoothing = true
+  settings.audioPlayerDjPerspectiveDepth = 64
+  settings.audioPlayerDjPerspectiveSpread = 0.34
+  settings.audioPlayerDjPerspectiveHeight = 0.66
+  settings.audioPlayerDjPerspectiveArc = 0
+  settings.audioPlayerDjPerspectiveAngle = 0
+  settings.audioPlayerDjPerspectiveFade = 1
+  settings.audioPlayerDjPerspectiveFill = true
+  settings.audioPlayerDjLiveMode = false
+  settings.audioPlayerDjLiveClipLimit = 50
+  settings.audioPlayerDjLiveOverdrive = 0
+  settings.audioPlayerDjLiveOutput = 100
+  settings.audioPlayerDjSurferShow = true
+  settings.audioPlayerDjSurferGameMode = 'surfer'
+  settings.audioPlayerDjSurferSpeed = 1
+  settings.audioPlayerDjSurferSmoothing = 65
+  settings.audioPlayerDjSurferStyle = 'board'
+  settings.audioPlayerDjSurferPosition = 'auto'
+  settings.audioPlayerDjSurferSize = 1
+  settings.audioPlayerDjSurferTrail = 60
+  settings.audioPlayerDjSurferTerrainSmoothX = 35
+  settings.audioPlayerDjSurferTerrainSmoothY = 45
+  settings.audioPlayerDjSurferFade = 1
+  settings.audioPlayerDjSurferJumpStrength = 100
+  settings.audioPlayerDjSurferJumpWidth = 11
+  settings.audioPlayerDjSurferJumpAttack = 55
+  settings.audioPlayerDjSurferJumpDuration = 1500
+  settings.audioPlayerDjSurferJumpFalloff = 1.7
+  settings.audioPlayerDjSurferJumpStacks = 4
+  settings.audioPlayerDjSurferJumpForm = 'peak'
+  settings.audioPlayerDjSurferJumpRing = true
+  settings.audioPlayerDjSurferJumpHop = 100
+  settings.audioPlayerDjSurferHoldStrength = 35
+  settings.audioPlayerDjSurferHoldDelay = 0
+  settings.audioPlayerDjSurferHoldFade = 450
+  settings.audioPlayerDjSurferHoldPull = 100
+  settings.audioPlayerDjSurferBounceBack = 1
+  settings.audioPlayerDjReverbMode = false
+  settings.audioPlayerDjReverbMix = 30
+  settings.audioPlayerDjReverbRoom = 50
+  settings.audioPlayerDjReverbDelay = 40
+  settings.audioPlayerDjReverbDecay = 2.5
+  settings.audioPlayerDjReverbDamping = 50
+  settings.audioPlayerDjReverbBandOnly = true
+  settings.audioPlayerDjKeybindReverb = true
+  settings.audioPlayerDjSurferLayerLive = true
+  settings.audioPlayerDjSurferLayerBase = true
+  settings.audioPlayerDjSurferLayerDifference = false
+  settings.audioPlayerDjSurferLayerOpacity = 100
+  settings.audioPlayerDjSurferKeybindFocus = false
+  settings.audioPlayerDjKeybindTempoUp = true
+  settings.audioPlayerDjKeybindTempoDown = true
+  settings.audioPlayerDjKeybindLowBoost = true
+  settings.audioPlayerDjKeybindHighBoost = true
+  settings.audioPlayerDjKeybindSurferLeft = true
+  settings.audioPlayerDjKeybindSurferRight = true
+  settings.audioPlayerDjKeybindEqLowUp = true
+  settings.audioPlayerDjKeybindEqLowDown = true
+  settings.audioPlayerDjKeybindEqMidUp = true
+  settings.audioPlayerDjKeybindEqMidDown = true
+  settings.audioPlayerDjKeybindEqHighUp = true
+  settings.audioPlayerDjKeybindEqHighDown = true
+  settings.audioPlayerDjKeybindJump = true
+  settings.audioPlayerDjKeybindFullscreen = true
+  settings.audioPlayerDjKeybindReverb = true
+  settings.audioPlayerDjKeybindReset = true
+  settings.audioPlayerDjLandscapeFftExp = 8
+  settings.audioPlayerDjLandscapePaintRate = 60
+  settings.audioPlayerDjLandscapeBlur = 0
+  settings.audioPlayerDjLandscapeOverlap = 50
+  settings.audioPlayerDjLandscapeOverlay = 100
+  settings.audioPlayerDjHistorySpeed = 1
+  settings.audioPlayerDjCanvasFps = 60
+  settings.audioPlayerDjColorMode = 'default'
+  settings.audioPlayerDjColorStart = '#7c3aed'
+  settings.audioPlayerDjColorEnd = '#ec4899'
+  settings.audioPlayerDjFilterBlur = 0
+  settings.audioPlayerDjFilterContrast = 1
+  settings.audioPlayerDjFilterSaturation = 1
+  settings.audioPlayerDjEffectGlow = false
+  settings.audioPlayerDjEffectSparkles = false
+  settings.audioPlayerDjEffectIntensity = 50
+  configStore.saveStore()
+}
+
+watch(waveformCanvasLarge, large => {
+  if (!large) {
+    overlaySettingsMenuOpen.value = false
+    surferSettingsMenuOpen.value = false
+    surferLayerMenuOpen.value = false
+  }
+})
+
 // 3D-Perspektive: Frequenz-Modus (links→rechts) oder Stereo (L/R gespiegelt).
 const perspectiveModelOptions = computed(() => [
   {value: 'mono', label: t('audioPlayer.waveformPerspectiveMono')},
@@ -3360,6 +9282,520 @@ const perspectiveColor = computed({
     configStore.saveStore()
   }
 })
+
+// Die Farb-Tabs der Perspektive (Primary/Farben) sollen sichtbar wirken:
+// liegt ein globaler Color-Override an, beim Tab-Wechsel auf Modell-Default.
+watch(perspectiveColor, () => {
+  if (colorMode.value !== 'default') {
+    colorMode.value = 'default'
+  }
+})
+
+// Ansicht D (Wave-Surfer): Surfer ein-/ausblenden + Bewegungs-Glättung.
+const surferShow = computed({
+  get: () => configStore.settings.audioPlayerDjSurferShow !== false,
+  set: value => {
+    configStore.settings.audioPlayerDjSurferShow = value !== false
+    configStore.saveStore()
+  }
+})
+
+const surferGameModeOptions = computed(() => [
+  {value: 'surfer', label: t('audioPlayer.waveformSurferModeSurfer')},
+  {value: 'eq', label: t('audioPlayer.waveformSurferModeEq')},
+  {value: 'eq-fixed', label: t('audioPlayer.waveformSurferModeEqFixed')}
+])
+
+const surferGameMode = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjSurferGameMode
+
+    return ['surfer', 'eq', 'eq-fixed'].includes(stored) ? stored : 'surfer'
+  },
+  set: value => {
+    if (!['surfer', 'eq', 'eq-fixed'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjSurferGameMode = value
+    configStore.saveStore()
+  }
+})
+
+watch(surferGameMode, () => {
+  resetSurferInput({keepSpeed: true})
+  surferState = null
+})
+
+watch(
+  [liveMode, waveformViewMode, djMode, timelineTuneOpen, surferGameMode],
+  () => {
+    updateLiveAudioEffects(performance.now())
+  }
+)
+
+const surferSmoothing = computed({
+  get: () => {
+    const stored = Number(configStore.settings.audioPlayerDjSurferSmoothing)
+
+    if (!Number.isFinite(stored)) {
+      return 65
+    }
+
+    return Math.round(Math.min(100, Math.max(0, stored)))
+  },
+  set: value => {
+    const numeric = Number(value)
+
+    if (!Number.isFinite(numeric)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjSurferSmoothing = Math.round(
+      Math.min(100, Math.max(0, numeric))
+    )
+    configStore.saveStore()
+  }
+})
+
+function makeNumericSetting(key, {min, max, fallback, decimals = 0}) {
+  const factor = 10 ** decimals
+
+  return computed({
+    get: () => {
+      const stored = Number(configStore.settings[key])
+
+      if (!Number.isFinite(stored)) {
+        return fallback
+      }
+
+      return Math.round(Math.min(max, Math.max(min, stored)) * factor) / factor
+    },
+    set: value => {
+      const numeric = Number(value)
+
+      if (!Number.isFinite(numeric)) {
+        return
+      }
+
+      configStore.settings[key] = Math.round(
+        Math.min(max, Math.max(min, numeric)) * factor
+      ) / factor
+      configStore.saveStore()
+    }
+  })
+}
+
+const surferStyleOptions = computed(() => [
+  {value: 'board', label: t('audioPlayer.waveformSurferStyleBoard')},
+  {value: 'comet', label: t('audioPlayer.waveformSurferStyleComet')},
+  {value: 'dart', label: t('audioPlayer.waveformSurferStyleDart')}
+])
+
+const surferStyle = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjSurferStyle
+
+    return ['board', 'comet', 'dart'].includes(stored) ? stored : 'board'
+  },
+  set: value => {
+    if (!['board', 'comet', 'dart'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjSurferStyle = value
+    configStore.saveStore()
+  }
+})
+
+const surferPositionOptions = computed(() => [
+  {value: 'auto', label: t('audioPlayer.waveformSurferPosAuto')},
+  {value: 'left', label: t('audioPlayer.waveformSurferPosLeft')},
+  {value: 'center', label: t('audioPlayer.waveformSurferPosCenter')},
+  {value: 'right', label: t('audioPlayer.waveformSurferPosRight')}
+])
+
+const surferPosition = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjSurferPosition
+
+    return ['auto', 'left', 'center', 'right'].includes(stored)
+      ? stored
+      : 'auto'
+  },
+  set: value => {
+    if (!['auto', 'left', 'center', 'right'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjSurferPosition = value
+    configStore.saveStore()
+  }
+})
+
+const surferSize = makeNumericSetting('audioPlayerDjSurferSize', {
+  min: 0.6,
+  max: 1.6,
+  fallback: 1,
+  decimals: 2
+})
+
+const surferTrail = makeNumericSetting('audioPlayerDjSurferTrail', {
+  min: 0,
+  max: 100,
+  fallback: 60,
+  decimals: 0
+})
+
+const surferTerrainSmoothX = makeNumericSetting(
+  'audioPlayerDjSurferTerrainSmoothX',
+  {min: 0, max: 100, fallback: 35, decimals: 0}
+)
+
+const surferTerrainSmoothY = makeNumericSetting(
+  'audioPlayerDjSurferTerrainSmoothY',
+  {min: 0, max: 100, fallback: 45, decimals: 0}
+)
+
+const surferFade = makeNumericSetting('audioPlayerDjSurferFade', {
+  min: 0.2,
+  max: 2.5,
+  fallback: 1,
+  decimals: 2
+})
+
+const surferKeybindFocus = computed({
+  get: () => configStore.settings.audioPlayerDjSurferKeybindFocus === true,
+  set: value => {
+    configStore.settings.audioPlayerDjSurferKeybindFocus = value === true
+    configStore.saveStore()
+  }
+})
+
+function makeBooleanSetting(key, fallback = true) {
+  return computed({
+    get: () => (
+      fallback
+        ? configStore.settings[key] !== false
+        : configStore.settings[key] === true
+    ),
+    set: value => {
+      configStore.settings[key] = fallback ? value !== false : value === true
+      configStore.saveStore()
+    }
+  })
+}
+
+const keybindTempoUp = makeBooleanSetting('audioPlayerDjKeybindTempoUp')
+const keybindTempoDown = makeBooleanSetting('audioPlayerDjKeybindTempoDown')
+const keybindSurferLeft = makeBooleanSetting('audioPlayerDjKeybindSurferLeft')
+const keybindSurferRight = makeBooleanSetting('audioPlayerDjKeybindSurferRight')
+const keybindEqLowUp = makeBooleanSetting('audioPlayerDjKeybindEqLowUp')
+const keybindEqLowDown = makeBooleanSetting('audioPlayerDjKeybindEqLowDown')
+const keybindEqMidUp = makeBooleanSetting('audioPlayerDjKeybindEqMidUp')
+const keybindEqMidDown = makeBooleanSetting('audioPlayerDjKeybindEqMidDown')
+const keybindEqHighUp = makeBooleanSetting('audioPlayerDjKeybindEqHighUp')
+const keybindEqHighDown = makeBooleanSetting('audioPlayerDjKeybindEqHighDown')
+const keybindJump = makeBooleanSetting('audioPlayerDjKeybindJump')
+const keybindFullscreen = makeBooleanSetting('audioPlayerDjKeybindFullscreen')
+const keybindReset = makeBooleanSetting('audioPlayerDjKeybindReset')
+const surferLayerLive = makeBooleanSetting('audioPlayerDjSurferLayerLive')
+const surferLayerBase = makeBooleanSetting('audioPlayerDjSurferLayerBase')
+const surferLayerDifference = makeBooleanSetting(
+  'audioPlayerDjSurferLayerDifference',
+  false
+)
+const activeSurferLayerCount = computed(() => [
+  surferLayerLive.value,
+  surferLayerBase.value,
+  surferLayerDifference.value
+].filter(Boolean).length)
+
+const surferJumpFormOptions = computed(() => [
+  {value: 'peak', label: t('audioPlayer.waveformSurferJumpFormPeak')},
+  {value: 'ripple', label: t('audioPlayer.waveformSurferJumpFormRipple')},
+  {value: 'comb', label: t('audioPlayer.waveformSurferJumpFormComb')}
+])
+
+const surferJumpForm = computed({
+  get: () => {
+    const stored = configStore.settings.audioPlayerDjSurferJumpForm
+
+    return ['peak', 'ripple', 'comb'].includes(stored) ? stored : 'peak'
+  },
+  set: value => {
+    if (!['peak', 'ripple', 'comb'].includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerDjSurferJumpForm = value
+    configStore.saveStore()
+  }
+})
+
+const surferJumpStrength = makeNumericSetting(
+  'audioPlayerDjSurferJumpStrength',
+  {min: 20, max: 300, fallback: 100, decimals: 0}
+)
+
+const surferJumpWidth = makeNumericSetting(
+  'audioPlayerDjSurferJumpWidth',
+  {min: 3, max: 50, fallback: 11, decimals: 0}
+)
+
+const surferJumpAttack = makeNumericSetting(
+  'audioPlayerDjSurferJumpAttack',
+  {min: 10, max: 1000, fallback: 55, decimals: 0}
+)
+
+const surferJumpDuration = makeNumericSetting(
+  'audioPlayerDjSurferJumpDuration',
+  {min: 400, max: 12000, fallback: 1500, decimals: 0}
+)
+
+const surferJumpFalloff = makeNumericSetting(
+  'audioPlayerDjSurferJumpFalloff',
+  {min: 0.5, max: 6, fallback: 1.7, decimals: 2}
+)
+
+const surferJumpStacks = makeNumericSetting(
+  'audioPlayerDjSurferJumpStacks',
+  {min: 1, max: 8, fallback: 4, decimals: 0}
+)
+
+const surferJumpHop = makeNumericSetting(
+  'audioPlayerDjSurferJumpHop',
+  {min: 0, max: 200, fallback: 100, decimals: 0}
+)
+
+const surferHoldStrength = makeNumericSetting(
+  'audioPlayerDjSurferHoldStrength',
+  {min: 0, max: 300, fallback: 35, decimals: 0}
+)
+
+const surferHoldDelay = makeNumericSetting(
+  'audioPlayerDjSurferHoldDelay',
+  {min: 0, max: 12000, fallback: 0, decimals: 0}
+)
+
+const surferHoldFade = makeNumericSetting(
+  'audioPlayerDjSurferHoldFade',
+  {min: 50, max: 12000, fallback: 450, decimals: 0}
+)
+
+const surferHoldPull = makeNumericSetting(
+  'audioPlayerDjSurferHoldPull',
+  {min: 10, max: 300, fallback: 100, decimals: 0}
+)
+
+const surferBounceBack = makeNumericSetting(
+  'audioPlayerDjSurferBounceBack',
+  {min: 0.1, max: 8, fallback: 1, decimals: 2}
+)
+
+const surferReverbMix = makeNumericSetting(
+  'audioPlayerDjReverbMix',
+  {min: 0, max: 100, fallback: 30, decimals: 0}
+)
+
+const surferReverbRoom = makeNumericSetting(
+  'audioPlayerDjReverbRoom',
+  {min: 0, max: 100, fallback: 50, decimals: 0}
+)
+
+const surferReverbDelay = makeNumericSetting(
+  'audioPlayerDjReverbDelay',
+  {min: 0, max: 250, fallback: 40, decimals: 0}
+)
+
+const surferReverbDecay = makeNumericSetting(
+  'audioPlayerDjReverbDecay',
+  {min: 0.2, max: 12, fallback: 2.5, decimals: 1}
+)
+
+const surferReverbDamping = makeNumericSetting(
+  'audioPlayerDjReverbDamping',
+  {min: 0, max: 100, fallback: 50, decimals: 0}
+)
+
+const reverbBandOnly = makeBooleanSetting('audioPlayerDjReverbBandOnly')
+
+const reverbMode = computed({
+  get: () => configStore.settings.audioPlayerDjReverbMode === true,
+  set: value => {
+    configStore.settings.audioPlayerDjReverbMode = value === true
+    configStore.saveStore()
+  }
+})
+
+const keybindReverb = makeBooleanSetting('audioPlayerDjKeybindReverb')
+
+watch(reverbMode, enabled => {
+  surferReverbDelayHeld = false
+  surferReverbDelayLevel = 0
+  surferReverbDelayRemaining = 0
+  surferReverbDelayLastAt = 0
+  surferKeyState.jump = false
+  surferHoldLevel = 0
+  surferHoldDelayRemaining = 0
+
+  if (enabled) {
+    surferJumpPulses = []
+  }
+
+  updateLiveAudioEffects(performance.now())
+})
+
+const surferLayerOpacity = makeNumericSetting(
+  'audioPlayerDjSurferLayerOpacity',
+  {min: 10, max: 100, fallback: 100, decimals: 0}
+)
+
+const liveClipLimit = makeNumericSetting(
+  'audioPlayerDjLiveClipLimit',
+  {min: 0, max: 100, fallback: 50, decimals: 0}
+)
+
+const liveOverdrive = makeNumericSetting(
+  'audioPlayerDjLiveOverdrive',
+  {min: 0, max: 100, fallback: 0, decimals: 0}
+)
+
+const liveOutput = makeNumericSetting(
+  'audioPlayerDjLiveOutput',
+  {min: 50, max: 150, fallback: 100, decimals: 0}
+)
+
+const surferJumpRing = computed({
+  get: () => configStore.settings.audioPlayerDjSurferJumpRing !== false,
+  set: value => {
+    configStore.settings.audioPlayerDjSurferJumpRing = value !== false
+    configStore.saveStore()
+  }
+})
+
+function formatJumpMs(value) {
+  const numeric = Number(value)
+
+  return `${Math.round(Number.isFinite(numeric) ? numeric : 55)} ms`
+}
+
+function formatJumpDuration(value) {
+  const numeric = Number(value)
+
+  return `${((Number.isFinite(numeric) ? numeric : 1500) / 1000).toFixed(2)} s`
+}
+
+function formatHoldDelay(value) {
+  const numeric = Number(value)
+
+  return `${((Number.isFinite(numeric) ? numeric : 0) / 1000).toFixed(2)} s`
+}
+
+function formatHoldFade(value) {
+  const numeric = Number(value)
+
+  return `${((Number.isFinite(numeric) ? numeric : 450) / 1000).toFixed(2)} s`
+}
+
+function formatReverbDelay(value) {
+  const numeric = Number(value)
+
+  return `${Math.round(Number.isFinite(numeric) ? numeric : 40)} ms`
+}
+
+function formatReverbDecay(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 2.5).toFixed(1)} s`
+}
+
+function formatJumpFalloff(value) {
+  const numeric = Number(value)
+
+  return (Number.isFinite(numeric) ? numeric : 1.7).toFixed(2)
+}
+
+function formatJumpStacks(value) {
+  const numeric = Number(value)
+
+  return `${Math.round(Number.isFinite(numeric) ? numeric : 4)}×`
+}
+
+function formatBounceBack(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 1).toFixed(2)}×`
+}
+
+function formatSurferSize(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 1).toFixed(2)}×`
+}
+
+const surferControlsActive = computed(
+  () => !isLayerPlayer.value &&
+    !isInline.value &&
+    djMode.value &&
+    showPlayer.value &&
+    timelineTuneOpen.value &&
+    waveformViewMode.value === 'surfer'
+)
+
+watch(surferControlsActive, active => {
+  if (!active) {
+    persistSurferSpeed()
+    resetSurferInput({keepSpeed: true})
+  }
+})
+
+// Test-Landschaft (Ansichten C/D): FFT-Abtastung, Paint-Rate, Blur, Overlap,
+// Overlay-Deckkraft.
+const landscapeFftExp = makeNumericSetting('audioPlayerDjLandscapeFftExp', {
+  min: 7,
+  max: 11,
+  fallback: 8,
+  decimals: 0
+})
+
+const landscapePaintRate = makeNumericSetting(
+  'audioPlayerDjLandscapePaintRate',
+  {min: 1, max: 60, fallback: 60, decimals: 0}
+)
+
+const landscapeBlur = makeNumericSetting('audioPlayerDjLandscapeBlur', {
+  min: 0,
+  max: 12,
+  fallback: 0,
+  decimals: 1
+})
+
+const landscapeOverlap = makeNumericSetting(
+  'audioPlayerDjLandscapeOverlap',
+  {min: 0, max: 100, fallback: 50, decimals: 0}
+)
+
+const landscapeOverlay = makeNumericSetting(
+  'audioPlayerDjLandscapeOverlay',
+  {min: 0, max: 200, fallback: 100, decimals: 0}
+)
+
+function formatLandscapeFft(value) {
+  const exponent = Number(value)
+
+  if (!Number.isFinite(exponent)) {
+    return '256'
+  }
+
+  return `${Math.round(2 ** Math.min(11, Math.max(7, exponent)))}`
+}
+
+function formatLandscapeBlur(value) {
+  const numeric = Number(value)
+
+  return `${(Number.isFinite(numeric) ? numeric : 0).toFixed(1)} px`
+}
 
 // Multi-Modus: nur der Haupt-Player (nicht Extra-Layer/Inline) bekommt einen
 // sanften goldenen Rand, aber erst wenn mehrere Audio-Player aktiv sind.
@@ -3431,7 +9867,9 @@ watch(view, value => {
 
 // Minimierte Leiste (Minimiert-Ansicht oder an den Rand geschoben).
 const compactBar = computed(
-  () => !isInline.value && (docked.value || view.value === 'mini')
+  () => !isInline.value &&
+    !linkedVideoActive.value &&
+    (docked.value || view.value === 'mini')
 )
 
 // Aufklappen aus der minimierten Leiste: zurück in die letzte offene Ansicht.
@@ -4273,9 +10711,6 @@ const musicViewTooltip = computed(() => {
  * Auf jeder Seite derselbe Overlay-Player – auch auf `/music`. Den
  * Freiraum am Seitenende hält `WrapperCard` über `overlaySpace` frei.
  */
-const showPlayer = computed(
-  () => isInline.value || isPlayerVisible.value
-)
 
 /*
  * Titel-Laufschrift in der Klein-Ansicht: Nur wenn der Text breiter als
@@ -4528,6 +10963,20 @@ function onPlayerPointerDown() {
 function handlePlayerKeydown(event) {
   noteMiniInteraction()
 
+  if (surferControlsActive.value) {
+    if (handleSurferKeyDown(event)) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+
+    if (isSurferKeybindFocusCapture(event)) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+  }
+
   if (!handleAudioShortcut(event)) {
     return
   }
@@ -4560,6 +11009,9 @@ onMounted(async () => {
   // Erst den gespeicherten Stand laden, dann die Ordnerberechtigung prüfen.
   await musicStore.loadStore()
   await musicStore.restoreFolder()
+  // Restored Queue/Track: Datei sofort vorladen (Dateipfad-Priorität), damit
+  // Play nach einem Reload ohne Nachladen direkt startet.
+  preloadCurrentTrack?.()
 })
 </script>
 
@@ -5177,6 +11629,19 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
 
   transform: translate(-50%, -100%);
   pointer-events: auto;
+
+  cursor: grab;
+  touch-action: none;
+}
+
+.audio-player__timeline-tune--dragging {
+  user-select: none;
+
+  cursor: grabbing;
+}
+
+.audio-player__timeline-tune--dragging * {
+  cursor: grabbing !important;
 }
 
 .audio-player__timeline-tune--edge,
@@ -5186,6 +11651,104 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
 
 .audio-player__timeline-tune--resizing {
   user-select: none;
+}
+
+.audio-player__dj-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+}
+
+.audio-player__dj-settings > * {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.audio-player__live-mode {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+
+  border: 1px solid color-mix(in srgb, var(--q-primary) 30%, transparent);
+  border-radius: 12px;
+
+  background: color-mix(in srgb, var(--q-primary) 7%, transparent);
+
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.audio-player__live-mode--active {
+  border-color: color-mix(in srgb, var(--q-primary) 72%, transparent);
+  background: color-mix(in srgb, var(--q-primary) 14%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--q-primary) 30%, transparent),
+    0 0 18px color-mix(in srgb, var(--q-primary) 28%, transparent);
+}
+
+.audio-player__live-mode-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audio-player__live-mode-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.audio-player__live-mode-toggle {
+  flex: 0 0 auto;
+}
+
+.audio-player__live-mode-hint {
+  margin-top: 4px;
+
+  font-size: 11px;
+  line-height: 1.35;
+  opacity: 0.72;
+}
+
+.audio-player__live-mode-expander {
+  margin-top: 8px;
+
+  overflow: hidden;
+
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--q-primary) 5%, transparent);
+}
+
+.audio-player__live-mode-expander :deep(.q-item) {
+  min-height: 28px;
+  padding: 4px 8px;
+
+  font-size: 11px;
+}
+
+.audio-player__live-mode-expander :deep(.q-expansion-item__content) {
+  border-top: 1px solid color-mix(in srgb, var(--q-primary) 16%, transparent);
+  background: rgba(128, 128, 128, 0.06);
+}
+
+.audio-player__live-mode-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 8px 10px 10px;
 }
 
 .audio-player__timeline-tune-row {
@@ -5242,6 +11805,18 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   outline-offset: 2px;
 }
 
+.audio-player__timeline-waveform:fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none;
+  max-height: none;
+
+  border-radius: 0;
+
+  background: #0b0a10;
+  cursor: default;
+}
+
 .audio-player__timeline-history-row,
 .audio-player__timeline-perspective-row {
   display: flex;
@@ -5268,6 +11843,430 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   padding: 2px !important;
 
   color: var(--q-primary);
+}
+
+.audio-player__dj-view-header {
+  display: flex;
+  width: 100%;
+}
+
+.audio-player__dj-view-tabs {
+  width: 100%;
+}
+
+.audio-player__dj-view-tabs :deep(.q-btn) {
+  flex: 1 1 0;
+  min-height: 26px;
+  padding: 0 6px;
+
+  font-size: 11px;
+}
+
+.audio-player__spectro-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-height: min(66vh, 600px);
+  padding-right: 4px;
+
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.audio-player__spectro-panel > * {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.audio-player__spectro-panel > .q-separator {
+  flex: 0 0 auto;
+
+  margin: 0;
+}
+
+.audio-player__expander {
+  flex: 0 0 auto;
+  align-self: stretch;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.04);
+  overflow: hidden;
+}
+
+.audio-player__expander :deep(.q-expansion-item__container),
+.audio-player__expander :deep(.q-expansion-item__content) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.audio-player__expander :deep(.q-item) {
+  min-height: 32px;
+  padding: 5px 10px;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.audio-player__expander :deep(.q-expansion-item__content) {
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  background: rgba(128, 128, 128, 0.06);
+}
+
+.audio-player__expander-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px 10px;
+}
+
+.audio-player__expander-body > .q-separator {
+  margin: 2px 0;
+}
+
+.audio-player__spectro-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  width: 100%;
+}
+
+.audio-player__spectro-grid .audio-player__spectro-section {
+  min-width: 0;
+}
+
+.audio-player__spectro-section {
+  min-width: 0;
+}
+
+.audio-player__spectro-grid .audio-player__spectro-label-row {
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.audio-player__spectro-grid .audio-player__spectro-heading {
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.audio-player__spectro-grid .audio-player__speed-value {
+  min-width: 0;
+
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .audio-player__spectro-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.audio-player__spectro-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+.audio-player__spectro-heading {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.72;
+  letter-spacing: 0.02em;
+}
+
+.audio-player__spectro-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Slider-Zeile: Label – Regler – Wert nebeneinander, tight gestapelt. */
+.audio-player__spectro-section--slider {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.audio-player__spectro-section--slider .audio-player__spectro-heading {
+  flex: 0 0 42%;
+  min-width: 0;
+
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audio-player__spectro-section--slider .audio-player__spectro-slider {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.audio-player__spectro-section--slider .audio-player__speed-value {
+  flex: 0 0 auto;
+  min-width: 40px;
+
+  font-size: 10px;
+}
+
+.audio-player__spectro-tabs {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.audio-player__spectro-tabs :deep(.q-btn) {
+  flex: 1 1 0;
+  min-height: 26px;
+  padding: 0 6px;
+
+  font-size: 11px;
+}
+
+.audio-player__spectro-slider {
+  width: 100%;
+}
+
+/* Settings-Slider: kompaktes dichtes Padding, damit Label + Regler flach bleiben. */
+.audio-player__spectro-slider :deep(.q-slider__track-container--h),
+.audio-player__speed-slider :deep(.q-slider__track-container--h) {
+  padding: 4px 0;
+}
+
+.audio-player__spectro-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.audio-player__spectro-toggle + .audio-player__spectro-toggle {
+  margin-top: -4px;
+}
+
+.audio-player__keybind-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.audio-player__keybind-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.audio-player__keybind-row :deep(.q-checkbox),
+.audio-player__keybind-row :deep(.q-toggle) {
+  font-size: 12px;
+}
+
+.audio-player__spectro-reset {
+  flex: 0 0 auto;
+
+  min-height: 28px;
+
+  font-size: 11px;
+}
+
+.audio-player__speed-panel {
+  min-width: 220px;
+  padding: 8px 10px 10px;
+}
+
+.audio-player__speed-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.audio-player__spectro-section--slider .audio-player__speed-row {
+  flex: 1 1 0;
+}
+
+.audio-player__speed-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.audio-player__speed-btn {
+  flex: 0 0 auto;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 2px !important;
+
+  color: var(--q-primary);
+}
+
+.audio-player__speed-value {
+  flex: 0 0 auto;
+  min-width: 46px;
+
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.audio-player__timeline-rate {
+  position: absolute;
+  right: 38px;
+  bottom: 15px;
+
+  color: var(--q-primary);
+
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+
+  text-shadow:
+    0 0 6px color-mix(in srgb, var(--q-primary) 65%, transparent),
+    0 0 14px color-mix(in srgb, var(--q-primary) 35%, transparent);
+
+  pointer-events: none;
+}
+
+.audio-player__timeline-overlay-settings {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+
+  min-width: 22px !important;
+  min-height: 22px !important;
+  padding: 2px !important;
+
+  color: var(--q-primary);
+  opacity: 0.75;
+}
+
+.audio-player__timeline-surfer-settings {
+  right: 38px;
+}
+
+.audio-player__timeline-layers-settings {
+  right: 66px;
+}
+
+.audio-player__timeline-rate--with-surfer {
+  right: 94px;
+}
+
+.audio-player__layers-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  width: 100%;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.audio-player__layers-header-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.audio-player__layers-count {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.62;
+}
+
+.audio-player__layer-list {
+  min-width: 240px;
+  padding: 4px 0;
+}
+
+.audio-player__layer-item {
+  min-height: 44px !important;
+  padding: 4px 10px !important;
+}
+
+.audio-player__layer-item--active {
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+}
+
+.audio-player__layer-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 28px;
+  height: 28px;
+
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.audio-player__layer-icon--live {
+  color: #67e8f9;
+}
+
+.audio-player__layer-icon--base {
+  color: #cbd5e1;
+}
+
+.audio-player__layer-icon--difference {
+  color: #fbbf24;
+}
+
+.audio-player__layer-check {
+  font-size: 18px;
+  opacity: 0.32;
+}
+
+.audio-player__layer-item--active .audio-player__layer-check {
+  color: var(--q-primary);
+  opacity: 1;
+}
+
+.audio-player__layer-opacity {
+  padding: 6px 10px 8px;
+}
+
+.audio-player__timeline-overlay-settings.audio-player__btn-menu-open {
+  opacity: 1 !important;
 }
 
 .audio-player__timeline-pitch-mark {
@@ -5596,6 +12595,11 @@ body.body--dark .container {
 
 .q-btn .q-focus-helper {
   display: none;
+}
+
+.audio-player__dj-menu {
+  width: 380px !important;
+  max-width: calc(100vw - 24px) !important;
 }
 
 :deep(.q-btn.btn--no-hover .q-focus-helper) {

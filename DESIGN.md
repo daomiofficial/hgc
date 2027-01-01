@@ -145,7 +145,7 @@ folgen immer der Inline-Regel.
 
 | Wrapper | Pfad | Rolle |
 |---|---|---|
-| `QSliderWrapper.vue` | `components/general/` | **Default für jeden `q-slider`**: App-Design (7-px-Track, 17-px-Thumb, `primary`/`secondary`/`black`) plus einheitliches Hover-/Drag-Tooltip (im `body`-Portal, Glas-Pille hell/dunkel). Hover zeigt den Wert an der Mausposition, Drag/Pan den Wert am Thumb; `formatValue` formatiert die Anzeige. Passt sich dem Section-Wrapper an (horizontal 100 % Breite); `width`/`height` überschreiben die Größe (vertikal Default 38 × 200 px). Weitere Props: `min`, `max`, `step`, `snap`, `vertical`, `color`, `selectionColor`, `innerTrackColor`, `trackSize`, `thumbSize`, `disable`, `readonly`, `ariaLabel` |
+| `QSliderWrapper.vue` | `components/general/` | **Default für jeden `q-slider`**: App-Design (7-px-Track, 17-px-Thumb, `primary`/`secondary`/`black`) plus einheitliches Hover-/Drag-Tooltip (im `body`-Portal, Glas-Pille hell/dunkel). Hover zeigt den Wert an der Mausposition, Drag/Pan den Wert am Thumb; `formatValue` formatiert die Anzeige. Passt sich dem Section-Wrapper an (horizontal 100 % Breite); `width`/`height` überschreiben die Größe (vertikal Default 38 × 200 px). Weitere Props: `min`, `max`, `step`, `snap`, `vertical`, `color`, `selectionColor`, `innerTrackColor`, `compact` (Menü-/Settings-Variante: dense + 4-px-Track + 12-px-Thumb; Settings-Regler stehen als tighte Zeile Label – Slider – Wert), `trackSize`, `thumbSize`, `disable`, `readonly`, `ariaLabel` |
 
 Regeln: Slider immer über `QSliderWrapper`; Feature-CSS stylt nur die äußere
 Section/Größe (Klasse am Wrapper), nie Tooltip, Track- oder Thumb-Design neu.

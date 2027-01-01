@@ -42,6 +42,29 @@
 
         <span class="video-mini__title">{{ title }}</span>
 
+        <!-- Online-/YouTube-Ton als Live-Audio (Tab-Capture mit Freigabe) -->
+        <q-btn
+          v-if="canCaptureAudio"
+          class="video-mini__head-btn video-mini__music-btn toolbar-btn"
+          :class="{'video-mini__music-btn--active': isCaptureActive}"
+          flat
+          round
+          dense
+          :icon="isCaptureActive ? 'mdi-waveform' : 'mdi-music'"
+          :disable="isStarting"
+          :aria-label="isCaptureActive
+            ? $t('videoMiniPlayer.musicOff')
+            : $t('videoMiniPlayer.musicOn')"
+          @pointerdown.stop
+          @click.stop="handleMusicButton"
+        >
+          <q-tooltip>
+            {{ isCaptureActive
+              ? $t('videoMiniPlayer.musicOff')
+              : $t('videoMiniPlayer.musicOn') }}
+          </q-tooltip>
+        </q-btn>
+
         <q-btn
           v-if="canReturnToSource || canReturnToOrigin"
           class="video-mini__head-btn toolbar-btn"
@@ -77,6 +100,7 @@
           :playback-rate="playbackRate"
           inline
           mini-player
+          @ended="handleVideoEnded"
         />
       </div>
 
@@ -94,6 +118,7 @@
 
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {Notify} from 'quasar'
 import {useRouter} from 'vue-router'
 
 import VideoPlayer from '@/components/VideoPlayer.vue'
@@ -101,9 +126,15 @@ import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useVideoMiniPlayerLayers} from '@/composables/useVideoMiniPlayerLayers'
+import {
+  registerVideoAudioLinkControls,
+  updateLinkedPlaybackState,
+  useVideoAudioCapture
+} from '@/composables/useVideoAudioCapture'
 import {gestureService} from '@/services/ui/gestureService'
 import {i18n} from '@/boot/i18n'
 import {resolveAppRouteLabel} from '@/data/appRoutes'
+import {extractYouTubeId} from '@/utils/youtube'
 
 const {
   isOpen,
@@ -122,8 +153,21 @@ const {
 const router = useRouter()
 const t = i18n.global.t
 
+const {
+  isCapturing,
+  isStarting,
+  captureError,
+  captureKey,
+  startCapture,
+  stopCapture,
+  getVideoKey
+} = useVideoAudioCapture()
+
 // Musik-Leiste (Audio-Player) sitzt unten mittig – Mini rutscht darüber.
-const {isPlayerVisible: isMusicPlayerVisible} = useMusicPlayer()
+const {
+  isPlayerVisible: isMusicPlayerVisible,
+  pausePlayback
+} = useMusicPlayer()
 const configStore = useStoreConfig()
 
 // Multi-Video-Modus: sanfter goldener Rand nur am globalen Mini-Player und
@@ -226,6 +270,147 @@ function heightFor(value) {
 const title = computed(
   () => activeVideo.value?.name || activeVideo.value?.title || 'Video'
 )
+
+// Live-Audio nur für Online-/YouTube-Videos: der Cross-Origin-IFrame-Ton ist
+// nicht direkt greifbar, daher Tab-/System-Audio-Freigabe per User-Geste.
+const activeCaptureKey = computed(() => getVideoKey(activeVideo.value))
+
+const canCaptureAudio = computed(() => {
+  const video = activeVideo.value
+
+  if (!video) {
+    return false
+  }
+
+  return Boolean(
+    video.youtubeId ||
+    extractYouTubeId(video.id) ||
+    extractYouTubeId(video.url) ||
+    extractYouTubeId(video.video?.youtubeId) ||
+    extractYouTubeId(video.video?.url)
+  )
+})
+
+const isCaptureActive = computed(
+  () => isCapturing.value && captureKey.value === activeCaptureKey.value
+)
+
+const captureErrorKeys = {
+  denied: 'captureDenied',
+  unsupported: 'captureUnsupported',
+  unavailable: 'captureUnavailable',
+  'no-audio': 'captureNoAudio',
+  failed: 'captureFailed'
+}
+
+let captureSyncTimer = null
+
+function syncLinkedPlaybackState() {
+  const state = playerRef.value?.getPlaybackState?.()
+
+  if (state) {
+    updateLinkedPlaybackState(state)
+  }
+}
+
+function startCaptureSync() {
+  stopCaptureSync()
+  syncLinkedPlaybackState()
+  captureSyncTimer = window.setInterval(syncLinkedPlaybackState, 120)
+}
+
+function stopCaptureSync() {
+  if (captureSyncTimer !== null) {
+    window.clearInterval(captureSyncTimer)
+    captureSyncTimer = null
+  }
+}
+
+function registerLinkBridge() {
+  registerVideoAudioLinkControls({
+    togglePlayback: () => {
+      const player = playerRef.value
+
+      if (!player) {
+        return
+      }
+
+      const state = player.getPlaybackState?.()
+
+      if (state?.playing) {
+        player.pause?.()
+      } else {
+        player.play?.()
+      }
+    },
+    seek: seconds => {
+      playerRef.value?.seek?.(seconds)
+      syncLinkedPlaybackState()
+    },
+    setVolume: value => {
+      playerRef.value?.setVolume?.(value)
+      syncLinkedPlaybackState()
+    },
+    toggleMute: () => {
+      playerRef.value?.toggleMute?.()
+      syncLinkedPlaybackState()
+    },
+    setOutputMuted: muted => {
+      playerRef.value?.setExternalMuted?.(muted === true)
+    }
+  })
+}
+
+function stopLinkedCapture() {
+  stopCaptureSync()
+
+  if (isCapturing.value) {
+    stopCapture()
+  }
+}
+
+watch(isCapturing, active => {
+  if (active) {
+    pausePlayback()
+    registerLinkBridge()
+    startCaptureSync()
+  } else {
+    stopCaptureSync()
+  }
+})
+
+async function handleMusicButton() {
+  if (isCaptureActive.value) {
+    stopLinkedCapture()
+    return
+  }
+
+  const started = await startCapture({
+    video: activeVideo.value,
+    title: title.value
+  })
+
+  if (!started) {
+    const key = captureErrorKeys[captureError.value] || 'captureFailed'
+
+    Notify.create({
+      type: 'warning',
+      message: t(`videoMiniPlayer.${key}`),
+      timeout: 5000
+    })
+    return
+  }
+
+  Notify.create({
+    type: 'positive',
+    message: t('videoMiniPlayer.captureStarted'),
+    timeout: 2500
+  })
+}
+
+function handleVideoEnded() {
+  stopLinkedCapture()
+}
 
 // Auf derselben Seite: "Zurück zum Player". Nach Seitenwechsel: zurück zur
 // Ursprungsseite (z. B. "Zurück zu Video Library").
@@ -571,6 +756,7 @@ watch(isOpen, async open => {
   expanded.value = false
 
   if (!open) {
+    stopLinkedCapture()
     return
   }
 
@@ -579,6 +765,16 @@ watch(isOpen, async open => {
   bindGesture()
   window.addEventListener('keydown', handleMiniKeydown)
 }, {immediate: true})
+
+// Anderes Video oder kein Video mehr: laufende Audio-Freigabe sofort beenden.
+watch(activeCaptureKey, key => {
+  if (
+    isCapturing.value &&
+    (!key || captureKey.value !== key)
+  ) {
+    stopLinkedCapture()
+  }
+})
 
 // Musik-Leiste erscheint: Mini darüber schieben, damit nichts verdeckt wird.
 watch(isMusicPlayerVisible, visible => {
@@ -620,6 +816,9 @@ onBeforeUnmount(() => {
   stopDrag()
   stopResize()
   unbindGesture()
+
+  stopLinkedCapture()
+  registerVideoAudioLinkControls(null)
   registerMiniPlayerState(null)
   window.removeEventListener('resize', clampIntoViewport)
   window.removeEventListener('keydown', handleMiniKeydown)
@@ -723,6 +922,14 @@ onBeforeUnmount(() => {
 
 .video-mini__close {
   margin-right: 10px;
+}
+
+.video-mini__music-btn--active {
+  color: var(--q-primary) !important;
+  opacity: 1 !important;
+  filter: drop-shadow(
+    0 0 6px color-mix(in srgb, var(--q-primary) 65%, transparent)
+  );
 }
 
 .video-mini__body {

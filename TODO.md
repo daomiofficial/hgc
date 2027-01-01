@@ -17,6 +17,22 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Konzept — Surfer-Reverb & Effekt-Keybinds (01.01.2027)
+
+- **Konzept:** `concepts.md` C-29 (Entwurf, nicht umgesetzt): Web-Audio-Reverb nativ per `ConvolverNode` + `DelayNode` + Damping/Return (kein Framework, prozedurale Impulse Response); Taste **R** schaltet den kompletten Reverb-Modus (Default aus, nur Surfer-Overlay/Live-Mode): Modus an = Reverb an + Keybind-Override (Leertaste boostet Reverb-Delay, Bounce-Back zieht Hall-Delay zurück, A/D verschiebt das Surfer-Band), Modus aus = Reverb aus + normale Surfer-Keybinds. Reverb-Send bandbegrenzt um das Surfer-Frequenzband (Bandpass-Näherung). Slider Mix, Room Size (Small→Big Hall), Pre-Delay, Decay, Damping; Toggle/Regler in `hgc-config`, Vorlagen/Reset, Keybind-Checkbox, HUD-Status. Offene Fragen in C-29.
+- [x] **`B` 🟩 🟠 — 01.01.2027:** Surfer-Reverb umsetzen: Reverb-Bus in `createLiveAudioGraph()` (Send/PreDelay/Convolver/Damping/Return, Rampe, Limiter), prozedurale Impulse Response, Settings-Slider/Toggle, Keybind R nur in Ansicht D (`handleSurferKeyDown`, Checkbox `audioPlayerDjKeybindReverb`), Default aus, Templates/Reset/i18n/Doku. — Umgesetzt 01.01.2027: Band-Reverb-Bus (Bandpass aufs Surfer-Band, Pre-Delay, Convolver mit prozeduraler IR, Damping, Return), R schaltet Reverb-Modus (Default aus), im Modus Space = Delay-Boost (Hold-Delay/Fade/Pull + Bounce-Back) und Bounce-Back = Hall-Rückzug; Slider Mix, Room Size, Pre-Delay, Decay, Damping, Band-only; HUD-Status; Config/Vorlagen/Reset/Keybind-Checkbox.
+
+## Konzept — Live-Mode YouTube-Capture (01.01.2027)
+
+- **Konzept:** `concepts.md` C-28 (abgenommen, baubereit): Bei aktivem `audioPlayerDjLiveMode` läuft per Tab-Capture (`getDisplayMedia`) abgegriffener YouTube-/Online-Ton durch dieselbe Filterkette wie lokales Audio (Dry/Wet-Mix, EQ, Surfer-Band, Limiter); Original-Video stummgeschaltet, Lautstärke über WebAudio-Gain, bei Stop/Fehler sofort zurück auf iframe-Ton. Entscheidungen: automatisch hörbar sobald Live-Mode an + Capture läuft, manueller Capture-Start über Musik-Button, Desktop-only mit Notification „Capture nicht verfügbar“.
+- [ ] **`B` 🟩 🟠 — 01.01.2027:** C-28 hörbarer YouTube-Capture-Boost (offen): Same-Tab-Capture koppelt hörbaren Ausgang zurück (Feedback/Echo) bzw. Original-Mute stoppt die Quelle. Verbleibender Weg: separates Audio-Ausgabefenster + `suppressLocalAudioPlayback` (Tab-Capture), Fallback/Notify; bis dahin Capture-Pfad strikt visuell, Originalton unverändert. — Teilweise umgesetzt 01.01.2027: Capture-Graph/Filterkette, Stummschalt-Bridge und `captureUnavailable`-Notify stehen; sichtbarer Live-Boost auf YouTube-Capture ist aus Sicherheitsgründen deaktiviert.
+
+
+## Konzept – Wave Surfer Visualizer (01.01.2027)
+
+- **Konzept:** `concepts.md` C-27 (festgehalten, Prio P2/B): Audio-Spektrum per Keybinds/Movesets „surfen“ – WASD verstärkt/verschiebt Frequenzbänder, hebt/senkt Wellen, Space/Shift als Modifier, Combos als Movesets mit Glow/Sparkles/HUD; rein visuell auf bestehenden Analyser-Daten, kein Eingriff in Audioausgabe/Queue; Fokus-/Shortcut-Guard wegen A/D ±5 s. Offene Fragen in C-27.
+- [ ] **`B` 🟩 🟡 · 01.01.2027:** Wave-Surfer-Konzept weiter ausarbeiten/abstimmen (Modus-Ort, Keybinds/Movesets, Flow vs. Score, rein visuell vs. Audio-Effekte); danach V1 im DJ-Canvas umsetzen.
+
 ## Konzept – Game Loop 1.0: Tagesloop & Tool-Verbindungen (27.12.2026)
 
 - **Konzept:** `concepts.md` C-12 (Phase 1–4, offene Fragen). Ziel: erst einen kleinen spielbaren Loop (Dailies → `today-goals` → Abhaken/Reward → Tagesrückblick/Storyline), dann Builder/Buffs/Serie.

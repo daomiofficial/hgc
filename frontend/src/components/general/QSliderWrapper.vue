@@ -12,6 +12,10 @@
   Größe kommt vom umgebenden Section-Wrapper (horizontale Slider füllen die
   Breite); `width`/`height` überschreiben die Wrapper-Größe (v. a. vertikal,
   Default 38 × 200 px). `step`/`snap` sind die Quasar-Schrittweiten.
+
+  `compact` ist die dichte Menü-/Settings-Variante: Quasars `dense`
+  (6-px-Padding statt 12) plus schmalerer Track (4 px) und kleiner Thumb
+  (12 px), damit viele Regler in Menüs/Expander passen.
 -->
 <template>
   <div
@@ -20,6 +24,7 @@
     :class="[
       vertical ? 'q-slider-wrapper--vertical' : 'q-slider-wrapper--horizontal',
       {
+        'q-slider-wrapper--compact': compact,
         'q-slider-wrapper--interacting': tooltipVisible,
         'q-slider-wrapper--disabled': disable
       }
@@ -38,8 +43,9 @@
       :snap="snap"
       :vertical="vertical"
       :reverse="reverse"
-      :track-size="trackSize"
-      :thumb-size="thumbSize"
+      :dense="compact"
+      :track-size="effectiveTrackSize"
+      :thumb-size="effectiveThumbSize"
       :color="color"
       :selection-color="selectionColor"
       :inner-track-color="innerTrackColor"
@@ -134,6 +140,12 @@ const props = defineProps({
     default: false
   },
 
+  // Kompakte Menü-/Settings-Variante (dense + dünnerer Track + kleiner Thumb).
+  compact: {
+    type: Boolean,
+    default: false
+  },
+
   // Design-Defaults des App-Sliders.
   color: {
     type: String,
@@ -150,14 +162,15 @@ const props = defineProps({
     default: 'black'
   },
 
+  // undefined = Default je Modus (7 px / 17 px, compact: 4 px / 12 px).
   trackSize: {
     type: String,
-    default: '7px'
+    default: undefined
   },
 
   thumbSize: {
     type: String,
-    default: '17px'
+    default: undefined
   },
 
   thumbColor: {
@@ -195,6 +208,14 @@ function toCssSize(value) {
 
   return typeof value === 'number' ? `${value}px` : value
 }
+
+const effectiveTrackSize = computed(() => (
+  props.trackSize ?? (props.compact ? '4px' : '7px')
+))
+
+const effectiveThumbSize = computed(() => (
+  props.thumbSize ?? (props.compact ? '12px' : '17px')
+))
 
 const wrapperStyle = computed(() => {
   const style = {}

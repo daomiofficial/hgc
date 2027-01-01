@@ -48,6 +48,23 @@ let currentObjectUrl = ''
 let rememberVolume = 1
 
 let volumeInitialized = false
+let loadedTrackKey = ''
+let loadRequestId = 0
+let preloadToken = 0
+
+function trackSourceKey(track) {
+  if (!track) {
+    return ''
+  }
+
+  return String(
+    track.id ||
+    track.path ||
+    track.fileName ||
+    track.title ||
+    ''
+  )
+}
 
 const hasTrack = computed(() => Boolean(currentTrack.value))
 
@@ -201,7 +218,7 @@ export function getVideoSource(track) {
  * Löst einen Queue-Eintrag zur echten Datei auf. Library-Tracks laufen
  * über den FSA-Ordner, Einzeldateien aus dem Picker bringen ihr File mit.
  */
-export async function resolveTrackFile(track) {
+export async function resolveTrackFile(track, options = {}) {
   const audio = getAudioSource(track)
 
   if (!audio) {
@@ -217,7 +234,7 @@ export async function resolveTrackFile(track) {
     ...track,
     path: audio.path,
     fileName: audio.fileName
-  })
+  }, options)
 
   if (!fileHandle) {
     return null
@@ -232,6 +249,84 @@ export async function resolveTrackFile(track) {
   }
 }
 
+/**
+ * Setzt eine bereits aufgelöste Datei als Audioquelle (ohne Autoplay).
+ * Räumt vorherige Object-URL/Quelle auf und merkt sich den geladenen Track.
+ */
+function applyAudioFile(file, track) {
+  const player = getAudio()
+
+  if (!player) {
+    return false
+  }
+
+  player.pause()
+  player.removeAttribute('src')
+  player.load()
+  revokeObjectUrl()
+
+  resetPlaybackState()
+
+  currentObjectUrl = URL.createObjectURL(file)
+  player.src = currentObjectUrl
+  player.volume = volume.value
+  player.playbackRate = playbackRate.value
+  player.load()
+  loadedTrackKey = trackSourceKey(track)
+  return true
+}
+
+/**
+ * Lädt die Datei des aktuellen Queue-Titels vorab in das <audio>-Element
+ * (preload/metadata, kein Autoplay). So ist nach einem Reload/Queue-Restore
+ * die Datei schon geladen, bevor der User Play drückt; bei fehlender
+ * Ordner-Berechtigung wird nur ge-queryt (Prompt erst per Play-Klick).
+ */
+async function preloadCurrentTrack() {
+  const item = currentTrack.value
+  const player = getAudio()
+
+  if (!item || !player || !getAudioSource(item)) {
+    return false
+  }
+
+  const key = trackSourceKey(item)
+
+  if (loadedTrackKey === key && player.src) {
+    return true
+  }
+
+  if (isPlaying.value) {
+    return false
+  }
+
+  const token = ++preloadToken
+
+  try {
+    const file = await resolveTrackFile(item)
+
+    if (token !== preloadToken) {
+      return false
+    }
+
+    if (
+      trackSourceKey(currentTrack.value) !== key ||
+      isPlaying.value
+    ) {
+      return false
+    }
+
+    if (!file) {
+      return false
+    }
+
+    return applyAudioFile(file, item)
+  } catch (loadError) {
+    console.error('Musikdatei konnte nicht vorgeladen werden:', loadError)
+    return false
+  }
+}
+
 async function loadQueueIndex(index) {
   const item = queue.value[index]
   const player = getAudio()
@@ -239,6 +334,10 @@ async function loadQueueIndex(index) {
   if (!item || !player) {
     return false
   }
+
+  // Laufenden Preload abbrechen – der User startet jetzt explizit.
+  preloadToken += 1
+  const requestId = ++loadRequestId
 
   // Video-Fallback: kein Audio vorhanden → nur als aktueller Datensatz
   // setzen; die Music-Page rendert den YouTube-Player.
@@ -253,6 +352,7 @@ async function loadQueueIndex(index) {
     player.removeAttribute('src')
     player.load()
     revokeObjectUrl()
+    loadedTrackKey = ''
     resetPlaybackState()
 
     queueIndex.value = index
@@ -263,8 +363,13 @@ async function loadQueueIndex(index) {
   }
 
   // Lokales Audio läuft unabhängig vom Video-Mini-Player: Audio- und
-  // Video-Wiedergabe dürfen parallel bestehen.
-  const file = await resolveTrackFile(item)
+  // Video-Wiedergabe dürfen parallel bestehen. Beim expliziten Start darf
+  // die Ordner-Berechtigung per User-Geste angefragt werden.
+  const file = await resolveTrackFile(item, {requestPermission: true})
+
+  if (requestId !== loadRequestId) {
+    return false
+  }
 
   if (!file) {
     isPlaying.value = false
@@ -272,22 +377,9 @@ async function loadQueueIndex(index) {
     return false
   }
 
-  player.pause()
-  player.removeAttribute('src')
-  player.load()
-  revokeObjectUrl()
-
-  resetPlaybackState()
-
   queueIndex.value = index
   currentTrack.value = item
-
-  currentObjectUrl = URL.createObjectURL(file)
-  player.src = currentObjectUrl
-  player.volume = volume.value
-  player.playbackRate = playbackRate.value
-  player.load()
-
+  applyAudioFile(file, item)
   isPlayerVisible.value = true
 
   try {
@@ -347,6 +439,10 @@ function loadQueue(tracks, label = '', origin = '') {
   duration.value = 0
   error.value = ''
 
+  // Datei des wiederhergestellten Titels sofort vorladen (ohne Autoplay),
+  // damit Play nach einem Reload direkt abspielt.
+  void preloadCurrentTrack()
+
   return true
 }
 
@@ -368,6 +464,7 @@ function addToQueue(tracks, {playNext = false} = {}) {
     currentTime.value = 0
     duration.value = 0
     isPlayerVisible.value = true
+    void preloadCurrentTrack()
 
     return true
   }
@@ -420,6 +517,7 @@ async function removeFromQueue(index) {
       currentTrack.value = next[queueIndex.value]
       currentTime.value = 0
       duration.value = 0
+      void preloadCurrentTrack()
     }
   }
 
@@ -429,6 +527,10 @@ async function removeFromQueue(index) {
 /** Leert die Wiedergabeliste und stoppt die Wiedergabe. */
 function clearQueue() {
   const player = getAudio()
+
+  preloadToken += 1
+  loadRequestId += 1
+  loadedTrackKey = ''
 
   if (player) {
     player.pause()
@@ -474,6 +576,8 @@ function restoreClearedQueue(snapshot) {
   duration.value = 0
   isPlaying.value = false
   error.value = ''
+  loadedTrackKey = ''
+  void preloadCurrentTrack()
 
   return true
 }
@@ -536,7 +640,9 @@ async function togglePlay() {
     return
   }
 
-  if (!player.src) {
+  const currentKey = trackSourceKey(currentTrack.value)
+
+  if (!player.src || loadedTrackKey !== currentKey) {
     if (queueIndex.value >= 0 && queue.value.length) {
       await loadQueueIndex(queueIndex.value)
     }
@@ -632,6 +738,10 @@ function closePlayer() {
  */
 function stopPlayer() {
   const player = getAudio()
+
+  preloadToken += 1
+  loadRequestId += 1
+  loadedTrackKey = ''
 
   if (player) {
     player.pause()
@@ -774,6 +884,7 @@ export function useMusicPlayer() {
     playFile,
     playQueue,
     loadQueue,
+    preloadCurrentTrack,
     addToQueue,
     removeFromQueue,
     clearQueue,

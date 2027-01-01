@@ -24,6 +24,9 @@ Legende: 💡 Idee · 📝 Konzept · 🤝 abgestimmt · 🚧 in Umsetzung · �
 
 | ID | Prio | Konzept | Status | Stand | Todo |
 |---|---|---|---|---|---|
+| C-29 | **P2 - bald (B)** | Surfer-Effekt-Keybinds & Reverb (R = Reverb-Modus an/aus, Keybind-Override, Band-Reverb, default aus) | ✅ umgesetzt | 01.01.2027 | `TODO.md` Surfer-Reverb |
+| C-28 | **P2 - bald (B)** | Live-Mode YouTube-Capture: Surfer/EQ-Filter auf Tab-Audio | 🟡 teilweise umgesetzt (Capture visuell, Boost offen) | 01.01.2027 | `TODO.md` Live-Mode YouTube-Capture |
+| C-27 | **P2 – bald (B)** | Wave Surfer: Audio-Spektrum per Keybinds/Movesets spielerisch „surfen“ (Game-Idee) | 📝 festgehalten | 01.01.2027 | `TODO.md` Wave Surfer Visualizer |
 | C-26 | unbewertet | Audio-Timeline Fine-Tune (Hover-Overlay ± Buttons, DJ-Nudge) | ✅ umgesetzt | 31.12.2026 | `TODO.md` Timeline Fine-Tune |
 | C-25 | unbewertet | Media-Timestamps: wichtige Zeitmarken pro Video-/Audio-Datei speichern | 📝 ausgearbeitet | 31.12.2026 | `TODO.md` Media-Timestamps |
 | C-24 | unbewertet | Layerbarer AudioPlayer (mehrere Instanzen, Stack, Breathing Tool) | 📝 Konzept | 31.12.2026 | `TODO.md` Audio-Layer |
@@ -2453,6 +2456,174 @@ ersetzt. Alle Player bleiben getrennt sichtbar und überlagern sich nicht.
 2. Zählen Haupt-Player + Breathing-Player zusammen ins 12er-Limit?
 3. Dürfen Breathing-Player Queue-Funktionen ausblenden (nur Play/Pause,
    Loop, Rate, Volume)?
+
+---
+
+## C-29 - Surfer-Effekt-Keybinds & Reverb (01.01.2027)
+
+**Status:** Umgesetzt (01.01.2027): Web-Audio-Reverb-Bus (`ConvolverNode`, Pre-Delay, Bandpass aufs Surfer-Band, Damping/Return), prozedurale Impulse Response, R toggelt Reverb-Modus (Default aus, nur Surfer-Overlay), Space boostet im Modus den Reverb-Delay, Bounce-Back zieht den Hall zurück; Slider + Keybind-Checkbox in Settings/Vorlagen/Reset. Verweis: `AudioPlayer.vue`, `storeConfig.js`, `AudioDjTemplatesSettings.vue`; Keybind R läuft über `handleSurferKeyDown` (keybindService-Liste im UI).
+
+**Ziel:** Live-Audio-Effekte im Surfer per Keybind an/aus schalten; erster Effekt ist **Reverb** mit Taste **R** (nur im Surfer-Overlay/Ansicht D, nur bei aktivem Live-Mode). **R schaltet den Reverb-Modus insgesamt um** (Default aus): Im Reverb-Modus ist Reverb aktiv und die Surfer-Keybinds sind auf Reverb-Regler umgelegt; R erneut → Reverb aus + zurück zu den normalen Surfer-Keybinds. Ohne Live-Mode bleibt der Sound unverändert (bestehender Live-Guard). Weitere Effekte (Delays, Chorus, Filter) können später über dieselbe Registry/Keybind-Struktur folgen.
+
+### Native vs. Framework
+
+- **Kein Framework nötig:** Die Web Audio API bringt alles Nötige nativ mit - `ConvolverNode` (Hall per Impulse Response), `DelayNode` (Pre-Delay), `BiquadFilterNode` (Damping/Höhen), `GainNode` (Dry/Wet/Return), `DynamicsCompressorNode` (Schutz). `<audio>`/`<video>` allein können kein Reverb.
+- **Keine externen Audio-Dateien nötig:** Impulse Response prozedural als `AudioBuffer` erzeugen (abklingendes Rauschen + Early Reflections), Parameter Raumgröße/Decay erzeugen den IR neu (kurz gecacht). Optional später FOSS-IR-Presets (MIT/CC0), aber kein Tone.js/Howler-Zwang; eine kleine eigene Wrapper-Funktion reicht.
+
+### UI/Erlebnis
+
+- **Keybind R = Reverb-Modus:** R toggelt den kompletten Reverb-Modus nur solange das Surfer-Overlay aktiv ist (`surferControlsActive`, Ansicht D, DJ-Overlay offen, kein Input/Menü/Dialog); kein Konflikt mit W/S/A/D/Q/E/Space/F. Modus an: Reverb an + Keybind-Override; Modus aus: Reverb aus + normale Surfer-Keybinds. Optional Checkbox `audioPlayerDjKeybindReverb` (Default an) in der Keybind-Liste, Tooltip „R = Reverb-Modus an/aus“, HUD-Kurzstatus.
+- **Keybind-Override im Reverb-Modus:**
+  - **Leertaste (Hold/Space):** wirkt statt auf den Surfer-Boost auf den **Reverb-Delay** (Hall-/Pre-Delay-Boost); Halten erhöht/boostet den Delay, Loslassen nutzt Hold-Delay/Fade/Pull des Surfer-Hold-Modells für den Rückweg.
+  - **Bounce-Back-Faktor:** wirkt im Reverb-Modus auf den **Hall-Delay-Rückzug** (stärkerer Bounce = weniger/weniger langer Hall-Delay, schnelleres Zurückziehen); die normale Surfer-Boost-Rückfederung bleibt in diesem Modus unberührt.
+  - **A/D:** verschiebt weiter das Surfer-Frequenzband; der Reverb hängt bandbegrenzt daran (siehe unten).
+  - **W/S:** bleibt Surfer-Tempo (kein Audio-Effekt).
+- **Band-Reverb (nur Surfer-Frequenzband):** Der Reverb-Send wird bandbegrenzt um das Surfer-Band (`surferActiveRatio` + `surferJumpWidth`, A/D verschiebt es) gespeist – idealerweise nur der Frequenzbereich, in dem der Surfer springt/steht. Web Audio kann keinen exakten FFT-Bin isolieren; Umsetzung als Bandpass/Peaking-Kette (Bandpass mit Q aus Jump-Breite, optional 12 dB/Okt.) vor dem Convolver. Fallback/„wenn möglich“: Bandpass-Approximation; bei sehr schmalem Band hörbar, aber nie ganz trennscharf.
+- **Settings (Surfer-Menü, Sektion „Look & Bewegung“ oder eigene Audio-Sektion „Live-Effekte“):** Reverb-Modus-Toggle/Status (Default aus), Mix 0–100 % (Dry/Wet, Default 30 %), Room Size 0–100 % (Small Room → Big Hall), Pre-Delay 0–250 ms, Decay 0,2–12 s, Damping 0–100 %, Band-Breite (Default aus Jump-Breite); alles kompakt als Label-Regler-Wert-Zeile, Doppelklick = Default.
+- **Zustand:** Reverb-Modus und Regler persistieren in `hgc-config` (Default aus), in Vorlagen/Reset enthalten; R erneut schaltet den Modus (inkl. Bypass) aus, Regler bleiben erhalten.
+
+### Technik / Datenfluss
+
+1. `createLiveAudioGraph()` erweitert die Filterkette um einen parallelen, bandbegrenzten Reverb-Bus: Wet-Kette → **Band-Bus** (`bandPass`/`peaking` um Surfer-Frequenz, Q aus Surfer-/Jump-Breite) → `reverbSendGain` → `reverbPreDelay` (`DelayNode`) → `convolver` → `reverbDamping` → `reverbReturnGain` → `mixBus`; Dry-Zweig bleibt separat. `surferActiveRatio` verschiebt den Bandfilter live mit (A/D). Bypass per Gain-Rampe (kein Klick), Limiter bleibt am Ende.
+2. Impulse Response: `createReverbImpulse(context, {roomSize, decay, damping})` erzeugt Stereo-`AudioBuffer` (Noise mit exponentieller Hüllkurve, Early-Reflection-Spitzen, Dämpfungs-Tiefpass); bei Änderung von Room Size/Decay/Damping neu generieren (kurz entprellt), aufräumen bei Unmount.
+3. **Reverb-Modus + Keybind-Override:** `audioPlayerDjReverbMode` (Default false) steuert Reverb-Bypass und Input-Routing: Modus an → `handleSurferKeyDown` fängt Space ab und hält/boostet statt `surferHoldLevel` den Reverb-Delay (eigener Zustand/Envelope, Hold-Delay/Fade/Pull des Surfer-Modells wiederverwendet); `surferBounceBack` skaliert in diesem Modus den Delay-Rückzug (mehr Bounce = weniger Hall-Delay / schneller zurück). Modus aus → bestehende Surfer-Boost-/Jump-Logik unverändert.
+4. Parameter-Push wie bei Live-Mode üblich über `updateLiveAudioEffects()`/neue `updateLiveReverbParams()`; aktiver Effekt nur bei `audioPlayerDjLiveMode && djMode && timelineTuneOpen && waveformViewMode === 'surfer'`; Reverb-Modus aus → Dry 1, Wet 0, Reverb-Return 0, Band-Bus umgangen.
+5. Keybind in `handleSurferKeyDown`: `KeyR` toggelt `audioPlayerDjReverbMode` (persistiert) + `updateLiveAudioEffects()`; Space-Override nur in diesem Modus; `keybindService`/Keybind-Liste, Templates, Reset, Tooltip und i18n DE/EN ergänzen.
+
+### Guards / Risiken
+
+- Reverb nur im Live-Mode/Surfer; nie im Normalbetrieb oder bei YouTube-Capture (Capture bleibt visuell, C-28).
+- Hörschutz/Limiter: Wet-Return begrenzen, Mix max. 100 %, Limiter hinter dem Bus, keine Rückkopplung im Graph; Bypass per Rampe.
+- Impulse-Response-Erzeugung kostet kurz CPU → entprellen/cachen, nicht pro Frame neu bauen; Buffer bei Unmount/Reset freigeben.
+- Tastatur-Guard: R nur bei fokussiertem Surfer-Overlay (nicht in Inputs/Menüs), keine Media-Shortcut-Kollision; `prefers-reduced-motion` nicht betroffen.
+- Moduswechsel R muss Zustände sauber trennen: Beim Verlassen des Reverb-Modus Space-Hold-Boost stoppen, Delay-Envelope zurücksetzen (kein hängenbleibender Hall), beim Betreten normalen Surfer-Hold/Jump-Envelope pausieren; UI/HUD zeigt klar „Reverb-Modus an“.
+- Bandbegrenzung ist eine Näherung (Web Audio kann keinen einzelnen FFT-Bin isolieren); falls zu unscharf, Bandbreite/Bandpass-Q als Setting oder Alternative: Reverb-Send nur bei Surfer-Peak-Frequenz mit schmalem Bandpass.
+
+### Offene Fragen (Empfehlung)
+
+1. Hall-Presets (Small Room / Hall / Big Hall) als schnelle Buttons zusätzlich zum Room-Size-Slider? Empfehlung: Slider + 3 Preset-Buttons.
+2. Weitere Effekte demnächst per eigenem Keybind (z. B. Delay = T) oder R als Zyklus? Empfehlung: eigener Keybind pro Effekt, R bleibt exklusiv Reverb-Modus.
+3. Reverb-Status nur sessionlokal oder persistiert? Empfehlung: persistiert, Default aus, Reset/Template enthalten.
+4. Wie stark soll Space den Reverb-Delay boosten (Maximalwert in ms/%), und soll Bounce-Back nur den Rückweg oder auch die Room-/Hall-Zeit im Reverb-Modus skalieren? Vorschlag: Space addiert Pre-Delay bis +250 ms, Bounce-Back skaliert nur den Rückzug (Delay zurück auf Basiswert).
+
+**Todo:** `TODO.md` Surfer-Reverb.
+
+## C-28 - Live-Mode: YouTube-/Online-Capture mit Audio-Boost (01.01.2027)
+
+**Status:** Teilweise umgesetzt (01.01.2027): `captureUnavailable`-Notification und Capture-Graph stehen; der hörbare Capture-Boost ist vorerst deaktiviert (Capture-Pfad strikt visuell, Originalton unverändert). Grund: Same-Tab-Capture koppelt den hörbaren Ausgang zurück (Feedback/Echo) bzw. Original-Mute stoppt die Capture-Quelle; hörbarer Boost braucht ein separates Audio-Ausgabefenster + `suppressLocalAudioPlayback`. Verweis: `useVideoAudioCapture.js`, `VideoPlayer.vue`, `VideoMiniPlayer.vue`, `AudioPlayer.vue`.
+
+**Ziel:** Bei aktivem Live-Mode soll der per Tab-Capture (`getDisplayMedia`) abgegriffene Ton eines YouTube-/Online-Videos genauso wie lokales Audio durch die Surfer-/EQ-Filter laufen (Live-DJing/Equalizing) - ohne doppelten Ton und ohne Verlust der bestehenden Lautstärke-/Mute-Steuerung.
+
+### UI/Erlebnis
+
+- Kein neuer Schalter: `audioPlayerDjLiveMode` oben in den DJ-Settings steuert weiter alles; Hinweis im Toggle nennt später "lokal + Capture", sobald umgesetzt.
+- Ablauf: Video im Mini-Player -> Musik-/Capture-Button wie bisher -> Tab-Audio freigeben; ist Live-Mode an, klingt das Video ab sofort über die Filterkette (Boost hörbar), sonst wie bisher direkt aus dem iframe.
+- Beim Ausschalten/Stop/Capture-Ende: sofort zurück auf iframe-Ton.
+
+### Technik / Datenfluss
+
+1. `useVideoAudioCapture.startVideoAudioCapture()` baut den Graph: `MediaStreamAudioSourceNode` -> Analyser-Taps wie bisher (weiter Gain 0 für Visualizer) und zusätzlich `liveDryGain` / Filterkette (`lowshelf 250 Hz`, `peaking 1 kHz`, `highshelf 4 kHz`, `peaking` Surfer-Band, `DynamicsCompressor`-Limiter) -> `liveWetGain` -> `context.destination`. Beide Pfade über einen Mix-Bus, umschaltbar per Gain-Rampe (kein Klick).
+2. AudioPlayer ruft wie lokal `updateLiveAudioEffects()` auf; Parameter (EQ-Level bzw. Surfer-Frequenz + Jump-Envelope) werden an die Capture-Instanz gepusht (`setVideoAudioCaptureLive(params)` als zentrale Modul-Funktion, kein zweiter Store).
+3. Original-Video muten: `VideoPlayer` bekommt `setExternalMuted(muted)` (YouTube `mute/unMute`, ohne `isMuted`/`volumeLevel`-State zu verändern); Bridge in `registerVideoAudioLinkControls` erhält `setOutputMuted`. Capture-Ausgang nutzt `linkedVolume` als Gain; `setLinkedVolume` steuert im Live-Betrieb den WebAudio-Gain und aktualisiert weiterhin den Video-Volume-State.
+4. Beenden: `stopVideoAudioCapture()` und Toggle aus rufen `setOutputMuted(false)`; Filter/Wet-Gain auf 0, Dry-Gain auf 1; bei Fehler/Verweigerung bleibt Originalton unverändert.
+
+### Guards / Risiken
+
+- Kein Doppelton: Original-iframe ist stumm, solange der Wet-Pfad aktiv ist; bei jedem Fehler/Stop Mute zurücksetzen; Initial-Volume nicht dauerhaft auf 0 schreiben.
+- Browser-/Tab-Audio kann weiteren Tab-Ton enthalten (Tab-/System-Freigabe); Nutzerhinweis beibehalten; keine neue Berechtigung, gleicher `getDisplayMedia`-Flow.
+- Zwei AudioContexts (lokal + Capture) möglich; immer nur ein aktiver Pfad, Filterparameter geklemmt (±9 dB, Limiter), Reset bei Capture-Ende/Unmount.
+- Mute-/Volume-Konflikte: externes Mute-Flag in `VideoPlayer` respektiert Nutzer-Mute; UI bleibt synchron.
+- Capture nicht verfügbar (Mobil, fehlendes `getDisplayMedia`, fehlende Freigabe): Desktop-only, Hinweis/Notification "Capture nicht verfügbar" über `Notify.create`; kein Fehlerdialog, kein Auto-Start.
+
+### Entscheidungen (01.01.2027, abgenommen)
+
+1. **Automatisch hörbar:** Sobald Live-Mode aktiv ist und die Capture läuft, geht der Capture-Ton automatisch (per Gain-Rampe/Fade, ohne Extra-Klick) über die Filterkette.
+2. **Manueller Start:** Live-Mode wird nur über den Toggle gesteuert; die Capture startet weiterhin manuell über den Musik-Button (kein Auto-Start, kein separater Freigabe-Klick).
+3. **Desktop-only + Notification:** Auf Mobil/ohne Tab-Audio-Freigabe erscheint der Hinweis "Capture nicht verfügbar" als Notification (`Notify.create`); kein Fehlerdialog.
+4. **Capture nicht verfügbar:** Fehlt `getDisplayMedia` bzw. ist Capture nicht möglich, sendet die App eine Notification und belässt den Originalton unverändert.
+
+**Todo:** umgesetzt 01.01.2027 (Eintrag in `TODO.md` abgehakt).
+
+## C-27 — Wave Surfer: Spektrum-Visualizer als Surf-/Rhythmusspiel
+
+**Status:** 📝 festgehalten (Prio P2 / `B` – coole Idee, noch nicht umgesetzt)
+**Datum:** 01.01.2027
+**Todo:** `TODO.md` Wave Surfer Visualizer
+
+**Ziel:** Das Audio-Spektrum nicht nur anzeigen, sondern mit Keybinds und
+Movesets spielerisch „bespielen“: mit WASD surft der Nutzer durch die
+Frequenzen (links/rechts Bänder verstärken/absenken oder Fokus verschieben,
+hoch/runter Wellen anheben/absenken bzw. Wellenform ändern) – wie ein
+Wellenreiter auf der Live-Wellenform. Der Visualizer bleibt audio-nah; die
+Wiedergabe/Lautstärke selbst wird nicht verändert.
+
+**UI/Erlebnis**
+
+- Eigener „Wave Surfer“-Modus im DJ-Overlay-Canvas oder als fokussierte
+  Vollbild-Ansicht; ein Surfer-Marker/Cursor liegt auf Frequenzband/Zeit.
+- WASD-Moves: `A`/`D` linke/rechte Frequenzhälfte anheben/absenken bzw.
+  Fokus verschieben; `W`/`S` Welle anheben/absenken, Amplitude/Form ändern;
+  `Space` hält/boostet; `Shift` für feine Schritte.
+- Kombinationen/Sequenzen als Movesets (z. B. „Left Boost“, „Wave Ripple“,
+  „Drop“) mit kurzen visuellen Effekten (Glow, Sparkles, HUD-Grid).
+- Optionales HUD mit Flow-/Combo-Anzeige, „Wellenhöhe“ und Energie; ein
+  entspannter Flow-Modus ohne Game-Over ist Default-Idee. `prefers-reduced-motion`
+  reduziert Effekte, Funktion bleibt.
+- Tastatur nur bei fokussiertem Visualizer und nicht in Inputs/Menüs/Dialogen;
+  Konflikt mit bestehenden Media-Kürzeln (`A`/`D` = ±5 s im AudioPlayer) über
+  eigenen Modus-/Fokus-Guard lösen.
+
+**Datenfluss/Technik (UI → Logik)**
+
+- UI: Visualizer-Canvas (bestehender AudioPlayer/DJ-Overlay-Canvas) bzw.
+  eigener Modus → Composable `useWaveSurfer` (Session: Cursor, Band-Gain,
+  Moveset, Combo/Flow, HUD) → bestehende Analyser-Daten.
+- Audio: `getByteFrequencyData`/`getByteTimeDomainData` bleiben Quelle;
+  Transformationen sind rein visuell (Band-Gain-Kurve, Frequenzmaske,
+  Wellenform-Amplitude, Partikel/Glow). Keine Änderung an Datei, Queue,
+  Lautstärke oder tatsächlicher Audioausgabe (V1).
+- Render: Canvas2D/rAF; Input-Events (keydown/keyup) → gefederte Hüllkurven
+  (Attack/Release) → Mapping auf Bänder/Welle; bestehende Effekte (Glow,
+  Sparkles) und HUD-Grid werden wiederverwendet. Settings (Keybind-Preset,
+  HUD) optional in `hgc-config`; Score/Session flüchtig.
+
+**Guards/Risiken**
+
+- Kein Eingriff in Play/Pause/Seek/Queue/Volume; keine dauerhafte Sperre von
+  Media-Shortcuts; Esc verlässt den Modus.
+- Capture-/YouTube-Ton (Tab-Freigabe) muss wie beim Live-Audio aktiv sein,
+  sonst keine Daten; Audio bleibt hörbar, keine Rückkopplung.
+- Performance: Band-/Wave-Transformationen pro Frame günstig halten, Cap bei
+  Effekt-Partikeln; Mobile/Touch erst später (V1 Desktop-Tastatur).
+
+**Umsetzung (01.01.2027):** Ansicht D (Wave-Surfer) als vierte Canvas-Ansicht umgesetzt: gleiches 3D-Perspektiv-Modell wie C, zusaetzlich Surfer-Overlay (Designs Board/Komet/Dart, Groesse, Trail, Bewegungs-Glaettung, Terrain-Glaettung X/Y, Struktur-Fade). Keybinds/Movesets/WASD aus C-27 bleiben offen.
+
+**Keybind-Konzept A (01.01.2027, Vorschlag):**
+
+- **W / Pfeil hoch** = Animation/Abtastung schneller, **S / Pfeil runter** = langsamer; Musik bleibt gleich schnell. Verknuepft mit dem Surfer-Tempo (temporaerer Multiplikator auf die Emissionsrate = `audioPlayerDjCanvasFps` * Speed; sichtbarer Wert/HUD; nicht in Config persistiert, Reset bei Loslassen/Esc).
+- **A / Pfeil links** = Low-Frequency-Boost, **D / Pfeil rechts** = High-Frequency-Boost als rein visueller EQ (Band-Gain-Kurve mit weichem Attack/Release, keine Aenderung der Audioausgabe). Wirkung im Terrain/Graph sichtbar (Berge/Farben), kleine EQ-Kurve als HUD-Overlay.
+- Tasten nur bei fokussiertem Surfer-Canvas; Konflikt mit Media-Kuerzeln (A/D ?5 s, Pfeile) ueber Fokus-/Modus-Guard; Esc/Blur setzt temporaere Modifier zurueck.
+- Offen: Boost halten vs. einrasten, St?rke/Step, gleichzeitige Kombination mit WASD-Movesets aus C-27.
+- **Stand 01.01.2027:** Keybind-Konzept A in Ansicht D umgesetzt (W/?/S/? Surfer-Tempo 0,25?3? mit R?ckfederung, A/?/D/? Low/High-Boost visuell auf Terrain, Canvas-HUD, Blur/Esc-Reset, Media-Shortcut-Guard); offen bleiben Move-Sets/Gameplay.
+
+**Space-Jump-Konzept (01.01.2027, Ausbau):**
+
+- **Erlebnis:** Leertaste ist der ?Jump? des Surfers: am aktuellen Surfer-Frequenzband entsteht ein kurzer Frequenzbuckel (neuer Berg/Welle) im 3D-Terrain, der mit den Slice-Frames nach hinten wandert und ueber die Struktur-Fade ausklingt. Zusaetzlich dezenter Ring/Hop am Surfer. W/S bleiben Tempo, A/D bleiben Low-/High-Boost.
+- **Formen (BtnTabs):** Berg (Gauss-Peak), Welle (Doppelbuckel/Ripple), optional Comb (Mehrfachzacken). Standard: Berg.
+- **Slider:** Staerke 20?200 % (Default 100), Breite 3?30 % Spektrum (Default 11), Attack 10?300 ms (Default 55), Dauer/Ausklingen 400?4000 ms (Default 1500), Falloff-Kurve 0,5?3,0 (Default 1,7), Stapel max. 1?5 Pulse (Default 4); Overlay: Ring ein/aus, Hop-Hoehe 0?200 % (Default 100). Alle Slider mit Doppelklick auf Default.
+- **Technik:** Puls-Array `{ratio, startedAt, strength, form}`; beim Sampling nach Terrain-Smoothing/EQ wird pro aktivem Puls eine Gauss-/Ripple-Funktion auf die Bandwerte addiert (Clamp 255), danach normale Farb-/Fade-Pipeline. Ring/Hop im Surfer-Draw aus der Puls-Envelope. Zeitbasis performance.now; abgelaufene Pulse werden entfernt; Reset bei Blur/Esc/Moduswechsel.
+- **Persistenz/Vorlagen:** eigene Keys `audioPlayerDjSurferJumpStrength`, `-Width`, `-Attack`, `-Duration`, `-Falloff`, `-Stacks`, `-Form`, `-Ring`, `-Hop` sowie `audioPlayerDjSurferHoldStrength/-Delay/-Fade/-Pull` und `-BounceBack`; in `hgc-config` + Vorlagen speicherbar, Reset ueber Perspective-Reset. (01.01.2027 erweitert: Jump-Dauer bis 12 s, Attack bis 1000 ms, Falloff bis 6, Stacks bis 8, Stärke/Breite bis 300 %/50 %, Hold-Delay/Fade bis 12 s, Pull 10–300 %, Bounce 0,1–8×; Abklingrate = Bounce × Pull / Fadezeit.)
+- **Risiken:** rein visuell (kein Audio-Effekt), CPU O(Baender ? Pulse) = 48?5 unkritisch; Werte clampen; Space-Guard darf Play/Pause ausserhalb des Surfer-Fokus nicht kapern.
+
+**Offene Fragen (C-27)**
+
+1. Eigener Modus im DJ-Overlay oder separater Vollbild-„Wave Surfer“?
+2. Flow-Modus (ohne Score) als Default oder Score/Combo/Level?
+3. Nur visuell oder auch Audio-Effekte (EQ/Gain) – Letzteres braucht
+   Audio-Graph-Umbau und Schutz vor Hörschäden/Feedback?
+4. Welche Keybinds/Movesets (WASD, Pfeile, Gamepad) und wie Konflikt mit
+   `A`/`D` ±5 s im AudioPlayer lösen?
+5. Replay/Aufzeichnung der Move-Sequenz oder Export gewünscht?
 
 ---
 
