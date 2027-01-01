@@ -2795,6 +2795,7 @@
     "liveModeControls": "Live-Audio-Regler",
     "liveModeHint": "Aktiv: Surfer- und EQ-Bewegungen verändern live die Frequenzen von lokalem Audio und YouTube-Capture (Tab-Audio). Clipping-Schutz, Overdrive und Ausgang direkt hier justieren.",
     "liveOutput": "Live-Ausgang",
+    "liveCaptureRestart": "Live-Modus für YouTube-Capture: Bitte Musik-Capture neu starten und den HGC-Tab mit Tab-Audio teilen.",
     "liveOverdrive": "Overdrive / Sättigung",
     "liveClipLimit": "Clipping-Schutz (Max-Boost)",
     "waveformSpeed": "Geschwindigkeit",
@@ -2810,6 +2811,9 @@
     "waveformReset": "Spektrograph zurücksetzen",
     "waveformResetPerspective": "Perspektive zurücksetzen",
     "waveformResetLive": "Live-Chart zurücksetzen",
+    "waveformFullRefresh": "Full Demo Refresh",
+    "audioCapture": "Audio-Capture (Tab-Audio)",
+    "captureToggle": "Audio-Capture an/aus",
     "waveformDepth": "Tiefe (Slices)",
     "waveformPerspectiveSpread": "Weite",
     "waveformPerspectiveHeight": "Höhe",
@@ -3736,8 +3740,10 @@
     "captureDenied": "Audio-Freigabe wurde abgebrochen.",
     "captureUnsupported": "Audio-Capture wird in diesem Browser nicht unterstützt.",
     "captureUnavailable": "Capture nicht verfügbar – Tab-Audio wird auf diesem Gerät/Browser nicht unterstützt.",
+    "captureLiveFallback": "Live-Audio nicht verbunden: Bitte HGC-Tab mit Tab-Audio teilen. Solange läuft der Ton unverändert (nur Visualizer).",
     "captureNoAudio": "Keine Audiospur erhalten – bitte Tab-Audio im Browser-Dialog aktivieren.",
-    "captureFailed": "Audio-Capture konnte nicht gestartet werden."
+    "captureFailed": "Audio-Capture konnte nicht gestartet werden.",
+    "captureNoVideo": "Kein aktives Video für Audio-Capture."
   },
   "videoAudioToolbar": {
     "title": "Live-Audio",

@@ -4,6 +4,16 @@
 
 ## Ältere Commits
 
+<!-- hgc-commit:ed931037b548250e122aff5f13ffe6c450f7ec15 -->
+### V0.8.0.132 · 15.12.2026
+Auto Backup, Auto-Sync to Local, Settings Menu Overhaul, Sources Page Overhaul
+
+<!-- hgc-explain:start -->
+- Auto-Backup und Auto-Sync auf lokale Ordner ausgeweitet.
+- Einstellungsmenü neu strukturiert; Quellen-Seite mit Suche, Kategorien und Lock überarbeitet.
+- Video-Mini-Player und Player-Menüs angepasst.
+<!-- hgc-explain:end -->
+
 <!-- hgc-commit:457c3b5178b421b801e71a68f5359e036932855c -->
 ### V0.8.0.131 · 15.12.2026
 File Link, video & audio & sources library overhaul, audio player overhaul

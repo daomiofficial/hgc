@@ -24,8 +24,9 @@ Legende: 💡 Idee · 📝 Konzept · 🤝 abgestimmt · 🚧 in Umsetzung · �
 
 | ID | Prio | Konzept | Status | Stand | Todo |
 |---|---|---|---|---|---|
-| C-29 | **P2 - bald (B)** | Surfer-Effekt-Keybinds & Reverb (R = Reverb-Modus an/aus, Keybind-Override, Band-Reverb, default aus) | ✅ umgesetzt | 01.01.2027 | `TODO.md` Surfer-Reverb |
-| C-28 | **P2 - bald (B)** | Live-Mode YouTube-Capture: Surfer/EQ-Filter auf Tab-Audio | 🟡 teilweise umgesetzt (Capture visuell, Boost offen) | 01.01.2027 | `TODO.md` Live-Mode YouTube-Capture |
+| C-30 | **P2 - bald (B)** | Volume-Controls-Karte: schlanke Inputs-/Outputs-Liste neben Audio-/Video-Player | 📝 Konzept (nicht umgesetzt) | 01.01.2027 | `TODO.md` Volume-Controls |
+| C-29 | **P2 - bald (B)** | Surfer-Effekt-Keybinds & Reverb (R = Reverb-Modus an/aus, Band-Reverb, default aus); V2: Reverb-Boost full-band per Jump, kein Keybind-Override | ? V1 umgesetzt, V2 konzipiert | 01.01.2027 | `TODO.md` Surfer-Reverb |
+| C-28 | **P2 - bald (B)** | Live-Mode YouTube-Capture: Surfer/EQ-Filter auf Tab-Audio | ✅ umgesetzt (Popup-Ausgabe + suppressLocalAudioPlayback) | 01.01.2027 | `TODO.md` Live-Mode YouTube-Capture |
 | C-27 | **P2 – bald (B)** | Wave Surfer: Audio-Spektrum per Keybinds/Movesets spielerisch „surfen“ (Game-Idee) | 📝 festgehalten | 01.01.2027 | `TODO.md` Wave Surfer Visualizer |
 | C-26 | unbewertet | Audio-Timeline Fine-Tune (Hover-Overlay ± Buttons, DJ-Nudge) | ✅ umgesetzt | 31.12.2026 | `TODO.md` Timeline Fine-Tune |
 | C-25 | unbewertet | Media-Timestamps: wichtige Zeitmarken pro Video-/Audio-Datei speichern | 📝 ausgearbeitet | 31.12.2026 | `TODO.md` Media-Timestamps |
@@ -2459,6 +2460,45 @@ ersetzt. Alle Player bleiben getrennt sichtbar und überlagern sich nicht.
 
 ---
 
+## C-30 - Volume-Controls-Karte (Inputs/Outputs) (01.01.2027)
+
+**Status:** Konzept, 01.01.2027 - nicht umgesetzt. Verweis: neues `components/audio/VolumeControlsCard.vue` (Name offen), `composables/useAudioPlayerLayers.js`, `useMusicPlayer.js`, `useVideoAudioCapture.js`, `VideoPlayer.vue`, `storeConfig.js`.
+
+**Ziel:** Neben Audio- und Video-Player eine kleine, schlanke schwebende Karte „Volume Controls“ anbieten: oben kompakte **Inputs**-Liste aller Tonquellen (Musik-Hauptplayer, Audio-Layer, Video lokal/YouTube, Live-Capture) mit Mute + Pegel, unten **Outputs** (Master/Monitor/Output-Gerät). Kein voller DAW-Mixer – nur schnelle Pegelübersicht ohne die bestehenden Player-Menüs zu öffnen.
+
+### UI/Erlebnis
+
+- **Karte:** klein (~260–300 px breit, max. ~50–60 vh hoch, scrollbar), Glas-/Panel-Optik wie Player, frei verschiebbar/dockbar oder an Ecke angedockt, ein-/ausklappbar; Button zum Öffnen neben Audio-/Video-Player bzw. im Layout (Toggle persistiert, Default aus).
+- **Aufbau:** Header (Titel, Collapse, optional X), Sektion **Inputs** und Sektion **Outputs**. Jede Zeile ist eine schlanke Zeile: Icon/Kanal, Name, Mute-Button, `QSliderWrapper compact` (0–100 %), Prozentwert rechts; inaktiv/leer gedimmt, aktive Quelle hervorgehoben; ein Klick auf Mute merkt sich den letzten Pegel.
+- **Inputs (dynamisch):** Haupt-Audioplayer, jeder aktive Audio-Layer (max. 12), Video-/YouTube-Player (lokal + Capture getrennt, wenn Capture aktiv), Live-Capture-/Live-Mode-Ausgang; nur tatsächlich vorhandene/aktive Quellen erscheinen, leere Sektionen werden ausgeblendet.
+- **Outputs:** Master-Volume (skaliert alle Quellen), Mute-all; optional Output-Gerät-Auswahl (Systemstandard/Lautsprecher/Kopfhörer) über `setSinkId`, nur anzeigen wenn Browser/API es unterstützt (Chrome/Edge), sonst ausblenden. Live-Capture-Popup läuft als eigener Output-/Monitor-Eintrag mit.
+- **Settings:** Kartenposition/offen-Zustand + Master-Pegel in `hgc-config`; pro Quelle bleibt der bestehende Volume-Key die Wahrheit (keine doppelten Volume-States).
+
+### Technik / Datenfluss
+
+1. **Registry:** neuer leichter `audioMixerService` (Modul-Singleton) mit `registerSource(id, {label, kind, getVolume, setVolume, getMuted, toggleMute, isActive})` und `unregisterSource`; die bestehenden Player/Composables registrieren ihre Quellen. Die Karte liest reaktiv (Callbacks/Refs) und schreibt über die Player-APIs zurück.
+2. **Bestehende Quellen:** `useMusicPlayer`/`useAudioPlayerLayers` (`volume`, `isMuted`), `useVideoAudioCapture` (`linkedVolume`/Capture-Master) und `VideoPlayer` (UI-Volume/Mute; bei aktiver Capture via `captureOutputActive` weiterhin Master-Gain im Popup). Keine neuen parallelen Lautstärke-Refs pro Quelle.
+3. **Master/Output:** neuer `volumeControlsMaster` (0–1, Default 1) als separater Faktor in der Registry; Player-Anzeigen können optional den effektiven oder rohen Pegel zeigen (siehe offene Fragen). Output-Geräte: `enumerateDevices()` + `setSinkId` nur auf unterstützten Elementen/Contexts; Fallback = nur Master/Mute.
+4. **Karte:** `VolumeControlsCard` mit Quasar-Komponenten (`QSliderWrapper compact`, `QBtn`/`BtnWrapper`, `QMenuWrapper`/`DialogShell` falls nötig), `QTooltip`, i18n DE/EN, dark/light, `prefers-reduced-motion`; Position wie DJ-Overlay (Pointer-Drag, Viewport-Clamp, gespeicherter Offset).
+
+### Guards / Risiken
+
+- Eine Wahrheit pro Lautstärke: Karte und bestehende Volume-Slider/Player-UI müssen synchron bleiben (keine Rundlauf-/Watcher-Schleifen); Mute merkt sich letzten Pegel > 0.
+- YouTube/Cross-Origin: nur Lautstärke/Mute über bestehende Bridge (`setVolume`/`toggleMute`/Capture-Master), kein Audio-Graph-Zugriff; Capture-Popup-Regel (C-28) nicht brechen.
+- `setSinkId` ist nicht überall verfügbar und liefert keine Gerätenamen ohne Permission → Feature-Detect, sonst Sektion „Output-Gerät“ ausblenden; Auswahl nur sessionlokal oder persistiert (offen).
+- Karte darf Player/Timeline/Surfer nicht verdecken (Viewport-Clamp, z-index unter Dialogen/Menüs), max. 12 Layer → Liste scrollt; keine Änderung an Queue/Wiedergabe/Effekten.
+- Kein Effekt-/EQ-Mixer: nur Pegel/Mute/Master; Live-Mode-/Surfer-/Reverb-Regler bleiben in ihren Menüs.
+
+### Offene Fragen (Empfehlung)
+
+1. Inputs nur aktive Quellen dynamisch oder feste Liste aller Player (inkl. inaktiver)? Empfehlung: dynamisch, inaktive ausgeblendet.
+2. Master-Faktor `Master × Quellvolume` (empfohlen) oder Master schreibt direkt alle Quellvolumes?
+3. Output-Geräte-Auswahl in V1 oder erst V2? Empfehlung: V1 nur Master/Mute, Geräte-Wahl als V2 bei API-Support.
+4. Karte frei verschiebbar/dockbar wie DJ-Overlay oder fest an einer Ecke? Empfehlung: frei verschiebbar + Position persistiert.
+5. Ein-/Aus-Button: wo? Empfehlung: kleiner Icon-Button neben Audio-/Video-Player-Toolbar (z. B. `mdi-tune-vertical`/`mdi-volume-high`).
+
+**Todo:** `TODO.md` Volume-Controls.
+
 ## C-29 - Surfer-Effekt-Keybinds & Reverb (01.01.2027)
 
 **Status:** Umgesetzt (01.01.2027): Web-Audio-Reverb-Bus (`ConvolverNode`, Pre-Delay, Bandpass aufs Surfer-Band, Damping/Return), prozedurale Impulse Response, R toggelt Reverb-Modus (Default aus, nur Surfer-Overlay), Space boostet im Modus den Reverb-Delay, Bounce-Back zieht den Hall zurück; Slider + Keybind-Checkbox in Settings/Vorlagen/Reset. Verweis: `AudioPlayer.vue`, `storeConfig.js`, `AudioDjTemplatesSettings.vue`; Keybind R läuft über `handleSurferKeyDown` (keybindService-Liste im UI).
@@ -2508,9 +2548,56 @@ ersetzt. Alle Player bleiben getrennt sichtbar und überlagern sich nicht.
 
 **Todo:** `TODO.md` Surfer-Reverb.
 
+### V2-Konzept (01.01.2027): Reverb-Boost durch Surfer-Jump (ohne Frequenzabh?ngigkeit)
+
+**Status:** Konzipiert, noch nicht umgesetzt. Vereinfacht C-29 V1: statt Bandpass + Pre-Delay-Boost wird der Reverb-Boost direkt an die Surfer-Jump-/Hold-Energie gekoppelt und liegt full-band auf dem Signal.
+
+**Gepr?fter Ist-Stand:** R toggelt `reverbMode`; Reverb-Send l?uft ?ber `reverbBand` (Bandpass um `surferActiveRatio`/Jump-Breite), Space ist im Reverb-Modus auf Pre-Delay-Boost umgelegt (`surferReverbDelayHeld/Level`), und `updateSurferHeldBoost` pausiert im Reverb-Modus (`!reverbMode`). Genau diese Frequenz- und Delay-Abh?ngigkeit entf?llt in V2.
+
+### Ziel
+
+R schaltet den Reverb-Modus an/aus (Default aus). Ist er an, bleibt die normale Surfer-Steuerung aktiv: Space = Surfer-Jump/Hold; **W/S = Boost Up/Down** (Standard, nicht mehr Speed). Jeder Jump-/W-/S-Boost boostet den Reverb h?rbar (Wet-Anteil steigt); sobald der Surfer-Boost abebbt (Jump-Falloff bzw. Rubberband/Hold-Delay/Fade/Pull/Bounce-Back), sinkt der Reverb-Boost wieder auf den Basis-Mix. Erste Version ohne Frequenzabh?ngigkeit: Reverb bearbeitet das gesamte Signal, kein Bandpass/Surfer-Band, kein Pre-Delay-Boost.
+
+### UI/Erlebnis
+
+- **R = Reverb an/aus** wie bisher (nur Surfer-Overlay/Ansicht D, nur bei aktivem Live-Mode h?rbar; Default aus, Keybind-Checkbox bleibt).
+- **Space:** kein Keybind-Override mehr; l?st normal Jump/Hold aus und verst?rkt damit den Reverb. A/D (Frequenz) und Q/E (EQ) bleiben unver?ndert.
+- **W/S (Standard) = Boost Up/Down:** wie Jump normal, aber vertikal: W boostet nach oben (H?he), S nach unten (Tiefe) am Surfer-Band/Indicator; der Saucer/Selector/Anzeiger wird gegen ein Rubberband verschoben und federt nach dem Loslassen zur?ck (ged?mpft, kein harter Sprung). Audio: W = positiver Boost, S = negativer Boost/Cut; im Reverb-Modus speist die Boost-Energie zus?tzlich den Reverb-Wet-Boost (analog Jump).
+- **Ctrl+W/S = Speed:** das bisherige W/S (Surfer-/Frame-Geschwindigkeit, `surferTempo`) wandert auf Strg+W (schneller) / Strg+S (langsamer); ohne Strg kein Tempo mehr.
+- **HUD:** zeigt "Reverb ON" plus Boost-Pegel (0-100 %); kein Delay-Boost-Hinweis mehr.
+- **Settings:** Mix, Room Size, Pre-Delay, Decay, Damping bleiben; Pre-Delay ist statisch (kein Space-Boost). "Nur Surfer-Frequenzband" wird f?r V1 ausgeblendet; Config-Key bleibt f?r Bestandsschutz erhalten (ignoriert).
+- **Basis-Mix:** Reverb an = h?rbarer Basis-Hall (Mix-Regler, Default 30 %); Jump/Hold boostet dar?ber hinaus bis maximal 100 % Wet.
+
+### Technik / Datenfluss
+
+1. **Graph:** `outputGain -> reverbSendGain -> reverbPreDelay -> convolver -> reverbDamping -> reverbReturnGain -> mixBus`; der `reverbBand`-Bandpass wird f?r V1 umgangen/entfernt (keine Abh?ngigkeit von `surferActiveRatio` oder Jump-Breite). Damping bleibt globaler Tiefpass, IR-Berechnung unver?ndert.
+2. **Envelope:** Surfer-Boost-Energie = `max(jumpEnvelope, holdEnvelope, boostUpEnvelope, boostDownEnvelope)`, jeweils auf 0..1 normiert (Jump-Falloff bzw. `surferHoldLevel`/W-S-Rubberband-Level relativ zur eingestellten St?rke). Sie nutzt automatisch Hold-Delay, Hold-Fade, Pull-St?rke und Bounce-Back ? der Reverb klingt also mit demselben Abdriften ab wie der Surfer-Boost. W/S-Rubberband: Push-Feder (Level steigt beim Halten), Release zieht per D?mpfung/Feder zur?ck auf 0; `Ctrl+W/S` bleibt reiner `surferTempo`-Pfad ohne Audio-Boost.
+3. **Wet-Anteil:** `base = surferReverbMix / 100`; `wet = min(1, base + boostNorm * (1 - base))`; `reverbSendGain` = 1 bei aktivem Modus, `reverbReturnGain` = `wet` (oder stattdessen Send-Skalierung; ein Pfad reicht). Gl?ttung ?ber `setLiveAudioParam`-Ramps (Attack ~30-60 ms, Release folgt dem Surfer-Envelope), kein Delay-Boost mehr.
+4. **Keydown/Envelope:** `handleSurferKeyDown` leitet Space im Reverb-Modus wieder in den normalen Jump-Pfad (`surferKeyState.jump`, `triggerSurferJump`); `updateSurferHeldBoost` l?uft auch bei `reverbMode` weiter. Default W/S steuert Boost Up/Down (Key State + Rubberband-Envelope), Ctrl+W/S setzt `surferTempo` wie bisher. Der bisherige `surferReverbDelay`-Zustand entf?llt bzw. wird nur noch f?r Kompatibilit?t zur?ckgesetzt.
+5. **Capture:** `useVideoAudioCapture` spiegelt den Full-Band-Pfad und bekommt den berechneten `wet`/Boost (statt Bandfrequenz/Q/Delay-Boost); Verhalten identisch zu lokalem Audio.
+6. **Reset/Guard:** Reverb aus, Ansicht verlassen oder Full Demo Refresh setzt Boost auf 0 und fadet Return auf 0; Dry-Pfad bleibt unber?hrt, Limiter bleibt am Ende, `liveMode`-Guard unver?ndert.
+
+### Guards / Risiken
+
+- Reverb nur bei `audioPlayerDjLiveMode` + Ansicht D; sonst rein visuell (bestehender Live-Guard).
+- Kein Frequenzbezug in V1; `audioPlayerDjReverbBandOnly`, Bandfrequenz und Band-Q werden im Reverb-Pfad nicht mehr ausgewertet (Config-Kompatibilit?t bleibt).
+- Wet-Return auf 1 begrenzen, Send nicht ?ber 1, Limiter dahinter; kein R?ckkopplungsweg; Bypass per Gain-Rampe.
+- Moduswechsel R: Boost-Envelope zur?cksetzen, alten Pre-Delay-Boost-State stoppen, damit kein Hall/Effekt h?ngen bleibt.
+- Tastatur-Guard: R nur bei fokussiertem Surfer-Overlay, keine Kollision mit Inputs/Men?s; Space bleibt im Reverb-Modus ein normaler Surfer-Jump (Hold liefert Dauer-Boost).
+- **Ctrl+W-Browser-Risiko:** Browser reservieren Strg+W oft zum Schlie?en des Tabs (nicht immer per `preventDefault` blockierbar); in PWA/Desktop meist ok. Guard: `keybindService`/Capture-Keydown nur im Surfer-Fokus, preventDefault; im Konzept als Risiko f?hren, ggf. Fallback Ctrl+Shift+W/S, falls Browser-Tab schlie?t. W/S ohne Strg d?rfen nie vertippt Tempo ?ndern.
+- W/S-Rubberband nur im Surfer-Overlay/Ansicht D; beim Verlassen/Reset/Fokusverlust Level sauber auf 0.
+
+### Offene Fragen (Empfehlung)
+
+1. Boost-Ziel: unabh?ngig von Mix bis 100 % Wet (Empfehlung) oder fester Boost-Betrag (z. B. +30 % Wet)? Empfehlung: bis 100 % Wet, Formel oben.
+2. Soll der Reverb-Boost auch Room/Decay/Pre-Delay mitziehen oder nur Wet? Empfehlung: V1 nur Wet.
+3. "Nur Surfer-Frequenzband" in den Settings ausblenden (Empfehlung) oder als deaktivierte Option stehen lassen? Empfehlung: ausblenden, Key bleibt gespeichert.
+
+**Todo:** `TODO.md` Surfer-Reverb (V2).
+
 ## C-28 - Live-Mode: YouTube-/Online-Capture mit Audio-Boost (01.01.2027)
 
-**Status:** Teilweise umgesetzt (01.01.2027): `captureUnavailable`-Notification und Capture-Graph stehen; der hörbare Capture-Boost ist vorerst deaktiviert (Capture-Pfad strikt visuell, Originalton unverändert). Grund: Same-Tab-Capture koppelt den hörbaren Ausgang zurück (Feedback/Echo) bzw. Original-Mute stoppt die Capture-Quelle; hörbarer Boost braucht ein separates Audio-Ausgabefenster + `suppressLocalAudioPlayback`. Verweis: `useVideoAudioCapture.js`, `VideoPlayer.vue`, `VideoMiniPlayer.vue`, `AudioPlayer.vue`.
+**Status:** Umgesetzt (01.01.2027): Hörbarer Capture-Pfad über separates Popup-Ausgabefenster (eigener AudioContext) + `getDisplayMedia` mit `suppressLocalAudioPlayback: true`/`preferCurrentTab` (verifiziert via `getSettings()`); Original bleibt als Capture-Quelle hörbar, `setCaptureOutputActive` hält Volume 100 %/unmuted, Lautstärke/Mute über Capture-Master; Live-/Reverb-/Surfer-Parameter werden auf den Capture-Graph gepusht, inaktiv Dry-Pfad; Fallback ohne verifizierten Tab-Capture = visuell + `captureLiveFallback`-Notify. Verweis: `useVideoAudioCapture.js`, `VideoPlayer.vue`, `VideoMiniPlayer.vue`, `AudioPlayer.vue`.
 
 **Ziel:** Bei aktivem Live-Mode soll der per Tab-Capture (`getDisplayMedia`) abgegriffene Ton eines YouTube-/Online-Videos genauso wie lokales Audio durch die Surfer-/EQ-Filter laufen (Live-DJing/Equalizing) - ohne doppelten Ton und ohne Verlust der bestehenden Lautstärke-/Mute-Steuerung.
 

@@ -700,6 +700,10 @@ const isMuted = ref(false)
 // Externe Stummschaltung (Live-Mode-Capture, C-28): mutet die tatsächliche
 // Wiedergabe, ohne den Nutzer-Mute-State (`isMuted`/`volumeLevel`) zu ändern.
 const externalMuted = ref(false)
+// Live-Capture-Ausgabe (Popup): Quell-Player bleibt intern auf 100 %/unmuted,
+// damit der Tab-Capture das volle Signal erhält; Lautstärke/Mute regelt der
+// Capture-Master im Popup-Fenster, UI-State bleibt hier erhalten.
+const captureOutputActive = ref(false)
 const controlsMenuOpen = ref(false)
 const toolbarSettingsOpen = ref(false)
 
@@ -1682,6 +1686,7 @@ defineExpose({
   ),
   toggleMute,
   setExternalMuted,
+  setCaptureOutputActive,
   preloadOnly,
   holdControls,
   wakeControls: handleUserInteraction,
@@ -2086,6 +2091,12 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
+  // Surfer-Overlay aktiv (auch YouTube-Capture): Keybinds gehören dem Surfer,
+  // Video-Shortcuts (Space/W/S/A/D …) dürfen nicht dazwischenfunken.
+  if (document.documentElement.dataset.hgcSurferControls === '1') {
+    return
+  }
+
   // Alt/Meta nie kapern; Strg nur für den 10-%-Sprung (wie Audio-Player).
   if (event.altKey || event.metaKey) {
     return
@@ -2388,6 +2399,20 @@ function effectiveMuted() {
 // Wendet den effektiven Mute-Zustand auf die tatsächliche Wiedergabe an,
 // ohne den Nutzer-Mute-State zu verändern.
 function applyOutputMute() {
+  if (captureOutputActive.value) {
+    if (localVideo.value) {
+      localVideo.value.muted = false
+      localVideo.value.volume = 1
+    }
+
+    if (youtubePlayerReady && youtubePlayer) {
+      youtubePlayer.setVolume?.(100)
+      youtubePlayer.unMute?.()
+    }
+
+    return
+  }
+
   const muted = effectiveMuted()
 
   if (localVideo.value) {
@@ -2413,6 +2438,36 @@ function setExternalMuted(muted) {
   }
 
   externalMuted.value = next
+  applyOutputMute()
+}
+
+// Capture-Ausgabe (Popup-Fenster) aktiv: Originalquelle auf 100 %/unmuted
+// halten, Lautstärke/Mute laufen über den Capture-Master.
+function setCaptureOutputActive(active) {
+  const next = active === true
+
+  if (captureOutputActive.value === next) {
+    return
+  }
+
+  captureOutputActive.value = next
+
+  if (next) {
+    applyOutputMute()
+    return
+  }
+
+  if (localVideo.value) {
+    localVideo.value.volume = Math.max(
+      0,
+      Math.min(1, volumeLevel.value / 100)
+    )
+  }
+
+  if (youtubePlayerReady && youtubePlayer) {
+    youtubePlayer.setVolume?.(volumeLevel.value)
+  }
+
   applyOutputMute()
 }
 
@@ -2485,7 +2540,7 @@ function showVolumeOverlay() {
 
 function toggleMute() {
   if (localVideo.value) {
-    if (externalMuted.value) {
+    if (externalMuted.value || captureOutputActive.value) {
       isMuted.value = !isMuted.value
       applyOutputMute()
     } else {
@@ -2497,7 +2552,7 @@ function toggleMute() {
   }
 
   if (youtubePlayerReady && youtubePlayer) {
-    if (externalMuted.value) {
+    if (externalMuted.value || captureOutputActive.value) {
       isMuted.value = !isMuted.value
       applyOutputMute()
     } else if (youtubePlayer.isMuted()) {
@@ -2517,7 +2572,7 @@ function toggleLoop() {
 // Hält Icon/Status synchron, wenn über die nativen Video-Controls
 // stummgeschaltet oder die Lautstärke geändert wird.
 function handleLocalVolumeChange() {
-  if (!localVideo.value) {
+  if (!localVideo.value || captureOutputActive.value) {
     return
   }
 
@@ -2699,7 +2754,11 @@ function initializeYouTubePlayer() {
 
               // Externe Stummschaltung (Live-Mode) sofort anwenden; ohne sie
               // bleibt das bisherige YouTube-Startverhalten unverändert.
-              if (externalMuted.value || isMuted.value) {
+              if (
+                externalMuted.value ||
+                isMuted.value ||
+                captureOutputActive.value
+              ) {
                 applyOutputMute()
               }
 

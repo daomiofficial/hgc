@@ -589,6 +589,23 @@
             class="audio-player__group audio-player__group--timeline"
             :class="{'audio-player__control-dim': !queue.length}"
           >
+            <!-- Audio-Capture on/off (nur in der Capture-Ansicht sichtbar) -->
+            <q-btn
+              v-if="isVideoAudioCapturing"
+              dense
+              round
+              flat
+              :ripple="false"
+              class="btn--no-hover toolbar-btn audio-player__btn-capture"
+              :class="{'audio-player__btn-menu-open': audioCaptureEnabled}"
+              color="primary"
+              icon="mdi-record-circle-outline"
+              :aria-label="$t('audioPlayer.captureToggle')"
+              @click.stop="audioCaptureEnabled = !audioCaptureEnabled"
+            >
+              <q-tooltip>{{ $t('audioPlayer.captureToggle') }}</q-tooltip>
+            </q-btn>
+
             <!-- DJ-Button: nur im DJ-Mode, links der Timeline (rechts vom Next-Button) -->
             <q-btn
               v-if="djMode"
@@ -619,6 +636,7 @@
               class="audio-player__timeline-host"
               @pointermove="positionTimelineTune"
               @pointerdown="resumeWaveform"
+              @keydown="handleTimelineSurferKeydown"
             >
               <QSliderWrapper
                 v-model="time"
@@ -634,7 +652,7 @@
           </div>
 
           <Teleport to="body">
-            <div
+            <DjOverlay
               v-if="timelineTuneOpen && canTimelineTune && $q.screen.gt.sm"
               ref="timelineTuneEl"
               class="audio-player__timeline-tune"
@@ -655,19 +673,26 @@
               @dblclick="onTimelineTuneDoubleClick"
             >
               <!-- Zeile 1: Live / Verlauf / 3D-Perspektive (Klick wechselt) -->
-              <canvas
-                ref="waveformCanvasEl"
-                class="audio-player__timeline-waveform"
-                width="280"
-                height="48"
-                role="button"
-                tabindex="0"
-                :title="waveformCanvasHint"
-                :aria-label="waveformCanvasHint"
-                @click="cycleWaveformViewMode"
-                @keydown.enter.prevent="cycleWaveformViewMode"
-                @keydown.space.prevent="cycleWaveformViewMode"
-              />
+              <div
+                ref="waveformStageEl"
+                class="audio-player__timeline-stage"
+              >
+                <canvas
+                  ref="waveformCanvasEl"
+                  class="audio-player__timeline-waveform"
+                  width="280"
+                  height="48"
+                  role="button"
+                  tabindex="0"
+                  :title="waveformCanvasHint"
+                  :aria-label="waveformCanvasHint"
+                  @click="cycleWaveformViewMode"
+                  @keydown.enter.prevent="cycleWaveformViewMode"
+                  @keydown.space.prevent="cycleWaveformViewMode"
+                />
+                <!-- Surfer/Saucer am Fokuspunkt (vordere Slice) des Spektrums -->
+                <WaveSurferV1 ref="waveSurferEl" />
+              </div>
 
               <!-- Zeile 2: Modell-Tabs je Ansichtsmodus -->
               <BtnTabs
@@ -832,6 +857,25 @@
                 >
                   <div class="audio-player__dj-settings">
                     <div class="audio-player__spectro-panel">
+                      <div
+                        class="audio-player__live-mode audio-player__live-mode--surfer"
+                        :class="{'audio-player__live-mode--active': liveMode}"
+                      >
+                        <div class="audio-player__live-mode-main">
+                          <div class="audio-player__live-mode-title">
+                            <q-icon name="mdi-lightning-bolt" size="16px" />
+                            <span>{{ $t('audioPlayer.liveMode') }}</span>
+                          </div>
+                          <q-toggle
+                            v-model="liveMode"
+                            dense
+                            color="primary"
+                            class="audio-player__live-mode-toggle"
+                            :aria-label="$t('audioPlayer.liveMode')"
+                          />
+                        </div>
+                      </div>
+
 <q-expansion-item
                       dense
                       default-opened
@@ -1622,6 +1666,22 @@
                 <q-tooltip>{{ $t('audioPlayer.waveformSurferLayers') }}</q-tooltip>
               </q-btn>
 
+              <!-- Full Demo Refresh (Spektrum/Surfer/Handles neu starten) -->
+              <q-btn
+                v-if="showOverlaySettings"
+                dense
+                round
+                flat
+                :ripple="false"
+                class="btn--no-hover toolbar-btn audio-player__timeline-overlay-settings audio-player__timeline-refresh-settings"
+                :class="{'audio-player__timeline-refresh-settings--surfer': waveformViewMode === 'surfer'}"
+                icon="mdi-refresh"
+                :aria-label="$t('audioPlayer.waveformFullRefresh')"
+                @click.stop="performFullDemoRefresh"
+              >
+                <q-tooltip>{{ $t('audioPlayer.waveformFullRefresh') }}</q-tooltip>
+              </q-btn>
+
               <!-- Zusatz-Einstellungen unten rechts (erst ab Statistik-Größe) -->
               <q-btn
                 v-if="showOverlaySettings"
@@ -1674,6 +1734,19 @@
                     </div>
                     <div class="audio-player__live-mode-hint">
                       {{ $t('audioPlayer.liveModeHint') }}
+                    </div>
+
+                    <div class="audio-player__capture-row">
+                      <div class="audio-player__live-mode-title">
+                        <q-icon name="mdi-record-circle-outline" size="16px" />
+                        <span>{{ $t('audioPlayer.audioCapture') }}</span>
+                      </div>
+                      <q-toggle
+                        v-model="audioCaptureEnabled"
+                        dense
+                        color="primary"
+                        :aria-label="$t('audioPlayer.audioCapture')"
+                      />
                     </div>
 
                     <q-expansion-item
@@ -2471,7 +2544,7 @@
                 </QMenuWrapper>
                 <q-tooltip>{{ $t('audioPlayer.waveformSettings') }}</q-tooltip>
               </q-btn>
-            </div>
+            </DjOverlay>
           </Teleport>
 
           <!-- Loop direkt rechts der Timeline, links vom Volume (nur Groß-Ansicht) -->
@@ -2656,6 +2729,8 @@ import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {
+  registerVideoCaptureKeyForwarder,
+  requestVideoCaptureToggle,
   setVideoAudioCaptureLive,
   useVideoAudioCapture
 } from '@/composables/useVideoAudioCapture'
@@ -2683,6 +2758,8 @@ import AudioDjEffectsSettings from '@/components/music/AudioDjEffectsSettings.vu
 import AudioDjTemplatesSettings from '@/components/music/AudioDjTemplatesSettings.vue'
 import {formatTimestamp} from '@/utils/timeUtils'
 import AudioPlayerCloseButton from '@/components/music/AudioPlayerCloseButton.vue'
+import DjOverlay from '@/components/music/DjOverlay.vue'
+import WaveSurferV1 from '@/components/music/WaveSurferV1.vue'
 import {
   MUSIC_LIBRARY_PATH,
   MUSIC_PAGE_PATH,
@@ -2771,7 +2848,8 @@ const {
   getAnalyser: getLinkedAnalyser,
   getLeftAnalyser: getLinkedLeftAnalyser,
   getRightAnalyser: getLinkedRightAnalyser,
-  resumeCapture: resumeLinkedCapture
+  resumeCapture: resumeLinkedCapture,
+  isLiveOutputCapable: isLinkedLiveOutputCapable
 } = useVideoAudioCapture()
 
 const {
@@ -2814,6 +2892,15 @@ const linkedVideoActive = computed(
     !isInline.value &&
     isVideoAudioCapturing.value
 )
+
+// Audio-Capture on/off (Default aus = kein Capture aktiv). Einschalten lädt
+// die Capture über den VideoMiniPlayer-Handler immer frisch (stop + start).
+const audioCaptureEnabled = computed({
+  get: () => isVideoAudioCapturing.value,
+  set: value => {
+    requestVideoCaptureToggle(value === true)
+  }
+})
 
 const linkedVirtualTrack = computed(() => ({
   id: '__linked_video__',
@@ -3042,6 +3129,8 @@ const timelineTunePinned = ref(false)
 const timelineTunePosition = ref({left: 0, top: 0})
 const pitchBend = ref(0)
 const waveformCanvasEl = ref(null)
+const waveformStageEl = ref(null)
+const waveSurferEl = ref(null)
 const WAVEFORM_VIEW_MODES = ['live', 'history', 'perspective', 'surfer']
 const waveformViewMode = ref('live')
 const waveformViewOptions = computed(() => [
@@ -3322,7 +3411,7 @@ const RESIZE_CURSORS = {
   se: 'nwse-resize'
 }
 const OVERLAY_MIN_WIDTH = 220
-const OVERLAY_MIN_HEIGHT = 84
+const OVERLAY_MIN_HEIGHT = 128
 const OVERLAY_DRAG_IGNORE_SELECTOR = [
   'canvas',
   'button',
@@ -3380,7 +3469,7 @@ const timelineTuneStyle = computed(() => {
 })
 
 function resolveTimelineTuneEdge(event) {
-  const el = timelineTuneEl.value
+  const el = getTimelineTuneElement()
 
   if (!el) {
     return ''
@@ -3434,7 +3523,7 @@ function isTimelineTuneDragTarget(target) {
     return false
   }
 
-  const el = timelineTuneEl.value
+  const el = getTimelineTuneElement()
 
   if (!el || !el.contains(target)) {
     return false
@@ -3444,7 +3533,7 @@ function isTimelineTuneDragTarget(target) {
 }
 
 function startTimelineTuneDrag(event) {
-  const el = timelineTuneEl.value
+  const el = getTimelineTuneElement()
 
   if (!el) {
     return
@@ -3523,7 +3612,7 @@ function onTimelineTunePointerDown(event) {
     direction
   }
 
-  const el = timelineTuneEl.value
+  const el = getTimelineTuneElement()
   const rect = el.getBoundingClientRect()
 
   overlayResize = {
@@ -3586,8 +3675,28 @@ function updateTimelineTuneResize(event) {
     height = resize.startHeight - dy
   }
 
+  const margin = 8
+  const viewportWidth = window.innerWidth || document.documentElement?.clientWidth || 0
+  const viewportHeight = window.innerHeight || document.documentElement?.clientHeight || 0
+
   width = Math.max(OVERLAY_MIN_WIDTH, width)
   height = Math.max(OVERLAY_MIN_HEIGHT, height)
+
+  if (viewportWidth > 0) {
+    const rightEdge = resize.startLeft + resize.startWidth
+    const maxWidth = direction.includes('w')
+      ? Math.max(OVERLAY_MIN_WIDTH, rightEdge - margin)
+      : Math.max(OVERLAY_MIN_WIDTH, viewportWidth - margin - resize.startLeft)
+    width = Math.min(width, maxWidth)
+  }
+
+  if (viewportHeight > 0) {
+    const bottomEdge = resize.startTop + resize.startHeight
+    const maxHeight = direction.includes('n')
+      ? Math.max(OVERLAY_MIN_HEIGHT, bottomEdge - margin)
+      : Math.max(OVERLAY_MIN_HEIGHT, viewportHeight - margin - resize.startTop)
+    height = Math.min(height, maxHeight)
+  }
 
   if (direction.includes('w')) {
     left = resize.startLeft + (resize.startWidth - width)
@@ -3596,6 +3705,16 @@ function updateTimelineTuneResize(event) {
   if (direction.includes('n')) {
     top = resize.startTop + (resize.startHeight - height)
   }
+
+  // Karte im Viewport halten (wie beim Drag).
+  left = Math.min(
+    Math.max(margin, left),
+    Math.max(margin, (viewportWidth || left + width + margin) - width - margin)
+  )
+  top = Math.min(
+    Math.max(margin, top),
+    Math.max(margin, (viewportHeight || top + height + margin) - height - margin)
+  )
 
   const anchor = timelineTunePosition.value
   const settings = configStore.settings
@@ -3722,6 +3841,12 @@ function formatPitchBend(value) {
   return `${percent > 0 ? '+' : ''}${percent} %`
 }
 
+function getTimelineTuneElement() {
+  const instance = timelineTuneEl.value
+
+  return instance?.$el || instance || null
+}
+
 function positionTimelineTune() {
   const host = timelineHostEl.value
 
@@ -3783,7 +3908,7 @@ function scheduleCloseTimelineTune() {
 function timelinePointerInside() {
   return Boolean(
     timelineHostEl.value?.matches(':hover') ||
-    timelineTuneEl.value?.matches(':hover')
+    getTimelineTuneElement()?.matches(':hover')
   )
 }
 
@@ -4301,19 +4426,19 @@ function toggleSurferFullscreen() {
     return
   }
 
-  const canvas = waveformCanvasEl.value
+  const stage = waveformStageEl.value
 
-  if (!canvas) {
+  if (!stage) {
     return
   }
 
-  if (document.fullscreenElement === canvas) {
+  if (document.fullscreenElement === stage) {
     const exit = document.exitFullscreen?.()
     exit?.catch?.(() => {})
     return
   }
 
-  const request = canvas.requestFullscreen?.()
+  const request = stage.requestFullscreen?.()
   request?.catch?.(() => {})
 }
 
@@ -4514,6 +4639,23 @@ function handleSurferKeyDown(event) {
 
   surferKeyState[action] = true
   return true
+}
+
+// Fallback direkt am Timeline-Slider: Space soll auch bei fokussierter
+// Timeline (Seek-Slider) immer Surfer-Jump/Hold-Boost auslösen.
+function handleTimelineSurferKeydown(event) {
+  if (!surferControlsActive.value) {
+    return
+  }
+
+  if (event.code !== 'Space' && event.key !== ' ') {
+    return
+  }
+
+  if (handleSurferKeyDown(event)) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
 }
 
 function handleSurferKeyUp(event) {
@@ -5434,7 +5576,50 @@ function drawHistoryWaveform(ctx, analyser, width, height, color) {
   }
 }
 
+// Full Demo Refresh: setzt Spektrum-Historie, Live-Snapshots, Surfer-Terrain/
+// Zustand, Key-Handles und Audio-Envelopes zurück und zeichnet sofort neu –
+// ohne den laufenden Track oder die Wiedergabe zu unterbrechen.
+function performFullDemoRefresh() {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  const now = performance.now()
+
+  resetWaveformRate()
+  resetWaveformHistory()
+  resetPerspectiveHistory()
+  releaseVisualEffects()
+
+  surferEqStates = [null, null, null]
+  surferEqLevels = [0, 0, 0]
+  surferHoldLevel = 0
+  surferHoldLastAt = 0
+  surferHoldDelayRemaining = 0
+  surferReverbDelayHeld = false
+  surferReverbDelayLevel = 0
+  surferReverbDelayLastAt = 0
+  surferReverbDelayRemaining = 0
+  surferKeyState = createSurferKeyState()
+  liveTimeSnapshot = null
+  liveFrequencySnapshot = null
+  liveSnapshotAt = 0
+  waveformLastPaintAt = 0
+  waveformColor = ''
+
+  clearWaveformCanvas()
+  updateSurferHeldBoost(now)
+  updateSurferReverbDelay(now)
+  updateLiveAudioEffects(now)
+
+  if (timelineTuneOpen.value && djMode.value) {
+    startWaveformDrawing()
+  }
+}
+
 function clearWaveformCanvas() {
+  waveSurferEl.value?.clear?.()
+
   const canvas = waveformCanvasEl.value
   const ctx = canvas?.getContext('2d')
 
@@ -5457,7 +5642,7 @@ function setWaveformViewMode(mode, {closeMenu = false} = {}) {
   if (
     typeof document !== 'undefined' &&
     mode !== 'surfer' &&
-    document.fullscreenElement === waveformCanvasEl.value
+    document.fullscreenElement === waveformStageEl.value
   ) {
     const exit = document.exitFullscreen?.()
     exit?.catch?.(() => {})
@@ -6231,125 +6416,17 @@ function animateSurferSprite(state, target, targetAngle, now, smoothing, trailAm
   return state
 }
 
-function drawSurferSprite(ctx, state, {
-  height,
-  palette,
-  style,
-  trailAmount,
-  sizeScale,
-  jumpEnvelope,
-  jumpProgress,
-  showJumpRing
-}) {
-  const baseRgb = palette.mode === 'spectro'
-    ? resolveHeatColor(0.86)
-    : palette.gradientEnds
-      ? palette.gradientEnds[1]
-      : palette.accentRgb
-  const glowRgb = palette.accentRgb
-  const boardRgb = mixRgb(baseRgb, [255, 255, 255], 0.45)
-  const trailRgb = mixRgb(baseRgb, [255, 255, 255], 0.2)
-  const unit = Math.max(8, Math.min(18, height * 0.12)) * sizeScale
+function renderWaveSurfer(payload) {
+  const component = waveSurferEl.value
 
-  ctx.save()
-  ctx.globalCompositeOperation = 'lighter'
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-
-  // Bewegungsspur als dünne, nach hinten ausblendende Linien im Terrain.
-  if (trailAmount > 0.001 && state.trail.length > 1) {
-    const trail = state.trail
-
-    for (let i = 0; i < trail.length - 1; i++) {
-      const from = trail[i]
-      const to = trail[i + 1]
-      const ratio = (i + 1) / trail.length
-
-      ctx.globalAlpha = ratio * 0.28 * trailAmount
-      ctx.strokeStyle = rgbCss(trailRgb)
-      ctx.lineWidth = Math.max(
-        0.8,
-        unit * (0.06 + 0.08 * ratio) * (style === 'comet' ? 1.4 : 1)
-      )
-      ctx.beginPath()
-      ctx.moveTo(from.x, from.y)
-      ctx.lineTo(to.x, to.y)
-      ctx.stroke()
-    }
+  if (!component?.render) {
+    return
   }
 
-  // Expandierender Jump-Ring am Surfer (Frequenzwelle, die ausklingt).
-  if (showJumpRing && jumpEnvelope > 0.01) {
-    ctx.save()
-    ctx.globalAlpha = Math.min(1, jumpEnvelope * 0.55)
-    ctx.strokeStyle = rgbCss(boardRgb)
-    ctx.lineWidth = Math.max(1, unit * 0.09)
-    ctx.beginPath()
-    ctx.arc(
-      state.x,
-      state.y,
-      unit * (0.75 + jumpProgress * 3.1),
-      0,
-      Math.PI * 2
-    )
-    ctx.stroke()
-    ctx.restore()
-  }
-
-  ctx.globalAlpha = 1
-  ctx.globalCompositeOperation = 'source-over'
-  ctx.translate(
-    state.x,
-    state.y - unit * 1.6 * jumpEnvelope * (surferJumpHop.value / 100)
-  )
-  ctx.rotate(state.angle)
-
-  const length = unit * 1.9
-  const gap = unit * 0.34
-
-  ctx.shadowColor = rgbCss(glowRgb)
-  ctx.shadowBlur = 6
-
-  const drawStroke = (offset, strokeLength, lineWidth, alpha, color) => {
-    ctx.save()
-    ctx.globalAlpha = alpha
-    ctx.strokeStyle = color
-    ctx.lineWidth = lineWidth
-    ctx.beginPath()
-    ctx.moveTo(-strokeLength / 2, offset)
-    ctx.lineTo(strokeLength / 2, offset)
-    ctx.stroke()
-    ctx.restore()
-  }
-
-  if (style === 'comet') {
-    // Schweif: langer heller Strich + zwei kurze Begleitlinien.
-    drawStroke(0, length * 1.35, Math.max(1.2, unit * 0.18), 0.95, rgbCss(boardRgb))
-    drawStroke(-gap, length * 0.7, Math.max(0.9, unit * 0.1), 0.5, rgbCss(trailRgb))
-    drawStroke(gap, length * 0.7, Math.max(0.9, unit * 0.1), 0.5, rgbCss(trailRgb))
-  } else if (style === 'dart') {
-    // Doppel: zwei leicht konvergierende Striche + kurzer Kernstrich.
-    ctx.save()
-    ctx.globalAlpha = 0.95
-    ctx.strokeStyle = rgbCss(boardRgb)
-    ctx.lineWidth = Math.max(1, unit * 0.15)
-    ctx.beginPath()
-    ctx.moveTo(-length * 0.42, -gap)
-    ctx.lineTo(length * 0.42, -gap * 0.24)
-    ctx.moveTo(-length * 0.42, gap)
-    ctx.lineTo(length * 0.42, gap * 0.24)
-    ctx.stroke()
-    ctx.restore()
-    drawStroke(0, length * 0.8, Math.max(0.9, unit * 0.09), 0.75, 'rgba(255, 255, 255, 0.78)')
-  } else {
-    // Linien: drei parallele Striche entlang der Wellenflanke + heller Kern.
-    drawStroke(-gap, length * 0.62, Math.max(0.9, unit * 0.11), 0.55, rgbCss(trailRgb))
-    drawStroke(0, length, Math.max(1.3, unit * 0.17), 0.95, rgbCss(boardRgb))
-    drawStroke(gap, length * 0.62, Math.max(0.9, unit * 0.11), 0.55, rgbCss(trailRgb))
-    drawStroke(0, length * 0.42, Math.max(0.8, unit * 0.08), 0.9, 'rgba(255, 255, 255, 0.85)')
-  }
-
-  ctx.restore()
+  component.render({
+    ...payload,
+    dpr: (typeof window !== 'undefined' && window.devicePixelRatio) || 1
+  })
 }
 
 function drawWaveSurfer(ctx, {
@@ -6368,10 +6445,12 @@ function drawWaveSurfer(ctx, {
   if (!surferShow.value) {
     surferState = null
     surferEqStates = [null, null, null]
+    waveSurferEl.value?.clear?.()
     return
   }
 
   if (!slice) {
+    waveSurferEl.value?.clear?.()
     return
   }
 
@@ -6382,6 +6461,17 @@ function drawWaveSurfer(ctx, {
   const trailAmount = surferTrail.value / 100
   const style = surferStyle.value
   const sizeScale = surferSize.value
+  const baseRgb = palette.mode === 'spectro'
+    ? resolveHeatColor(0.86)
+    : palette.gradientEnds
+      ? palette.gradientEnds[1]
+      : palette.accentRgb
+  const colors = {
+    glow: palette.accentRgb,
+    board: mixRgb(baseRgb, [255, 255, 255], 0.45),
+    trail: mixRgb(baseRgb, [255, 255, 255], 0.2)
+  }
+  const jumpHopScale = surferJumpHop.value / 100
   const valueForBand = index => {
     const safeIndex = Math.max(0, Math.min(bands - 1, index))
 
@@ -6420,6 +6510,7 @@ function drawWaveSurfer(ctx, {
 
   if (gameMode !== 'surfer') {
     const ratios = [0.2, 0.5, 0.8]
+    const sprites = []
 
     for (let index = 0; index < ratios.length; index++) {
       const bandIndex = Math.round(ratios[index] * (bands - 1))
@@ -6435,18 +6526,24 @@ function drawWaveSurfer(ctx, {
         trailAmount
       )
 
-      drawSurferSprite(ctx, surferEqStates[index], {
-        height,
-        palette,
-        style,
-        trailAmount,
-        sizeScale,
+      sprites.push({
+        state: surferEqStates[index],
         jumpEnvelope: 0,
         jumpProgress: 1,
         showJumpRing: false
       })
     }
 
+    renderWaveSurfer({
+      width,
+      height,
+      style,
+      trailAmount,
+      sizeScale,
+      jumpHopScale,
+      colors,
+      sprites
+    })
     drawSurferHud(ctx, width, height)
     return
   }
@@ -6542,15 +6639,20 @@ function drawWaveSurfer(ctx, {
       jumpStrengthScale
     : 0
 
-  drawSurferSprite(ctx, surferState, {
+  renderWaveSurfer({
+    width,
     height,
-    palette,
     style,
     trailAmount,
     sizeScale,
-    jumpEnvelope,
-    jumpProgress,
-    showJumpRing: surferJumpRing.value
+    jumpHopScale,
+    colors,
+    sprites: [{
+      state: surferState,
+      jumpEnvelope,
+      jumpProgress,
+      showJumpRing: surferJumpRing.value
+    }]
   })
   drawSurferHud(ctx, width, height)
 }
@@ -7649,14 +7751,45 @@ function updateLiveAudioEffects(now = performance.now()) {
     highDb = (Number(surferEqLevels[2]) || 0) * 9 * clipScale
   }
 
-  // YouTube-/Online-Capture (C-28): Ein hörbarer Capture-Ausgang im selben
-  // Tab würde vom Tab-Capture wieder mitgeschnitten (Feedback/Echo) bzw. das
-  // Muten des Originals schaltet die Capture-Quelle stumm. Der Capture-Pfad
-  // bleibt deshalb strikt visuell (Analyzer); Originalton läuft unverändert,
-  // Filter/Boost wirken nur auf lokales Audio. Für hörbaren Capture-Boost
-  // bräuchte es ein separates Audio-Ausgabefenster + suppressLocalAudioPlayback.
+  // YouTube-/Online-Capture (C-28/C-29): Nur mit verifizierter Popup-Ausgabe
+  // (eigener AudioContext + suppressLocalAudioPlayback, kein Tab-Feedback)
+  // werden die Live-Parameter auf den Capture-Graph angewendet; sonst bleibt
+  // der Capture-Pfad strikt visuell (Originalton unverändert).
   if (linkedVideoActive.value) {
-    setVideoAudioCaptureLive({active: false})
+    const captureBandWidth = Math.min(
+      50,
+      Math.max(3, Number(surferJumpWidth.value) || 11)
+    )
+
+    setVideoAudioCaptureLive({
+      active,
+      lowDb,
+      midDb,
+      highDb,
+      surferDb,
+      surferFreq,
+      surferQ,
+      outputScale,
+      overdrive,
+      reverbMode: reverbMode.value,
+      reverbMix: Number(surferReverbMix.value),
+      reverbRoom: Number(surferReverbRoom.value),
+      reverbDecay: Number(surferReverbDecay.value),
+      reverbDamping: Number(surferReverbDamping.value),
+      reverbBandOnly: reverbBandOnly.value !== false,
+      reverbBandFreq: (
+        40 *
+        Math.pow(16000 / 40, Math.min(1, Math.max(0, surferActiveRatio)))
+      ),
+      reverbBandQ: Math.min(
+        6,
+        Math.max(0.7, 0.7 + (50 - captureBandWidth) * 0.14)
+      ),
+      reverbDelayMs: (
+        Math.min(250, Math.max(0, Number(surferReverbDelay.value) || 0)) +
+        Math.max(0, surferReverbDelayLevel) * 250
+      )
+    })
   }
 
   if (!graph || !context) {
@@ -8191,6 +8324,55 @@ function isSurferKeybindFocusCapture(event) {
     !isSurferKeyTargetBlocked(event.target)
 }
 
+function handleGlobalSurferKeyUp(event) {
+  const isSurferKey = (
+    event.code === 'Space' ||
+    event.key === ' ' ||
+    event.key === 'Escape' ||
+    event.code === 'KeyR' ||
+    event.code === 'KeyF' ||
+    Boolean(mapSurferKey(event))
+  )
+
+  handleSurferKeyUp(event)
+
+  if (surferControlsActive.value && isSurferKey) {
+    event.preventDefault()
+    event.stopPropagation()
+    event.stopImmediatePropagation()
+  }
+}
+
+/*
+ * DJ-Overlay schließen, wenn außerhalb von Audio-Player und Overlay geklickt
+ * wird (Menüs/Dialoge des Overlays zählen als „innen“).
+ */
+function handleDjOverlayOutsidePointerDown(event) {
+  if (!timelineTuneOpen.value || !timelineTunePinned.value) {
+    return
+  }
+
+  const target = event.target
+
+  if (!(target instanceof Element)) {
+    return
+  }
+
+  if (playerCard.value?.$el?.contains(target)) {
+    return
+  }
+
+  if (getTimelineTuneElement()?.contains(target)) {
+    return
+  }
+
+  if (target.closest('.q-menu, .q-dialog, .q-dialog__inner, .q-menu-wrapper')) {
+    return
+  }
+
+  timelineTunePinned.value = false
+}
+
 function handleGlobalMediaKeys(event) {
   if (surferControlsActive.value) {
     if (handleSurferKeyDown(event)) {
@@ -8226,20 +8408,59 @@ function handleGlobalMediaKeys(event) {
   event.stopImmediatePropagation()
 }
 
+function handleForwardedCaptureKey(type, payload) {
+  if (!surferControlsActive.value || !payload) {
+    return false
+  }
+
+  const event = {
+    ...payload,
+    target: document.body,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true
+    },
+    stopPropagation() {},
+    stopImmediatePropagation() {}
+  }
+
+  if (type === 'keydown') {
+    if (handleSurferKeyDown(event)) {
+      return true
+    }
+
+    return isSurferKeybindFocusCapture(event)
+  }
+
+  if (type === 'keyup') {
+    handleSurferKeyUp(event)
+    return true
+  }
+
+  return false
+}
+
 onMounted(() => {
   if (isLayerPlayer.value) {
     return
   }
 
+  registerVideoCaptureKeyForwarder(handleForwardedCaptureKey)
   window.addEventListener('keydown', handleGlobalMediaKeys, true)
-  window.addEventListener('keyup', handleSurferKeyUp, true)
+  window.addEventListener('keyup', handleGlobalSurferKeyUp, true)
   window.addEventListener('blur', onSurferWindowBlur)
+  document.addEventListener('pointerdown', handleDjOverlayOutsidePointerDown, true)
 })
 
 onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    delete document.documentElement.dataset.hgcSurferControls
+  }
+  registerVideoCaptureKeyForwarder(null)
   window.removeEventListener('keydown', handleGlobalMediaKeys, true)
-  window.removeEventListener('keyup', handleSurferKeyUp, true)
+  window.removeEventListener('keyup', handleGlobalSurferKeyUp, true)
   window.removeEventListener('blur', onSurferWindowBlur)
+  document.removeEventListener('pointerdown', handleDjOverlayOutsidePointerDown, true)
 })
 
 /*
@@ -8293,6 +8514,14 @@ const liveMode = computed({
     if (enabled) {
       if (linkedVideoActive.value) {
         resumeLinkedCapture()
+
+        if (!isLinkedLiveOutputCapable()) {
+          $q.notify({
+            type: 'warning',
+            message: t('audioPlayer.liveCaptureRestart'),
+            timeout: 5000
+          })
+        }
       } else {
         waveformAudioContext?.resume?.().catch(() => {})
         if (ensureWaveformAnalyser() || waveformAnalyser) {
@@ -9334,6 +9563,12 @@ watch(
   }
 )
 
+// Live-Mode an/aus = Full Demo Refresh (Surfer/Spektrum/Handles sauber neu,
+// synchron zum weiterlaufenden Audio).
+watch(liveMode, () => {
+  performFullDemoRefresh()
+})
+
 const surferSmoothing = computed({
   get: () => {
     const stored = Number(configStore.settings.audioPlayerDjSurferSmoothing)
@@ -9744,10 +9979,32 @@ const surferControlsActive = computed(
 )
 
 watch(surferControlsActive, active => {
-  if (!active) {
-    persistSurferSpeed()
-    resetSurferInput({keepSpeed: true})
+  if (typeof document !== 'undefined') {
+    if (active) {
+      document.documentElement.dataset.hgcSurferControls = '1'
+    } else {
+      delete document.documentElement.dataset.hgcSurferControls
+    }
   }
+
+  if (active) {
+    // Surfer-Tastatur hat Vorrang vor Video-Shortcuts (auch bei Capture).
+    // Reverb-Modus startet immer im Default (aus), damit Space = Jump/Boost.
+    if (reverbMode.value) {
+      reverbMode.value = false
+    }
+    setActiveMedia('audio')
+    return
+  }
+
+  // Reverb-Modus ist ein temporärer Surfer-Modus: beim Verlassen automatisch
+  // aus, damit Space beim nächsten Surfer-Start wieder Jump/Boost ist.
+  if (reverbMode.value) {
+    reverbMode.value = false
+  }
+
+  persistSurferSpeed()
+  resetSurferInput({keepSpeed: true})
 })
 
 // Test-Landschaft (Ansichten C/D): FFT-Abtastung, Paint-Rate, Blur, Overlap,
@@ -11615,6 +11872,7 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   align-items: stretch;
   gap: 6px;
 
+  box-sizing: border-box;
   width: 300px;
   max-width: calc(100vw - 32px);
   padding: 8px 10px 6px;
@@ -11684,6 +11942,17 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
     border-color 0.18s ease,
     background 0.18s ease,
     box-shadow 0.18s ease;
+}
+
+.audio-player__live-mode--surfer {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+
+  border-radius: 10px;
+}
+
+.audio-player__live-mode--surfer .audio-player__live-mode-title {
+  font-size: 11px;
 }
 
 .audio-player__live-mode--active {
@@ -11766,6 +12035,23 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   color: var(--q-primary);
 }
 
+.audio-player__capture-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  margin-top: 6px;
+}
+
+.audio-player__capture-row .audio-player__live-mode-title {
+  font-size: 11px;
+}
+
+.audio-player__btn-capture {
+  color: var(--q-primary);
+}
+
 .audio-player__btn-dim.audio-player__btn-dj--active {
   opacity: 1 !important;
 }
@@ -11784,13 +12070,34 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   width: 100%;
 }
 
-.audio-player__timeline-waveform {
+.audio-player__timeline-tune > :not(.audio-player__timeline-stage) {
+  flex: 0 0 auto;
+}
+
+.audio-player__timeline-stage {
+  position: relative;
+
   display: block;
-  flex: 1 1 48px;
+  flex: 1 1 0;
 
   width: 100%;
+  min-width: 0;
   min-height: 48px;
-  height: auto;
+
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.audio-player__timeline-waveform {
+  position: absolute;
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
 
   border-radius: 10px;
 
@@ -11805,9 +12112,21 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   outline-offset: 2px;
 }
 
-.audio-player__timeline-waveform:fullscreen {
+.audio-player__timeline-stage:fullscreen {
   width: 100vw !important;
   height: 100vh !important;
+  max-width: none;
+  max-height: none;
+
+  border-radius: 0;
+
+  background: #0b0a10;
+  cursor: default;
+}
+
+.audio-player__timeline-stage:fullscreen .audio-player__timeline-waveform {
+  width: 100% !important;
+  height: 100% !important;
   max-width: none;
   max-height: none;
 
@@ -12145,7 +12464,6 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
 
 .audio-player__timeline-rate {
   position: absolute;
-  right: 38px;
   bottom: 15px;
 
   color: var(--q-primary);
@@ -12176,6 +12494,14 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   opacity: 0.75;
 }
 
+.audio-player__timeline-refresh-settings {
+  right: 38px;
+}
+
+.audio-player__timeline-refresh-settings--surfer {
+  right: 94px;
+}
+
 .audio-player__timeline-surfer-settings {
   right: 38px;
 }
@@ -12184,8 +12510,12 @@ body.body--dark .audio-player-overlay--multi-accent .wrapper {
   right: 66px;
 }
 
+.audio-player__timeline-rate {
+  right: 66px;
+}
+
 .audio-player__timeline-rate--with-surfer {
-  right: 94px;
+  right: 122px;
 }
 
 .audio-player__layers-header {

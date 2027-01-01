@@ -128,6 +128,7 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {useVideoMiniPlayerLayers} from '@/composables/useVideoMiniPlayerLayers'
 import {
   registerVideoAudioLinkControls,
+  registerVideoCaptureToggleHandler,
   updateLinkedPlaybackState,
   useVideoAudioCapture
 } from '@/composables/useVideoAudioCapture'
@@ -157,6 +158,7 @@ const {
   isCapturing,
   isStarting,
   captureError,
+  captureLiveFallback,
   captureKey,
   startCapture,
   stopCapture,
@@ -357,6 +359,9 @@ function registerLinkBridge() {
     },
     setOutputMuted: muted => {
       playerRef.value?.setExternalMuted?.(muted === true)
+    },
+    setCaptureOutputActive: active => {
+      playerRef.value?.setCaptureOutputActive?.(active === true)
     }
   })
 }
@@ -379,15 +384,15 @@ watch(isCapturing, active => {
   }
 })
 
-async function handleMusicButton() {
-  if (isCaptureActive.value) {
+async function startCaptureForCurrent({restart = false} = {}) {
+  if (restart) {
     stopLinkedCapture()
-    return
   }
 
   const started = await startCapture({
     video: activeVideo.value,
-    title: title.value
+    title: title.value,
+    liveOutput: configStore.settings.audioPlayerDjLiveMode === true
   })
 
   if (!started) {
@@ -398,7 +403,16 @@ async function handleMusicButton() {
       message: t(`videoMiniPlayer.${key}`),
       timeout: 5000
     })
-    return
+    return false
+  }
+
+  if (captureLiveFallback.value) {
+    Notify.create({
+      type: 'warning',
+      message: t('videoMiniPlayer.captureLiveFallback'),
+      timeout: 6500
+    })
+    return true
   }
 
   Notify.create({
@@ -406,6 +420,36 @@ async function handleMusicButton() {
     message: t('videoMiniPlayer.captureStarted'),
     timeout: 2500
   })
+
+  return true
+}
+
+async function handleMusicButton() {
+  if (isCaptureActive.value) {
+    stopLinkedCapture()
+    return
+  }
+
+  await startCaptureForCurrent()
+}
+
+async function handleExternalCaptureToggle(enabled) {
+  if (!enabled) {
+    stopLinkedCapture()
+    return true
+  }
+
+  if (!activeVideo.value) {
+    Notify.create({
+      type: 'warning',
+      message: t('videoMiniPlayer.captureNoVideo'),
+      timeout: 4000
+    })
+    return false
+  }
+
+  // Einschalten lädt die Capture immer frisch (stop + start).
+  return startCaptureForCurrent({restart: true})
 }
 
 function handleVideoEnded() {
@@ -810,6 +854,7 @@ onMounted(() => {
   registerMiniPlayerState(
     () => playerRef.value?.getPlaybackState?.() ?? null
   )
+  registerVideoCaptureToggleHandler(handleExternalCaptureToggle)
 })
 
 onBeforeUnmount(() => {
@@ -818,6 +863,7 @@ onBeforeUnmount(() => {
   unbindGesture()
 
   stopLinkedCapture()
+  registerVideoCaptureToggleHandler(null)
   registerVideoAudioLinkControls(null)
   registerMiniPlayerState(null)
   window.removeEventListener('resize', clampIntoViewport)

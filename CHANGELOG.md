@@ -4,6 +4,10 @@ Die letzten 15 Commits – jeweils mit Commit-Nachricht und optionaler Kurz-Erkl
 
 ## Letzte 15 Commits
 
+<!-- hgc-commit:715dc6563a64412e49ac24748c60eb8bb0326b63 -->
+### V0.8.0.147 · 01.01.2027
+audio player line, spektrogramm & 3d visualizer // audio player surfer game demo
+
 <!-- hgc-commit:ff86dd9b91514a9354f6f3b88e80d33e21a7747d -->
 ### V0.8.0.146 · 01.01.2027
 PUBLIC LICENCE - PRE RELEASE ALPHA 01.01.2027 00:42
@@ -98,14 +102,4 @@ Audio, Video und Sources Library Wrapper Component Merge, Challenges UI Rework, 
 - Großer UI-Pass: Bibliotheks-Wrapper zusammengeführt, Challenges und RLG-Module überarbeitet.
 - Dailies-/Heute-Module und Buchungen erweitert; i18n-Labels breit nachgezogen.
 - Changelog-Format und diverse Detailtexte bereinigt.
-<!-- hgc-explain:end -->
-
-<!-- hgc-commit:ed931037b548250e122aff5f13ffe6c450f7ec15 -->
-### V0.8.0.132 · 15.12.2026
-Auto Backup, Auto-Sync to Local, Settings Menu Overhaul, Sources Page Overhaul
-
-<!-- hgc-explain:start -->
-- Auto-Backup und Auto-Sync auf lokale Ordner ausgeweitet.
-- Einstellungsmenü neu strukturiert; Quellen-Seite mit Suche, Kategorien und Lock überarbeitet.
-- Video-Mini-Player und Player-Menüs angepasst.
 <!-- hgc-explain:end -->

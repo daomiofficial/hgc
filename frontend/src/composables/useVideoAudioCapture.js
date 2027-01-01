@@ -20,6 +20,7 @@ import {ref} from 'vue'
 const isCapturing = ref(false)
 const isStarting = ref(false)
 const captureError = ref('')
+const captureLiveFallback = ref(false)
 const captureKey = ref('')
 const captureTitle = ref('')
 
@@ -43,16 +44,37 @@ let handleTrackEnded = null
 
 // Live-Mode-Pfad im Capture-Graph (C-28).
 let liveGraph = null
-let liveActive = false
 let liveOverdriveApplied = -1
 let externalMuteApplied = false
 let muteSyncControls = null
 let detachGestureResume = null
+let outputWindow = null
+let liveOutputCapable = false
+let reverbIrTimer = null
+let reverbIrKey = ''
+let captureToggleHandler = null
+let captureKeyForwarder = null
 const liveParamTargets = new Map()
 
 export function isVideoAudioCaptureSupported() {
   return typeof navigator !== 'undefined' &&
     Boolean(navigator.mediaDevices?.getDisplayMedia)
+}
+
+export function registerVideoCaptureToggleHandler(handler) {
+  captureToggleHandler = typeof handler === 'function' ? handler : null
+}
+
+export function requestVideoCaptureToggle(enabled) {
+  if (!captureToggleHandler) {
+    return Promise.resolve(false)
+  }
+
+  return Promise.resolve(captureToggleHandler(enabled === true))
+}
+
+export function registerVideoCaptureKeyForwarder(handler) {
+  captureKeyForwarder = typeof handler === 'function' ? handler : null
 }
 
 export function getVideoCaptureKey(video) {
@@ -84,6 +106,116 @@ function disconnectNode(node) {
   } catch {
     // Bereits getrennt.
   }
+}
+
+function openLiveOutputWindow() {
+  if (outputWindow && !outputWindow.closed) {
+    window.focus?.()
+    return outputWindow
+  }
+
+  let win
+
+  try {
+    win = window.open(
+      '',
+      'hgc_live_audio_output',
+      'popup=yes,width=300,height=120,left=60,top=60'
+    )
+  } catch {
+    return null
+  }
+
+  if (!win) {
+    return null
+  }
+
+  outputWindow = win
+
+  try {
+    win.document.title = 'HGC Live-Audio'
+    win.document.body.innerHTML = [
+      '<div style="box-sizing:border-box;height:100vh;padding:12px;',
+      'background:#141218;color:#eee;font:600 13px system-ui,sans-serif">',
+      'HGC Live-Audio',
+      '<div style="margin-top:4px;font-weight:400;font-size:11px;opacity:.72">',
+      'Fenster offen lassen – Audio-Ausgabe für Live-Modus/Surfer.',
+      '</div></div>'
+    ].join('')
+  } catch {
+    // about:blank sollte beschreibbar sein; Fenster bleibt sonst leer.
+  }
+
+  // Tastatur-Fallback: Falls das Popup den Fokus behält, Surfer-Keybinds
+  // (W/S/A/D, Space, R, F …) an das HGC-Fenster weiterreichen.
+  try {
+    const forwardKey = event => {
+      const payload = {
+        key: event.key,
+        code: event.code,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        metaKey: event.metaKey,
+        repeat: event.repeat
+      }
+
+      // Direkter Weg in den Surfer-Key-Handler des Hauptfensters (zuverlässiger
+      // als synthetische Events, auch wenn das Popup den Fokus hält).
+      if (captureKeyForwarder?.(event.type, payload)) {
+        event.preventDefault()
+        return
+      }
+
+      try {
+        const clone = new KeyboardEvent(event.type, {
+          ...payload,
+          bubbles: true,
+          cancelable: true
+        })
+
+        window.dispatchEvent(clone)
+
+        if (clone.defaultPrevented) {
+          event.preventDefault()
+        }
+      } catch {
+        // Event nicht klonbar (z. B. IME); ignorieren.
+      }
+    }
+
+    win.addEventListener('keydown', forwardKey)
+    win.addEventListener('keyup', forwardKey)
+  } catch {
+    // Popup-Fenster nicht zugänglich; Keybinds funktionieren im HGC-Fenster.
+  }
+
+  // Fokus zurück auf den Player, damit Surfer-Keybinds direkt weitergehen.
+  window.focus?.()
+  return win
+}
+
+function closeLiveOutputWindow() {
+  if (outputWindow && !outputWindow.closed) {
+    try {
+      outputWindow.close()
+    } catch {
+      // Fenster bereits geschlossen/blockiert.
+    }
+  }
+
+  outputWindow = null
+}
+
+function applyCaptureOutputModeToControls() {
+  if (!linkedControls) {
+    return
+  }
+
+  // Kein Quell-Mute mehr: suppressLocalAudioPlayback übernimmt die lokale
+  // Stummschaltung, der Capture-Ausgang (Popup-Fenster) spielt das Audio.
+  linkedControls.setOutputMuted?.(false)
+  linkedControls.setCaptureOutputActive?.(liveOutputCapable)
 }
 
 function cleanupNodes() {
@@ -126,9 +258,16 @@ function cleanupNodes() {
   analyserSinkGain = null
 
   liveGraph = null
-  liveActive = false
   liveOverdriveApplied = -1
   liveParamTargets.clear()
+  liveOutputCapable = false
+
+  if (reverbIrTimer !== null) {
+    clearTimeout(reverbIrTimer)
+    reverbIrTimer = null
+  }
+
+  reverbIrKey = ''
 
   if (mediaStream) {
     mediaStream.getTracks().forEach(track => {
@@ -151,6 +290,7 @@ function cleanupNodes() {
   }
 
   audioContext = null
+  closeLiveOutputWindow()
 }
 
 function forceOutputMuteState(muted) {
@@ -181,15 +321,17 @@ function setExternalMute(muted) {
 }
 
 export function stopVideoAudioCapture() {
-  // Vor dem Entfernen der Bridge das Originalvideo wieder freigeben.
+  // Vor dem Entfernen der Bridge Originalvideo/Volume wieder freigeben.
   const controls = linkedControls
   externalMuteApplied = false
   muteSyncControls = controls
   controls?.setOutputMuted?.(false)
+  controls?.setCaptureOutputActive?.(false)
 
   cleanupNodes()
   isCapturing.value = false
   isStarting.value = false
+  captureLiveFallback.value = false
   captureKey.value = ''
   captureTitle.value = ''
   captureError.value = ''
@@ -205,14 +347,18 @@ export function registerVideoAudioLinkControls(controls) {
   linkedControls = controls || null
   muteSyncControls = null
 
-  // Falls der Live-Effekt schon vor der Bridge-Registrierung aktiv war.
   if (linkedControls) {
     muteSyncControls = linkedControls
-    linkedControls.setOutputMuted?.(externalMuteApplied)
+    applyCaptureOutputModeToControls()
   }
 }
 
 export function updateLinkedPlaybackState(state = {}) {
+  if (outputWindow && outputWindow.closed) {
+    stopVideoAudioCapture()
+    return
+  }
+
   const time = Number(state.currentTime)
   const duration = Number(state.duration)
   const volume = Number(state.volume)
@@ -313,6 +459,93 @@ function createOverdriveCurve(amount) {
   return curve
 }
 
+function createCaptureReverbImpulse(context, room, decay, damping) {
+  const sampleRate = context.sampleRate || 48000
+  const roomNorm = Math.min(1, Math.max(0, Number(room) / 100))
+  const decaySeconds = Math.min(12, Math.max(0.2, Number(decay) || 2.5))
+  const dampingNorm = Math.min(1, Math.max(0, Number(damping) / 100))
+  const duration = Math.min(
+    18,
+    Math.max(0.25, decaySeconds * (0.45 + roomNorm * 1.55))
+  )
+  const length = Math.max(1, Math.floor(sampleRate * duration))
+  const buffer = context.createBuffer(2, length, sampleRate)
+  const smoothing = Math.min(0.97, 0.12 + dampingNorm * 0.85)
+  const earlySpan = duration * (0.35 + roomNorm * 1.3)
+  const earlyTaps = [0.013, 0.029, 0.047, 0.071]
+
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel)
+    let filtered = 0
+
+    for (let i = 0; i < length; i++) {
+      const t = i / length
+      const envelope = (
+        Math.pow(1 - t, 1.6 + roomNorm * 1.8) *
+        Math.exp(-t * 1.8)
+      )
+      const noise = Math.random() * 2 - 1
+
+      filtered = filtered * smoothing + noise * (1 - smoothing)
+      data[i] = filtered * envelope
+    }
+
+    for (let index = 0; index < earlyTaps.length; index++) {
+      const delay = earlySpan * earlyTaps[index] * (1 + channel * 0.11)
+      const position = Math.min(
+        length - 1,
+        Math.max(0, Math.floor(delay * sampleRate))
+      )
+
+      data[position] += (
+        (index % 2 === 0 ? 1 : -1) *
+        (0.55 / (index + 1))
+      )
+    }
+  }
+
+  return buffer
+}
+
+function scheduleCaptureReverbImpulse(context, graph, room, decay, damping) {
+  if (!context || !graph) {
+    return
+  }
+
+  const roomNorm = Math.round(Number(room) || 50)
+  const decayNorm = Math.round((Number(decay) || 2.5) * 10) / 10
+  const dampingNorm = Math.round(Number(damping) || 50)
+  const key = `${roomNorm}|${decayNorm}|${dampingNorm}`
+
+  if (key === reverbIrKey && graph.reverbConvolver.buffer) {
+    return
+  }
+
+  if (reverbIrTimer !== null) {
+    clearTimeout(reverbIrTimer)
+  }
+
+  reverbIrTimer = setTimeout(() => {
+    reverbIrTimer = null
+
+    if (liveGraph !== graph || audioContext !== context) {
+      return
+    }
+
+    try {
+      graph.reverbConvolver.buffer = createCaptureReverbImpulse(
+        context,
+        roomNorm,
+        decayNorm,
+        dampingNorm
+      )
+      reverbIrKey = key
+    } catch {
+      graph.reverbConvolver.buffer = null
+    }
+  }, 140)
+}
+
 function createCaptureLiveGraph(context) {
   if (
     !context?.createBiquadFilter ||
@@ -334,6 +567,12 @@ function createCaptureLiveGraph(context) {
   const wetGain = context.createGain()
   const mixBus = context.createGain()
   const masterGain = context.createGain()
+  const reverbSendGain = context.createGain()
+  const reverbBand = context.createBiquadFilter()
+  const reverbPreDelay = context.createDelay(1.5)
+  const reverbConvolver = context.createConvolver()
+  const reverbDamping = context.createBiquadFilter()
+  const reverbReturnGain = context.createGain()
 
   lowShelf.type = 'lowshelf'
   lowShelf.frequency.value = 250
@@ -368,6 +607,18 @@ function createCaptureLiveGraph(context) {
   mixBus.gain.value = 1
   masterGain.gain.value = 0
 
+  reverbSendGain.gain.value = 0
+  reverbBand.type = 'bandpass'
+  reverbBand.frequency.value = 1000
+  reverbBand.Q.value = 2
+  reverbBand.gain.value = 0
+  reverbPreDelay.delayTime.value = 0.04
+  reverbConvolver.normalize = true
+  reverbDamping.type = 'lowpass'
+  reverbDamping.frequency.value = 6000
+  reverbDamping.Q.value = 0.7
+  reverbReturnGain.gain.value = 0
+
   return {
     lowShelf,
     midPeak,
@@ -379,7 +630,13 @@ function createCaptureLiveGraph(context) {
     dryGain,
     wetGain,
     mixBus,
-    masterGain
+    masterGain,
+    reverbSendGain,
+    reverbBand,
+    reverbPreDelay,
+    reverbConvolver,
+    reverbDamping,
+    reverbReturnGain
   }
 }
 
@@ -399,12 +656,19 @@ function connectCaptureLiveGraph(context, source, live) {
   live.outputGain.connect(live.wetGain)
   live.wetGain.connect(live.mixBus)
 
+  live.outputGain.connect(live.reverbSendGain)
+  live.reverbSendGain.connect(live.reverbBand)
+  live.reverbBand.connect(live.reverbPreDelay)
+  live.reverbPreDelay.connect(live.reverbConvolver)
+  live.reverbConvolver.connect(live.reverbDamping)
+  live.reverbDamping.connect(live.reverbReturnGain)
+  live.reverbReturnGain.connect(live.mixBus)
+
   live.mixBus.connect(live.masterGain)
   live.masterGain.connect(context.destination)
 
   liveParamTargets.clear()
   liveOverdriveApplied = -1
-  liveActive = false
   live.masterGain.gain.value = 0
 }
 
@@ -455,7 +719,9 @@ function applyCaptureMasterGain() {
   }
 
   const volume = clampNumber(linkedVolume.value, 0, 1, 0.5)
-  const target = liveActive ? volume : 0
+  // Mit Popup-Ausgabe immer hörbar (inaktiv = Dry-Pfad, aktiv = Wet-Pfad);
+  // ohne Popup bleibt der Capture-Ausgang stumm (Visualizer-only).
+  const target = liveOutputCapable ? volume : 0
 
   setLiveParam(
     liveGraph.masterGain.gain,
@@ -477,9 +743,10 @@ export function setVideoAudioCaptureLive(params = {}) {
     return
   }
 
-  const active = params.active === true
-  liveActive = active
-  setExternalMute(active)
+  // Liveschaltung nur mit verifizierter Popup-Ausgabe + Tab-Suppression;
+  // sonst strikt visuell (kein Feedback, Originalton unverändert).
+  const active = params.active === true && liveOutputCapable
+  setExternalMute(false)
 
   const audioTime = audioContext.currentTime
   // Inaktiv: Filterkette und Pegel bleiben neutral, nur Bypass-Zustand.
@@ -576,10 +843,107 @@ export function setVideoAudioCaptureLive(params = {}) {
     0.01
   )
 
+  if (liveGraph.reverbSendGain && liveGraph.reverbConvolver) {
+    const reverbOn = active && params.reverbMode === true
+    const mixScale = reverbOn
+      ? clampNumber(params.reverbMix, 0, 100, 30) / 100
+      : 0
+    const bandOnly = params.reverbBandOnly !== false
+    const desiredBandType = bandOnly ? 'bandpass' : 'peaking'
+
+    if (liveGraph.reverbBand.type !== desiredBandType) {
+      liveGraph.reverbBand.type = desiredBandType
+    }
+
+    const delayMs = active
+      ? clampNumber(params.reverbDelayMs, 0, 1500, 40)
+      : 40
+    const dampingNorm = active
+      ? clampNumber(params.reverbDamping, 0, 100, 50) / 100
+      : 50 / 100
+    const bandFreq = active
+      ? clampNumber(params.reverbBandFreq, 40, 16000, 1000)
+      : 1000
+    const bandQ = active
+      ? clampNumber(params.reverbBandQ, 0.7, 6, 2)
+      : 0.7
+
+    setLiveParam(
+      liveGraph.reverbPreDelay.delayTime,
+      'reverbDelay',
+      delayMs / 1000,
+      audioTime,
+      0.05,
+      0.001
+    )
+    setLiveParam(
+      liveGraph.reverbBand.frequency,
+      'reverbBandFreq',
+      bandOnly ? bandFreq : 1000,
+      audioTime,
+      0.04,
+      0.5
+    )
+    setLiveParam(
+      liveGraph.reverbBand.Q,
+      'reverbBandQ',
+      bandOnly ? bandQ : 0.7,
+      audioTime,
+      0.05,
+      0.01
+    )
+    setLiveParam(
+      liveGraph.reverbBand.gain,
+      'reverbBandGain',
+      0,
+      audioTime,
+      0.05,
+      0.01
+    )
+    setLiveParam(
+      liveGraph.reverbDamping.frequency,
+      'reverbDampingFreq',
+      20000 * Math.pow(0.045, dampingNorm),
+      audioTime,
+      0.05,
+      10
+    )
+    setLiveParam(
+      liveGraph.reverbSendGain.gain,
+      'reverbSend',
+      reverbOn ? 1 : 0,
+      audioTime,
+      0.03,
+      0.001
+    )
+    setLiveParam(
+      liveGraph.reverbReturnGain.gain,
+      'reverbReturn',
+      reverbOn ? mixScale : 0,
+      audioTime,
+      0.04,
+      0.001
+    )
+
+    if (reverbOn) {
+      scheduleCaptureReverbImpulse(
+        audioContext,
+        liveGraph,
+        params.reverbRoom,
+        params.reverbDecay,
+        params.reverbDamping
+      )
+    }
+  }
+
   applyCaptureMasterGain()
 }
 
-export async function startVideoAudioCapture({video, title = ''} = {}) {
+export async function startVideoAudioCapture({
+  video,
+  title = '',
+  liveOutput = false
+} = {}) {
   if (isStarting.value) {
     return false
   }
@@ -587,52 +951,93 @@ export async function startVideoAudioCapture({video, title = ''} = {}) {
   // Alte Freigabe synchron schließen, bevor die neue User-Geste läuft.
   if (isCapturing.value || mediaStream || audioContext) {
     forceOutputMuteState(false)
+    linkedControls?.setCaptureOutputActive?.(false)
     cleanupNodes()
     isCapturing.value = false
   }
 
   captureError.value = ''
+  captureLiveFallback.value = false
+  liveOutputCapable = false
 
   if (!isVideoAudioCaptureSupported()) {
     captureError.value = 'unavailable'
     return false
   }
 
-  const AudioContextCtor = window.AudioContext || window.webkitAudioContext
+  const MainAudioContextCtor =
+    window.AudioContext || window.webkitAudioContext
 
-  if (!AudioContextCtor) {
+  if (!MainAudioContextCtor) {
     captureError.value = 'unsupported'
     return false
   }
 
   isStarting.value = true
 
-  // AudioContext VOR dem await (Permission-Picker) im User-Gesture anlegen,
-  // damit der Browser ihn nicht als suspended startet (sonst bleibt der
-  // Capture-Analyser stumm und Spektrum/Surfer bewegen sich nicht).
-  let context
+  const liveOutputRequested = liveOutput === true
+  let liveOutputPrepared = false
+  let context = null
 
-  try {
-    context = new AudioContextCtor()
-    context.resume?.().catch(() => {})
-  } catch {
-    isStarting.value = false
-    captureError.value = 'failed'
-    return false
+  // Live-Ausgabe (C-28/C-29): Capture-Audio wird in einem eigenen kleinen
+  // Popup-Fenster ausgegeben, damit es nicht vom Tab-Capture wieder
+  // eingespeist wird (kein Feedback/Echo). Das AudioContext wird VOR dem
+  // await (Permission-Picker) im User-Gesture angelegt.
+  if (liveOutputRequested) {
+    const win = openLiveOutputWindow()
+
+    if (win) {
+      try {
+        const PopupAudioContextCtor =
+          win.AudioContext || win.webkitAudioContext
+
+        if (PopupAudioContextCtor) {
+          context = new PopupAudioContextCtor()
+          liveOutputPrepared = true
+        }
+      } catch {
+        context = null
+        liveOutputPrepared = false
+      }
+
+      if (!liveOutputPrepared) {
+        closeLiveOutputWindow()
+      }
+    }
   }
+
+  if (!context) {
+    try {
+      context = new MainAudioContextCtor()
+    } catch {
+      isStarting.value = false
+      captureError.value = 'failed'
+      return false
+    }
+  }
+
+  context.resume?.().catch(() => {})
 
   let stream
 
   try {
     // getDisplayMedia verlangt Video; die Bildspur wird sofort wieder
-    // gestoppt, behalten wird nur die Audiospur (Tab-/Systemton).
-    stream = await navigator.mediaDevices.getDisplayMedia({
-      video: true,
-      audio: true
-    })
+    // gestoppt, behalten wird nur die Audiospur (Tab-/Systemton). Für die
+    // Live-Ausgabe wird der lokale Tab-Ton unterdrückt (weiter im Capture)
+    // und der HGC-Tab als aktuelle Tab-Auswahl bevorzugt.
+    const displayOptions = liveOutputPrepared
+      ? {
+        video: true,
+        audio: {suppressLocalAudioPlayback: true},
+        preferCurrentTab: true
+      }
+      : {video: true, audio: true}
+
+    stream = await navigator.mediaDevices.getDisplayMedia(displayOptions)
   } catch (error) {
     isStarting.value = false
     context?.close?.().catch?.(() => {})
+    closeLiveOutputWindow()
 
     if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') {
       captureError.value = 'denied'
@@ -667,9 +1072,72 @@ export async function startVideoAudioCapture({video, title = ''} = {}) {
       }
     })
     context.close?.().catch?.(() => {})
+    closeLiveOutputWindow()
     isStarting.value = false
     captureError.value = 'no-audio'
     return false
+  }
+
+  let liveOutputVerified = false
+
+  if (liveOutputPrepared) {
+    const videoSettings = (
+      stream.getVideoTracks()[0]?.getSettings?.() || {}
+    )
+    const audioSettings = audioTracks[0]?.getSettings?.() || {}
+    const supportedConstraints =
+      navigator.mediaDevices?.getSupportedConstraints?.() || {}
+    const suppressSupported =
+      supportedConstraints.suppressLocalAudioPlayback === true
+    const suppressReported =
+      audioSettings.suppressLocalAudioPlayback === true
+    // Manche Chrome-Builds unterdrücken den lokalen Ton korrekt, melden das
+    // Flag aber nicht (undefined) in getSettings(); bei unterstützter
+    // Constraint gilt der Tab-Capture daher als verifiziert.
+    const suppressApplied = suppressReported || (
+      suppressSupported &&
+      audioSettings.suppressLocalAudioPlayback === undefined
+    )
+
+    liveOutputVerified = (
+      videoSettings.displaySurface === 'browser' &&
+      suppressApplied
+    )
+
+    if (!liveOutputVerified) {
+      // Kein Tab-Capture oder lokale Wiedergabe nicht unterdrückt: Popup-
+      // Kontext schließen und im Hauptfenster nur den Visualizer betreiben
+      // (Originalton bleibt normal hörbar, kein Doppelton/Feedback).
+      try {
+        context.close?.()
+      } catch {
+        // Kontext bereits geschlossen.
+      }
+      closeLiveOutputWindow()
+      liveOutputPrepared = false
+
+      try {
+        context = new MainAudioContextCtor()
+        context.resume?.().catch(() => {})
+      } catch {
+        stream.getTracks().forEach(track => {
+          try {
+            track.stop()
+          } catch {
+            // Bereits beendet.
+          }
+        })
+        isStarting.value = false
+        captureError.value = 'failed'
+        return false
+      }
+    }
+  }
+
+  liveOutputCapable = liveOutputPrepared && liveOutputVerified
+
+  if (liveOutputRequested && !liveOutputCapable) {
+    captureLiveFallback.value = true
   }
 
   try {
@@ -725,10 +1193,17 @@ export async function startVideoAudioCapture({video, title = ''} = {}) {
     captureTitle.value = String(title || video?.name || video?.title || '')
     isCapturing.value = true
     captureError.value = ''
+
+    if (liveOutputCapable) {
+      applyCaptureMasterGain()
+      applyCaptureOutputModeToControls()
+    }
+
     return true
   } catch {
     cleanupNodes()
     context?.close?.().catch?.(() => {})
+    closeLiveOutputWindow()
     stream.getTracks().forEach(track => {
       try {
         track.stop()
@@ -762,8 +1237,10 @@ export function useVideoAudioCapture() {
     isCapturing,
     isStarting,
     captureError,
+    captureLiveFallback,
     captureKey,
     captureTitle,
+    isLiveOutputCapable: () => liveOutputCapable && isCapturing.value,
     linkedTime,
     linkedDuration,
     linkedPlaying,

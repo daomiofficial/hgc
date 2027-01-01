@@ -2795,6 +2795,7 @@
     "liveModeControls": "Live audio controls",
     "liveModeHint": "Active: surfer and EQ movements change the frequencies of local audio and YouTube capture (tab audio) live. Adjust clip protection, overdrive and output right here.",
     "liveOutput": "Live output",
+    "liveCaptureRestart": "Live mode for YouTube capture: restart music capture and share the HGC tab with tab audio.",
     "liveOverdrive": "Overdrive / saturation",
     "liveClipLimit": "Clip protection (max boost)",
     "waveformSpeed": "Speed",
@@ -2810,6 +2811,9 @@
     "waveformReset": "Reset spectrograph",
     "waveformResetPerspective": "Reset perspective",
     "waveformResetLive": "Reset live chart",
+    "waveformFullRefresh": "Full demo refresh",
+    "audioCapture": "Audio capture (tab audio)",
+    "captureToggle": "Audio capture on/off",
     "waveformDepth": "Depth (slices)",
     "waveformPerspectiveSpread": "Width",
     "waveformPerspectiveHeight": "Height",
@@ -3736,8 +3740,10 @@
     "captureDenied": "Audio sharing was cancelled.",
     "captureUnsupported": "Audio capture is not supported in this browser.",
     "captureUnavailable": "Capture unavailable – tab audio is not supported on this device/browser.",
+    "captureLiveFallback": "Live audio not connected: please share the HGC tab with tab audio. Sound stays unchanged (visualizer only) until then.",
     "captureNoAudio": "No audio track received – please enable tab audio in the browser dialog.",
-    "captureFailed": "Audio capture could not be started."
+    "captureFailed": "Audio capture could not be started.",
+    "captureNoVideo": "No active video for audio capture."
   },
   "videoAudioToolbar": {
     "title": "Live audio",

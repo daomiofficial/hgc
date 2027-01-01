@@ -1365,7 +1365,7 @@ export const useStoreConfig = defineStore(
       if (settings.audioPlayerDjOverlayHeight > 0) {
         settings.audioPlayerDjOverlayHeight = Math.min(
           700,
-          Math.max(84, settings.audioPlayerDjOverlayHeight)
+          Math.max(128, settings.audioPlayerDjOverlayHeight)
         )
       }
 
